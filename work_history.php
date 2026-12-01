@@ -1263,13 +1263,9 @@ include "config_ctrl/checksession.php";
             if (isNaN(workEnd.getTime())) workEnd = workStart;
             const matchTech = state.technicianId === "all" || job.technicianId === state.technicianId;
             
-            // ให้งานที่ทับซ้อนช่วงที่เลือกแสดงผล
-            const vStart = new Date(state.startDate);
-            vStart.setHours(0,0,0,0);
-            const vEnd = new Date(state.endDate);
-            vEnd.setHours(23,59,59,999);
-            
-            const matchDate = workStart <= vEnd && workEnd >= vStart;
+            // งานในช่วง = วันที่แจ้งซ่อมอยู่ในช่วงที่เลือก (ตรงกับหน้าหลัก) — ไม่มีวันที่แจ้ง => ใช้วันเริ่มงาน
+            const day = String(job.reportDate || "").slice(0, 10) || toYMD(workStart);
+            const matchDate = day >= toYMD(state.startDate) && day <= toYMD(state.endDate);
             return matchTech && matchDate;
           })
           .sort((a, b) => new Date(a.workStart) - new Date(b.workStart));
@@ -2072,7 +2068,8 @@ include "config_ctrl/checksession.php";
       function renderKPIs(jobs) {
         const s = calcStats(jobs);
         const cards = [
-          { label: "งานทั้งหมด", value: s.total, icon: "briefcase", hint: "รายการที่กรองอยู่", color: "from-indigo-500 to-blue-500", iconColor: "text-indigo-500" },
+          // งานทั้งหมด ไม่นับงานที่ยกเลิก (เหมือนหน้าหลัก)
+          { label: "งานทั้งหมด", value: s.total - s.cencel, icon: "briefcase", hint: s.cencel ? `ไม่รวมยกเลิก ${s.cencel} งาน` : "ตามวันที่แจ้งซ่อม", color: "from-indigo-500 to-blue-500", iconColor: "text-indigo-500" },
           { label: "เสร็จสิ้น", value: s.completed, icon: "check-circle-2", hint: "ปิดงานเรียบร้อย", color: "from-emerald-500 to-teal-500", iconColor: "text-emerald-500" },
           { label: "ตรงเวลา", value: `${s.onTime}/${s.total}`, icon: "clock", hint: "เสร็จก่อนกำหนด", color: "from-sky-500 to-cyan-500", iconColor: "text-sky-500" },
           { label: "ชม.ทำงาน", value: s.totalHours.toFixed(1), icon: "timer", hint: s.holdHours > 0 ? `หักพักงาน ${s.holdHours.toFixed(1)} ชม.${s.onHold ? ` · พักอยู่ ${s.onHold} งาน` : ""}` : `เฉลี่ย ${s.avgHours.toFixed(1)} ชม./งาน`, color: "from-amber-500 to-orange-500", iconColor: "text-amber-500" },

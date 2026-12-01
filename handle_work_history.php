@@ -430,18 +430,19 @@ if ($action === 'get_jobs') {
   $params   = array($ag_id);
   $types    = "s";
   
+  // ช่วงวันที่ = "วันที่แจ้งซ่อม" (report_date) — ตรงกับหน้าหลัก (get_all_dashboard.php) และข้อมูลแจ้งซ่อม
+  //  (เดิมนับงานที่ช่วงทำงานคาบเกี่ยวช่วงที่เลือก => งานแจ้งเดือนก่อนแต่เริ่มทำเดือนนี้ถูกนับเพิ่ม ยอดไม่ตรงหน้าหลัก)
   if ($startDate !== '' && $endDate !== '') {
-    $whereSql .= " AND COALESCE(r.process_date, r.report_date) <= ? 
-                   AND (r.completed_date IS NULL OR r.completed_date >= ?) ";
-    $params[] = $endDate;
+    $whereSql .= " AND r.report_date BETWEEN ? AND ? ";
     $params[] = $startDate;
+    $params[] = $endDate;
     $types   .= "ss";
   } elseif ($startDate !== '') {
-    $whereSql .= " AND (r.completed_date IS NULL OR r.completed_date >= ?) ";
+    $whereSql .= " AND r.report_date >= ? ";
     $params[] = $startDate;
     $types   .= "s";
   } elseif ($endDate !== '') {
-    $whereSql .= " AND COALESCE(r.process_date, r.report_date) <= ? ";
+    $whereSql .= " AND r.report_date <= ? ";
     $params[] = $endDate;
     $types   .= "s";
   }
