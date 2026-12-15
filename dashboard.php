@@ -299,11 +299,24 @@ $dashHide = function ($k) use ($DASH) { return $DASH[$k] ? '' : ' hidden'; };
     <main class="max-w-full mx-auto px-3 sm:px-6 pb-12">
         
         <?php if (!$DASH['repair'] && !$DASH['energy'] && !$DASH['pm']): ?>
-        <div class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+        <div id="dashEmpty" class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-500 flex flex-col items-center justify-center" style="min-height:240px">
             <i data-lucide="layout-dashboard" class="w-10 h-10 mx-auto text-slate-300"></i>
             <p class="mt-3 font-semibold text-slate-700">ยังไม่มีข้อมูลที่แสดงในหน้าหลัก</p>
             <p class="text-sm">หน่วยงานนี้ยังไม่ได้เปิดสิทธิ์ระบบแจ้งซ่อม มิเตอร์ หรือ PM — ติดต่อผู้ดูแลระบบ</p>
         </div>
+        <script>
+            // กล่องว่างสูงพอดีจอ (ตั้งแต่ใต้แถบตัวกรองถึงขอบล่าง) — คำนวณใหม่เมื่อย่อ/ขยายหน้าต่าง
+            (function () {
+                const el = document.getElementById('dashEmpty');
+                const fit = function () {
+                    const padB = parseFloat(getComputedStyle(el.parentElement).paddingBottom) || 0;   // pb ของ <main> => ไม่ให้หน้าเลื่อน
+                    el.style.minHeight = Math.max(240, Math.floor(window.innerHeight - el.getBoundingClientRect().top - window.scrollY - padB)) + 'px';
+                };
+                fit();
+                window.addEventListener('resize', fit);
+                window.addEventListener('load', fit);
+            })();
+        </script>
         <?php endif; ?>
 
         <!-- ส่วนแจ้งซ่อม (สิทธิ์ แจ้งซ่อม / ข้อมูลแจ้งซ่อม) -->
