@@ -1031,6 +1031,7 @@ window.openNotification = function(item) {
         case 'repair_hold':            // พักงานซ่อม
         case 'repair_parts_arrived':   // อะไหล่ของงานที่พักเข้าคลังแล้ว
         case 'repair_remind':          // ผู้แจ้งเตือนงานที่พักไว้
+        case 'repair_sla_overdue':     // เกิน SLA รับงานแล้วยังไม่มีผู้รับ
             sessionStorage.setItem('_edit_id', item.related_id);
             navigate('maintenance_info.php', '?id=' + id);
             break;
@@ -1366,7 +1367,7 @@ const NOTIFIED_KEY = 'easypro_notified_ids';
 let notifiedIds = new Set((function () { try { return JSON.parse(localStorage.getItem(NOTIFIED_KEY) || '[]'); } catch (e) { return []; } })());
 function saveNotifiedIds() { try { localStorage.setItem(NOTIFIED_KEY, JSON.stringify(Array.from(notifiedIds).slice(-300))); } catch (e) {} }
 // ประเภทที่ Web Push (sw.js) ส่งให้อยู่แล้ว — เปิดแจ้งเตือนไว้ => ไม่เด้งซ้ำจากหน้านี้
-const WEB_PUSH_TYPES = ['repair_request', 'repair_remind', 'repair_chat'];
+const WEB_PUSH_TYPES = ['repair_request', 'repair_remind', 'repair_chat', 'repair_sla_overdue'];
 let webPushOn = false;
 function checkWebPush() { if (window.EasyPush) EasyPush.state().then(function (s) { webPushOn = s === 'on'; }).catch(function () {}); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checkWebPush); else checkWebPush();   // js/push.js โหลดแบบ defer

@@ -60,6 +60,15 @@ switch ($action) {
     // [1] ดึงข้อมูลแจ้งเตือนไปแสดงบนเว็บ
     // ----------------------------------------------------
     case 'get':
+        // งานเกิน SLA รับงานแล้วยังไม่มีผู้รับ => แจ้งช่างอีกครั้ง (config_ctrl/sla_alert.php · ไม่เกินนาทีละครั้ง)
+        //  ทำหลังส่งคำตอบให้หน้าเว็บแล้ว (ผู้ใช้ไม่ต้องรอส่ง push)
+        register_shutdown_function(function () use ($connect) {
+            try {
+                require_once __DIR__ . '/config_ctrl/sla_alert.php';
+                wp_finish_response();
+                sla_alert_run($connect);
+            } catch (Throwable $e) { error_log('sla_alert: ' . $e->getMessage()); }
+        });
         // =========================================================
         // 🚀 ส่วนที่ 1: ระบบจำลอง Cron Job สร้างแจ้งเตือน PM
         // =========================================================
@@ -168,7 +177,7 @@ switch ($action) {
         // ---------------------------------------------------------
         $sql_count = "SELECT COUNT(n.id) as total_unread
                       FROM notifications n 
-                      LEFT JOIN repair_requests rep ON n.related_id = rep.id AND n.type IN ('repair_request', 'repair_completed', 'repair_hold', 'repair_parts_arrived', 'repair_remind', 'repair_chat')
+                      LEFT JOIN repair_requests rep ON n.related_id = rep.id AND n.type IN ('repair_request', 'repair_completed', 'repair_hold', 'repair_parts_arrived', 'repair_remind', 'repair_chat', 'repair_sla_overdue')
                       LEFT JOIN tb_meter tm ON n.related_id = tm.mt_id AND n.type = 'meter_exceeded'
                       LEFT JOIN tb_repair_product trp ON n.related_id = trp.pd_id AND n.type = 'low_stock'
                       LEFT JOIN pm_plan_events pe ON n.related_id = pe.id AND n.type IN ('pm_advance_alert', 'pm_today_alert')
@@ -197,7 +206,7 @@ switch ($action) {
                        tar.ar_name AS room_name,
                        tm.mt_name, pe.event_date AS pm_event_date
                 FROM notifications n
-                LEFT JOIN repair_requests rep ON n.related_id = rep.id AND n.type IN ('repair_request', 'repair_completed', 'repair_hold', 'repair_parts_arrived', 'repair_remind', 'repair_chat')
+                LEFT JOIN repair_requests rep ON n.related_id = rep.id AND n.type IN ('repair_request', 'repair_completed', 'repair_hold', 'repair_parts_arrived', 'repair_remind', 'repair_chat', 'repair_sla_overdue')
                 LEFT JOIN tb_meter tm ON n.related_id = tm.mt_id AND n.type = 'meter_exceeded'
                 LEFT JOIN tb_repair_product trp ON n.related_id = trp.pd_id AND n.type = 'low_stock'
                 LEFT JOIN pm_plan_events pe ON n.related_id = pe.id AND n.type IN ('pm_advance_alert', 'pm_today_alert')
@@ -266,6 +275,10 @@ switch ($action) {
             } elseif ($row['type'] === 'repair_remind') {        // ผู้แจ้งกด "เตือนช่าง" ตอนงานพัก (handle_repair_remind.php)
                 $title_text = '🔔 ผู้แจ้งเตือนงานที่พักไว้';
                 $title_display = '🔔 ' . $row['rp_format'];
+                $link_url = "maintenance_info.php?id=" . $row['related_id'];
+            } elseif ($row['type'] === 'repair_sla_overdue') {   // เกิน SLA รับงานแล้วยังไม่มีผู้รับ (config_ctrl/sla_alert.php)
+                $title_text = '⏰ เกิน SLA ยังไม่รับงาน';
+                $title_display = '⏰ ' . $row['rp_format'];
                 $link_url = "maintenance_info.php?id=" . $row['related_id'];
             } elseif ($row['type'] === 'repair_chat') {          // ผู้แจ้งส่งข้อความแชท (handle_repair_chat.php) — rp_format = "เลขที่ ชื่อ: ข้อความ"
                 $title_text = '💬 ข้อความจากผู้แจ้ง';
