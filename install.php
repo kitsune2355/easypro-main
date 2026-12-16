@@ -18,18 +18,26 @@ $isQr = !empty($_SESSION['is_qr_user']);
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>ติดตั้งแอป EasyPro</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Prompt', sans-serif; background: linear-gradient(rgba(0,50,75,.88), rgba(0,25,40,.96)), url('../es/bg_easypro1.png') center/cover fixed; }
     .step { display: flex; gap: 12px; align-items: flex-start; }
     .step b.n { flex-shrink: 0; width: 26px; height: 26px; border-radius: 9999px; background: #006B9F; color: #fff; font-size: 13px; display: flex; align-items: center; justify-content: center; }
     .ic { display: inline-flex; vertical-align: -3px; width: 18px; height: 18px; color: #0284c7; }
+    /* กำลังโหลด: แสดงทันที (CSS ในหน้า ไม่ต้องรอ Tailwind จาก CDN ซึ่งช้าบนมือถือ) */
+    #boot { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: rgba(255,255,255,.85); font-size: 14px; }
+    #boot img { width: 64px; height: 64px; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+    .spin { width: 22px; height: 22px; border-radius: 9999px; border: 3px solid rgba(0,107,159,.2); border-top-color: #006B9F; animation: spin .8s linear infinite; flex-shrink: 0; }
+    #boot .spin { width: 28px; height: 28px; border-color: rgba(255,255,255,.25); border-top-color: #fff; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #app { visibility: hidden; }
   </style>
 <?php include __DIR__ . '/config_ctrl/pwa_head.php'; ?>
 </head>
 <body class="min-h-screen flex items-start sm:items-center justify-center p-4">
-<div class="w-full max-w-[440px]">
+<div id="boot"><img src="img/pwa/icon-192.png" alt=""><div class="spin"></div><div>กำลังโหลด...</div></div>
+<script src="https://cdn.tailwindcss.com"></script>
+<div id="app" class="w-full max-w-[440px]">
   <div class="bg-white rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,.4)] p-6 sm:p-8">
     <div class="flex items-center gap-4">
       <img src="img/pwa/icon-192.png" alt="EasyPro" class="w-16 h-16 rounded-2xl shadow">
@@ -45,6 +53,11 @@ $isQr = !empty($_SESSION['is_qr_user']);
       <li>✓ รับแจ้งเตือนงานและข้อความ (เปิดได้หลังติดตั้ง)</li>
       <li>✓ ฟรี ไม่ต้องผ่าน App Store / Play Store</li>
     </ul>
+
+    <!-- กำลังตรวจสอบเครื่อง (Android รอปุ่มติดตั้งจาก Chrome ได้ถึง 2.5 วินาที) — ซ่อนเมื่อแสดงวิธีติดตั้งแล้ว -->
+    <div id="v-checking" class="mt-6 flex items-center justify-center gap-3 rounded-2xl bg-slate-50 border border-slate-100 p-4 text-sm text-slate-600">
+      <div class="spin"></div><span id="checking-text">กำลังตรวจสอบว่าเครื่องนี้ติดตั้งแอปได้...</span>
+    </div>
 
     <!-- ลิงก์ไม่ใช่ https: Chrome ติดตั้งเป็นแอปไม่ได้ (ได้แค่ทางลัดเปิดเว็บ) · iPhone ไม่มีแจ้งเตือน -->
     <div id="v-insecure" class="hidden mt-6 rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-900">
@@ -109,7 +122,7 @@ $isQr = !empty($_SESSION['is_qr_user']);
     </div>
 
     <div class="mt-6 pt-4 border-t border-slate-100 text-center">
-      <a href="app.php" class="text-sm text-[#006B9F] font-medium">ใช้งานผ่านเว็บต่อ ›</a>
+      <a href="app.php" id="go-web" class="text-sm text-[#006B9F] font-medium">ใช้งานผ่านเว็บต่อ ›</a>
     </div>
   </div>
   <p class="text-center text-xs text-white/40 mt-5">EasyPro · PROACTIVE MANAGEMENT CO.,LTD.</p>
@@ -118,7 +131,14 @@ $isQr = !empty($_SESSION['is_qr_user']);
 <script>
 (function () {
   const ua = navigator.userAgent || '';
-  const show = id => document.getElementById(id).classList.remove('hidden');
+  const $ = id => document.getElementById(id);
+  // หน้าพร้อม (Tailwind จาก CDN โหลดแล้ว) => ซ่อนหน้าโหลด แสดงการ์ด
+  const ready = () => { $('boot').style.display = 'none'; $('app').style.visibility = 'visible'; };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
+  const checking = (on, text) => { $('v-checking').classList.toggle('hidden', !on); if (text) $('checking-text').textContent = text; };
+  const show = id => { checking(false); $(id).classList.remove('hidden'); };
+  // กดไปหน้าเว็บ / แอป: หน้าถัดไปอาจโหลดช้าบนมือถือ => บอกว่ากำลังเปิด
+  $('go-web').addEventListener('click', function () { this.textContent = 'กำลังเปิด...'; this.classList.add('opacity-60', 'pointer-events-none'); });
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const inApp = /Line\/|FBAN|FBAV|Instagram|MicroMessenger|KAKAOTALK/i.test(ua);
@@ -129,7 +149,7 @@ $isQr = !empty($_SESSION['is_qr_user']);
   // เปิดอยู่ในแอปที่ติดตั้งแล้ว (เช่น Chrome บนคอมเปิดหน้าต่างแอปที่หน้านี้ทันทีหลังติดตั้ง) => ไปหน้าเริ่มต้นของแอป
   //  app.php: ยังไม่ล็อกอิน => login.php · ล็อกอินอยู่ => หน้าหลักตามสิทธิ์ (เหมือน start_url ใน manifest.php)
   if (standalone) {
-    show('v-installed');
+    checking(true, 'กำลังเปิดแอป...');
     location.replace(<?php echo json_encode('app.php?source=pwa' . (($isQr && !empty($_SESSION['sess_user_id_es'])) ? '&qr=' . rawurlencode((string)$_SESSION['sess_user_id_es']) : '')); ?>);
     return;
   }
@@ -162,9 +182,11 @@ $isQr = !empty($_SESSION['is_qr_user']);
   });
   document.getElementById('btn-install').addEventListener('click', async function () {
     if (!deferred) return;
+    this.disabled = true; this.textContent = 'กำลังเปิดหน้าติดตั้ง...';
     deferred.prompt();
     const r = await deferred.userChoice.catch(() => null);
     deferred = null;
+    this.disabled = false; this.textContent = 'ติดตั้งแอป';
     if (r && r.outcome === 'accepted') { document.getElementById('v-prompt').classList.add('hidden'); show('v-installed'); }
   });
   window.addEventListener('appinstalled', function () { document.getElementById('v-prompt').classList.add('hidden'); show('v-installed'); });
