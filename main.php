@@ -1503,7 +1503,7 @@ async function fetchNotifications(isAppend = false) {
                         // เงื่อนไข: ทำงานเมื่อไม่ใช่การโหลดครั้งแรก "หรือ" เป็นรายการของวันนี้ (ทุก Type จะเข้าเงื่อนไขนี้)
                         if ((typeof isFirstLoad !== 'undefined' && !isFirstLoad) || isToday) {
                             const osNotif = new Notification(item.title_plain, {
-                                body: item.detail,
+                                body: item.body_plain || item.detail,
                                 icon: "../es/logo - easypro2.png", 
                                 requireInteraction: false 
                             });

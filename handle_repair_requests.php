@@ -2229,10 +2229,10 @@ $responsible_saved = save_repair_responsibles(
           $prob = trim((string)$problem_detail);
           $prob = mb_strlen($prob) > 100 ? mb_substr($prob, 0, 100) . '…' : $prob;
           $msg = $pushKind === 'accept'
-            ? ['title' => '🔧 ช่างรับงานแล้ว ' . $rp_format,
+            ? ['title' => '👷 ช่างรับงานแล้ว · ' . $rp_format,
                'body' => ($techNames ? 'ช่าง: ' . implode(', ', $techNames) . "\n" : '') . $prob,
                'url' => 'track.php?t=' . $tk, 'tag' => 'status-' . $repairId]
-            : ['title' => '✅ ซ่อมเสร็จแล้ว ' . $rp_format,
+            : ['title' => '✅ ซ่อมเสร็จแล้ว · ' . $rp_format,
                'body' => 'กดเพื่อดูผลการซ่อม และให้คะแนนความพึงพอใจ' . ($prob !== '' ? "\n" . $prob : ''),
                'url' => 'track.php?t=' . $tk . '#eval', 'tag' => 'status-' . $repairId];
           wp_notify_reporter($connect, $repairId, (string)$rowReq['created_by'], $msg);

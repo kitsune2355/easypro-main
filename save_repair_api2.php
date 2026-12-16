@@ -751,11 +751,11 @@ echo json_encode([
 try {
     require_once __DIR__ . '/config_ctrl/web_push.php';
     wp_finish_response();
-    $wpUrgency = ['critical' => ' 🔴 เร่งด่วนมาก', 'high' => ' 🟠 สูง', 'medium' => ' 🟡 ปานกลาง', 'low' => ' 🟢 ต่ำ'];
+    $wpUrgency = ['critical' => '🔴 เร่งด่วนมาก', 'high' => '🟠 ความเร่งด่วนสูง', 'medium' => '🟡 ความเร่งด่วนปานกลาง', 'low' => '🟢 ความเร่งด่วนต่ำ'];
     $wpLoc = trim($displayBuilding . ' ' . $displayFloor . ' ' . $displayRoom);
     wp_notify_agency_staff($connect, $ag_id, [
-        'title' => '🔧 แจ้งซ่อมใหม่ ' . $rp_format . (isset($wpUrgency[strtolower($urgency)]) ? $wpUrgency[strtolower($urgency)] : ''),
-        'body'  => $problemDetail . ($wpLoc !== '' ? "\n📍 " . $wpLoc : '') . ($name !== '' ? "\n👤 " . $name : ''),
+        'title' => '🔧 แจ้งซ่อมใหม่ · ' . $rp_format,
+        'body'  => (isset($wpUrgency[strtolower($urgency)]) ? $wpUrgency[strtolower($urgency)] . "\n" : '') . $problemDetail . ($wpLoc !== '' ? "\n📍 " . $wpLoc : '') . ($name !== '' ? "\n👤 " . $name : ''),
         'url'   => 'main.php#maintenance_info.php?id=' . (int)$last_inserted_repair_id,
         'tag'   => 'rp-' . (int)$last_inserted_repair_id,
     ], $createdBy);

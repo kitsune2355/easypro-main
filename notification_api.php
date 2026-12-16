@@ -284,7 +284,7 @@ switch ($action) {
                 $title_display = $title_text;
                 $link_url = "pm.php" . (!empty($row['pm_event_date']) ? "?pm_date=" . substr($row['pm_event_date'], 0, 10) : "");   // แท็บงานที่ต้องทำ วันที่กำหนดทำ
             } elseif ($row['type'] === 'pm_today_alert') {
-                $title_text = '🚀 แจ้งเตือน PM';
+                $title_text = '🛠 PM ที่ต้องทำวันนี้';
                 $title_display = $title_text;
                 $link_url = "pm.php" . (!empty($row['pm_event_date']) ? "?pm_date=" . substr($row['pm_event_date'], 0, 10) : "");
             }
@@ -336,13 +336,26 @@ switch ($action) {
                 $date_group = formatDateThai($created_date, false);
             }
 
+            // แจ้งเตือน OS (main.php): หัวข้อ "ประเภท · เลขที่ใบงาน" (รูปแบบเดียวกับ Web Push) · เนื้อหา = ความเร่งด่วน / ข้อความของแจ้งเตือน / ปัญหา+สถานที่
+            //  งานซ่อม: rp_format = เลขที่ใบงาน (พักงาน/เตือนช่าง: ตามด้วยข้อความ => ย้ายไปเนื้อหา) · ประเภทอื่น rp_format เป็นข้อความ/พารามิเตอร์ ไม่ใส่ในหัวข้อ
+            $os_title = html_entity_decode(strip_tags($title_text), ENT_QUOTES, 'UTF-8');
+            $os_body = [];
+            if ($urgency_plain !== '') $os_body[] = trim($urgency_plain, '[] ');
+            if (strpos($row['type'], 'repair_') === 0 && trim((string)$row['rp_format']) !== '') {
+                $rpParts = preg_split('/\s+/u', trim((string)$row['rp_format']), 2);
+                $os_title .= ' · ' . $rpParts[0];
+                if (!empty($rpParts[1])) $os_body[] = trim($rpParts[1]);
+            }
+            $os_body[] = $detail_text;
+
             $notifications[] = [
                 'id'         => $row['notif_id'],
                 'type'       => $row['type'],       
                 'related_id' => $row['related_id'], 
                 'title'      => $title_display,
-                'title_plain'=> mb_substr(trim(strtok(strip_tags($urgency_plain) . html_entity_decode(strip_tags($title_text), ENT_QUOTES, 'UTF-8') . (!empty($row['rp_format']) ? ' ' . $row['rp_format'] : ''), "\n")), 0, 80),   // หัวข้อแจ้งเตือน OS: บรรทัดแรก ไม่เกิน 80 ตัว
-                'detail'     => $detail_text, 
+                'title_plain'=> mb_substr($os_title, 0, 80),
+                'body_plain' => implode("\n", $os_body),
+                'detail'     => $detail_text,
                 'urgency'    => $row['urgency'] ?? '',
                 'time'       => date('H:i', strtotime($row['created_at'])) . ' น.',
                 'date_group' => $date_group,

@@ -86,7 +86,7 @@ try {
     $techs = array_map(function ($r) { return $r['user_id']; },
         tk_rows($connect, "SELECT DISTINCT user_id FROM repair_request_responsible WHERE repair_request_id = ?", 'i', [$rpId]));
     $prob = trim((string)$rp['problem_detail']);
-    $msg = ['title' => '🔔 ผู้แจ้งเตือนงานที่พักไว้ ' . $rp['rp_format'],
+    $msg = ['title' => '🔔 ผู้แจ้งเตือนงานที่พักไว้ · ' . $rp['rp_format'],
         'body' => 'พักงาน: ' . $reason . ($n > 1 ? ' · เตือนครั้งที่ ' . $n : '') . ($prob !== '' ? "\n" . (mb_strlen($prob) > 100 ? mb_substr($prob, 0, 100) . '…' : $prob) : ''),
         'url' => 'main.php#maintenance_info.php?id=' . $rpId, 'tag' => 'remind-' . $rpId];
     if ($techs) wp_notify_users($connect, $techs, $msg, $me);

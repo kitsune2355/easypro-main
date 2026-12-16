@@ -164,14 +164,14 @@ if ($action === 'send') {
             // ช่างที่รับผิดชอบ — ยังไม่มอบหมาย => เจ้าหน้าที่ทุกคนของหน่วยงานที่เปิดแจ้งเตือน
             $techs = array_map(function ($r) { return $r['user_id']; },
                 tk_rows($connect, "SELECT DISTINCT user_id FROM repair_request_responsible WHERE repair_request_id = ?", 'i', [$rpId]));
-            $msg = ['title' => '💬 ' . $rp['rp_format'] . ' · ' . $name, 'body' => $short,
+            $msg = ['title' => '💬 ข้อความจากผู้แจ้ง · ' . $rp['rp_format'], 'body' => $name . ': ' . $short,
                 'url' => 'main.php#chat.php?id=' . $rpId, 'tag' => 'chat-' . $rpId];
             if ($techs) wp_notify_users($connect, $techs, $msg, $me);
             else wp_notify_agency_staff($connect, $ag, $msg, $me);
         } else {
             $tk = rt_token_for($connect, $rpId);
             wp_notify_reporter($connect, $rpId, (string)$rp['created_by'], [
-                'title' => '💬 ' . $rp['rp_format'] . ' · ' . $name, 'body' => $short,
+                'title' => '💬 ข้อความจากช่าง · ' . $rp['rp_format'], 'body' => $name . ': ' . $short,
                 'url' => 'track.php?t=' . $tk . '#chat', 'tag' => 'chat-' . $rpId,
             ]);
         }

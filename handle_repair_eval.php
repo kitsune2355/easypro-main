@@ -90,7 +90,7 @@ try {
     if ($techs) {
         $short = mb_strlen($comment) > 120 ? mb_substr($comment, 0, 120) . '…' : $comment;
         wp_notify_users($connect, $techs, [
-            'title' => '⭐ ผู้แจ้งประเมินงาน ' . $rp['rp_format'],
+            'title' => '⭐ ผลประเมินจากผู้แจ้ง · ' . $rp['rp_format'],
             'body' => str_repeat('★', $score) . str_repeat('☆', 5 - $score) . ' ' . $ev['label'] . ($short !== '' ? "\n" . $short : ''),
             'url' => 'main.php#maintenance_info.php?id=' . $rpId, 'tag' => 'eval-' . $rpId,
         ], $me);
