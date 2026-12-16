@@ -5,6 +5,7 @@
 //  - PHP 7.1+ (production)
 
 require_once __DIR__ . '/repair_hold.php';   // rh_ensure / rh_reasons (ช่วงพักงาน)
+require_once __DIR__ . '/repair_remind.php'; // rr_state (ปุ่ม "เตือนช่าง" ตอนงานพัก)
 
 if (!function_exists('rt_ensure')) {
 
@@ -117,7 +118,7 @@ if (!function_exists('rt_ensure')) {
 
     function tk_holds($connect, $rp_id) {
         rh_ensure($connect);
-        return tk_rows($connect, "SELECT reason, eta, started_at, ended_at FROM repair_holds WHERE rp_id = ? ORDER BY started_at ASC, id ASC", 'i', [$rp_id]);
+        return tk_rows($connect, "SELECT id, reason, eta, started_at, ended_at FROM repair_holds WHERE rp_id = ? ORDER BY started_at ASC, id ASC", 'i', [$rp_id]);
     }
 
     // วันที่ไทย เช่น "16 ธ.ค. 2569 09:04 น." (ไม่มีเวลา / 00:00 => เฉพาะวันที่)
@@ -147,7 +148,7 @@ if (!function_exists('rt_ensure')) {
         if (!$job) return null;
         $holds = tk_holds($connect, $rp_id);
         $activeHold = false;
-        foreach ($holds as $h) if (empty($h['ended_at'])) $activeHold = true;
+        foreach ($holds as $h) if (empty($h['ended_at'])) $activeHold = $h;
         $status = rt_status($job, $activeHold);
         $key = $status['key'];
         $reasons = rh_reasons();
@@ -199,6 +200,13 @@ if (!function_exists('rt_ensure')) {
                 $duration = $sec < 60 ? 'น้อยกว่า 1 นาที' : trim(($dd ? $dd . ' วัน ' : '') . ($hh ? $hh . ' ชม. ' : '') . ($mm ? $mm . ' นาที' : ''));
             }
         }
+        // ปุ่ม "เตือนช่าง" (เฉพาะตอนพักงาน)
+        $remind = null;
+        if ($key === 'hold' && $activeHold) {
+            $rs = rr_state($connect, $rp_id, $activeHold['id']);
+            $remind = ['can' => $rs['can'], 'count' => $rs['count'], 'last' => $rs['last'] ? tk_thdate($rs['last']) : '',
+                       'next' => $rs['next'] ? tk_thdate($rs['next']) : '', 'hours' => RR_COOLDOWN_HOURS];
+        }
         $video = trim((string)$job['video_url']);
         return [
             'rp' => $job['rp_format'], 'status' => $key, 'label' => $status['label'],
@@ -217,6 +225,7 @@ if (!function_exists('rt_ensure')) {
             'techs' => $techs, 'before' => $before, 'after' => $after,
             'solution' => $key === 'completed' ? ((string)$job['completed_solution'] ?: 'ซ่อมเสร็จเรียบร้อย') : '',
             'steps' => $steps,
+            'remind' => $remind,
             'updated' => tk_thdate(date('Y-m-d H:i:s')),
         ];
     }

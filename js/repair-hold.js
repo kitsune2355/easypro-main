@@ -102,6 +102,7 @@
         ${detailRows(h).map(([k, v]) => `<dt class="text-slate-500">${k}</dt><dd>${v}</dd>`).join('')}
         <dt class="text-slate-500">พักงานโดย</dt><dd>${esc(h.started_by)} · ${thDT(h.started_at)}</dd>
       </dl>
+      ${h.reminds && h.reminds.count ? `<div class="flex items-center gap-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 px-2.5 py-1.5 text-[11px] font-semibold"><i data-lucide="bell-ring" class="w-3.5 h-3.5 shrink-0"></i>ผู้แจ้งเตือนให้ติดตามงานแล้ว ${h.reminds.count} ครั้ง · ล่าสุด ${thDT(h.reminds.last)}</div>` : ''}
       <div class="flex justify-end"><button type="button" data-hold="resume" class="h-9 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold inline-flex items-center gap-1.5"><i data-lucide="play" class="w-4 h-4"></i> กลับมาดำเนินการ</button></div>
     </div>`;
   }

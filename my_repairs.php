@@ -149,6 +149,15 @@ include "config_ctrl/checksession.php";
     return '<div class="bar flex gap-1">' + [1, 2, 3, 4].map(i => `<div class="${i < n || (i === n && d.status === 'completed') ? 'done' : i === n ? 'now' : ''}"></div>`).join('') + '</div>'
       + '<div class="grid grid-cols-4 text-[10px] text-slate-400 mt-1"><span>แจ้งซ่อม</span><span>รับเรื่อง</span><span>กำลังซ่อม</span><span class="text-right">เสร็จ</span></div>';
   }
+  // งานพัก => ปุ่ม "เตือนช่าง" (handle_repair_remind.php · กดได้ทุก r.hours ชม.)
+  function remindHtml(r) {
+    if (!r) return '';
+    return r.can
+      ? `<div class="mt-3 flex items-center gap-3"><button type="button" id="remind" class="shrink-0 h-10 px-4 rounded-xl bg-violet-600 hover:bg-violet-700 active:scale-[.97] text-white text-sm font-semibold inline-flex items-center gap-1.5 shadow-sm"><i data-lucide="bell-ring" class="w-4 h-4"></i>เตือนช่าง</button>
+         <span class="text-xs text-violet-700">${r.count ? `เตือนแล้ว ${r.count} ครั้ง · ` : ''}ส่งแจ้งเตือนให้ช่างกลับมาติดตามงานนี้</span></div>`
+      : `<div class="mt-3 flex items-center gap-3"><span class="shrink-0 h-10 px-4 rounded-xl bg-white border border-violet-200 text-violet-400 text-sm font-semibold inline-flex items-center gap-1.5"><i data-lucide="bell" class="w-4 h-4"></i>เตือนแล้ว</span>
+         <span class="text-xs text-violet-700">เตือนช่างแล้ว ${r.count} ครั้ง · ล่าสุด ${esc(r.last)}<br>เตือนได้อีกครั้ง ${esc(r.next)}</span></div>`;
+  }
   function renderDetail(d) {
     const none = t => `<span class="text-slate-400">${t}</span>`;
     const isOpen = !['completed', 'cancel'].includes(d.status);
@@ -183,8 +192,11 @@ include "config_ctrl/checksession.php";
          <p class="text-sm text-emerald-900 mt-1 whitespace-pre-line break-words">${esc(d.solution)}</p></div>`
       : d.status === 'cancel'
       ? `<div class="rounded-2xl bg-rose-50 border border-rose-100 p-4 flex gap-2 text-sm text-rose-800"><i data-lucide="circle-x" class="w-4 h-4 mt-0.5 shrink-0"></i><div><b>งานนี้ถูกยกเลิก</b><div class="text-xs mt-0.5">หากยังมีปัญหา กรุณาแจ้งซ่อมใหม่ที่เมนู "แจ้งซ่อม"</div></div></div>`
-      : `<div class="rounded-2xl bg-sky-50 border border-sky-100 p-4 flex gap-2 text-sm text-sky-900"><i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i><div><b>${d.status === 'hold' ? 'งานพักไว้ชั่วคราว' : d.status === 'pending' ? 'รอเจ้าหน้าที่รับเรื่อง' : 'กำลังดำเนินการ'}</b>
-         <div class="text-xs mt-0.5 text-sky-800">${d.status === 'hold' ? 'ดูเหตุผลและวันที่คาดว่าจะกลับมาทำได้ที่ "ความคืบหน้า"' : 'ผลการซ่อมและรูปหลังซ่อมจะแสดงที่นี่เมื่อช่างปิดงาน · หน้านี้อัปเดตเองเมื่อกลับมาเปิด'}</div></div></div>`;
+      : d.status === 'hold'
+      ? `<div class="rounded-2xl bg-violet-50 border border-violet-100 p-4 text-sm text-violet-900"><div class="flex gap-2"><i data-lucide="pause-circle" class="w-4 h-4 mt-0.5 shrink-0"></i><div><b>งานพักไว้ชั่วคราว</b>
+         <div class="text-xs mt-0.5 text-violet-800">ดูเหตุผลและวันที่คาดว่าจะกลับมาทำได้ที่ "ความคืบหน้า"</div></div></div>${remindHtml(d.remind)}</div>`
+      : `<div class="rounded-2xl bg-sky-50 border border-sky-100 p-4 flex gap-2 text-sm text-sky-900"><i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i><div><b>${d.status === 'pending' ? 'รอเจ้าหน้าที่รับเรื่อง' : 'กำลังดำเนินการ'}</b>
+         <div class="text-xs mt-0.5 text-sky-800">ผลการซ่อมและรูปหลังซ่อมจะแสดงที่นี่เมื่อช่างปิดงาน · หน้านี้อัปเดตเองเมื่อกลับมาเปิด</div></div></div>`;
 
     $('detail').innerHTML = `
       <button type="button" id="back" class="lg:hidden -ml-1 mb-2 inline-flex items-center gap-1 text-sm text-slate-600 py-1"><i data-lucide="chevron-left" class="w-4 h-4"></i>รายการ</button>
@@ -248,6 +260,7 @@ include "config_ctrl/checksession.php";
   });
   $('detail').addEventListener('click', e => {
     if (e.target.closest('#back')) { select(0); return; }
+    if (e.target.closest('#remind')) { remind(); return; }
     // ดูรูป / วิดีโอในหน้า
     const vi = e.target.closest('[data-view-img]'), vv = e.target.closest('[data-view-video]');
     if (vi || vv) {
@@ -263,6 +276,18 @@ include "config_ctrl/checksession.php";
     }
     if (e.target.closest('#share') && url) navigator.share({ title: 'ติดตามงานแจ้งซ่อม', url }).catch(() => {});
   });
+  // เตือนช่าง (งานพัก)
+  async function remind() {
+    const id = sel; if (!id) return;
+    const c = await Swal.fire({ icon: 'question', title: 'เตือนช่าง?', text: 'ส่งแจ้งเตือนให้ช่างกลับมาติดตามงานที่พักไว้ (เตือนได้วันละ 1 ครั้ง)',
+      showCancelButton: true, confirmButtonText: 'เตือนช่าง', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#7c3aed', reverseButtons: true });
+    if (!c.isConfirmed) return;
+    let r; try { r = await fetch('handle_repair_remind.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).then(x => x.json()); }
+    catch (e) { r = { success: false, error: 'เชื่อมต่อไม่สำเร็จ' }; }
+    if (r.success) Swal.fire({ toast: true, position: 'top', icon: 'success', title: 'ส่งการเตือนถึงช่างแล้ว', showConfirmButton: false, timer: 1800 });
+    else Swal.fire({ icon: 'info', title: r.error || 'เตือนไม่สำเร็จ', confirmButtonColor: '#006B9F' });
+    if (sel === id) loadDetail(id, true);
+  }
   // กลับมาที่หน้านี้ => อัปเดต
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(); if (sel) loadDetail(sel, true); } });
 

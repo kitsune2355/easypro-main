@@ -168,7 +168,7 @@ switch ($action) {
         // ---------------------------------------------------------
         $sql_count = "SELECT COUNT(n.id) as total_unread
                       FROM notifications n 
-                      LEFT JOIN repair_requests rep ON n.related_id = rep.id AND n.type IN ('repair_request', 'repair_completed', 'repair_hold', 'repair_parts_arrived')
+                      LEFT JOIN repair_requests rep ON n.related_id = rep.id AND n.type IN ('repair_request', 'repair_completed', 'repair_hold', 'repair_parts_arrived', 'repair_remind')
                       LEFT JOIN tb_meter tm ON n.related_id = tm.mt_id AND n.type = 'meter_exceeded'
                       LEFT JOIN tb_repair_product trp ON n.related_id = trp.pd_id AND n.type = 'low_stock'
                       LEFT JOIN pm_plan_events pe ON n.related_id = pe.id AND n.type IN ('pm_advance_alert', 'pm_today_alert')
@@ -197,7 +197,7 @@ switch ($action) {
                        tar.ar_name AS room_name,
                        tm.mt_name, pe.event_date AS pm_event_date
                 FROM notifications n
-                LEFT JOIN repair_requests rep ON n.related_id = rep.id AND n.type IN ('repair_request', 'repair_completed', 'repair_hold', 'repair_parts_arrived')
+                LEFT JOIN repair_requests rep ON n.related_id = rep.id AND n.type IN ('repair_request', 'repair_completed', 'repair_hold', 'repair_parts_arrived', 'repair_remind')
                 LEFT JOIN tb_meter tm ON n.related_id = tm.mt_id AND n.type = 'meter_exceeded'
                 LEFT JOIN tb_repair_product trp ON n.related_id = trp.pd_id AND n.type = 'low_stock'
                 LEFT JOIN pm_plan_events pe ON n.related_id = pe.id AND n.type IN ('pm_advance_alert', 'pm_today_alert')
@@ -262,6 +262,10 @@ switch ($action) {
             } elseif ($row['type'] === 'repair_hold') {          // พักงานซ่อม (ข้อความ: เลขที่ใบงาน + เหตุผล + วันที่คาดว่ากลับมาทำ)
                 $title_text = '⏸ พักงานซ่อม';
                 $title_display = '⏸ ' . $row['rp_format'];
+                $link_url = "maintenance_info.php?id=" . $row['related_id'];
+            } elseif ($row['type'] === 'repair_remind') {        // ผู้แจ้งกด "เตือนช่าง" ตอนงานพัก (handle_repair_remind.php)
+                $title_text = '🔔 ผู้แจ้งเตือนงานที่พักไว้';
+                $title_display = '🔔 ' . $row['rp_format'];
                 $link_url = "maintenance_info.php?id=" . $row['related_id'];
             } elseif ($row['type'] === 'repair_parts_arrived') { // อะไหล่ที่งานพักรอเข้าคลังแล้ว
                 $title_text = '📦 อะไหล่เข้าคลังแล้ว';

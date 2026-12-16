@@ -992,6 +992,7 @@ window.openNotification = function(item) {
         case 'repair_completed':
         case 'repair_hold':            // พักงานซ่อม
         case 'repair_parts_arrived':   // อะไหล่ของงานที่พักเข้าคลังแล้ว
+        case 'repair_remind':          // ผู้แจ้งเตือนงานที่พักไว้
             sessionStorage.setItem('_edit_id', item.related_id);
             navigate('maintenance_info.php', '?id=' + id);
             break;

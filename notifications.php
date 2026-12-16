@@ -163,6 +163,7 @@ include "config_ctrl/checksession.php";
                                     case 'repair_completed':
                                     case 'repair_hold':
                                     case 'repair_parts_arrived':
+                                    case 'repair_remind':
                                         sessionStorage.setItem('_edit_id', item.related_id);
                                         window.parent.navigate('maintenance_info.php');
                                         break;

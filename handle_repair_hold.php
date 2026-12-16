@@ -8,6 +8,7 @@
 @session_start();
 include 'config_ctrl/connect.php';
 require_once 'config_ctrl/repair_hold.php';
+require_once 'config_ctrl/repair_remind.php';   // ผู้แจ้งกด "เตือนช่าง" กี่ครั้ง (rr_state)
 
 header('Content-Type: application/json; charset=utf-8');
 date_default_timezone_set('Asia/Bangkok');
@@ -58,6 +59,7 @@ function hold_out($connect, $h) {
         'started_at' => $h['started_at'], 'started_by' => $nm[$h['started_by']] ?? $h['started_by'],
         'ended_at' => $h['ended_at'], 'ended_by' => $h['ended_by'] ? ($nm[$h['ended_by']] ?? $h['ended_by']) : null, 'end_type' => $h['end_type'],
         'parts' => $h['reason'] === 'parts' ? hold_parts($connect, $h['id']) : [],
+        'reminds' => rr_state($connect, $h['rp_id'], $h['id']),   // {count, last} — ผู้แจ้งเตือนงานที่พักไว้
     ];
 }
 

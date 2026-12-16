@@ -92,6 +92,23 @@ $BADGE = ['pending' => 'bg-amber-100 text-amber-800', 'received' => 'bg-sky-100 
                 <?php endforeach; ?>
             </ol>
 
+            <?php if ($key === 'hold' && !empty($d['remind'])): $rm = $d['remind']; ?>
+            <!-- งานพัก: ปุ่ม "เตือนช่าง" (handle_repair_remind.php · กดได้ทุก <?php echo (int)$rm['hours']; ?> ชม.) -->
+            <div class="mt-1 rounded-2xl bg-violet-50 border border-violet-100 p-4">
+                <div class="text-sm font-bold text-violet-900">⏸ งานพักไว้ชั่วคราว</div>
+                <div class="text-xs text-violet-800 mt-0.5">ต้องการให้ช่างกลับมาติดตามงานนี้? กดเตือนช่างได้วันละ 1 ครั้ง</div>
+                <div class="mt-3 flex items-center gap-3">
+                    <?php if ($rm['can']): ?>
+                    <button type="button" id="tk-remind" class="shrink-0 h-10 px-4 rounded-xl bg-violet-600 hover:bg-violet-700 active:scale-[.97] text-white text-sm font-semibold shadow-sm">🔔 เตือนช่าง</button>
+                    <span id="tk-remind-msg" class="text-xs text-violet-700"><?php echo $rm['count'] ? 'เตือนแล้ว ' . (int)$rm['count'] . ' ครั้ง' : ''; ?></span>
+                    <?php else: ?>
+                    <span class="shrink-0 h-10 px-4 rounded-xl bg-white border border-violet-200 text-violet-400 text-sm font-semibold inline-flex items-center">🔔 เตือนแล้ว</span>
+                    <span class="text-xs text-violet-700">เตือนช่างแล้ว <?php echo (int)$rm['count']; ?> ครั้ง · ล่าสุด <?php echo $e($rm['last']); ?><br>เตือนได้อีกครั้ง <?php echo $e($rm['next']); ?></span>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php endif; ?>
+
             <?php if ($key === 'completed'): ?>
             <div class="mt-1 rounded-2xl bg-emerald-50 border border-emerald-100 p-4">
                 <div class="text-sm font-bold text-emerald-800">ผลการซ่อม</div>
@@ -126,6 +143,16 @@ $BADGE = ['pending' => 'bg-amber-100 text-amber-800', 'received' => 'bg-sky-100 
             const done = function () { copy.textContent = 'คัดลอกแล้ว ✓'; setTimeout(function () { copy.textContent = 'คัดลอกลิงก์'; }, 1800); };
             if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { prompt('คัดลอกลิงก์นี้', url); });
             else prompt('คัดลอกลิงก์นี้', url);
+        });
+        // เตือนช่าง (งานพัก)
+        const rb = document.getElementById('tk-remind');
+        if (rb) rb.addEventListener('click', function () {
+            if (!confirm('ส่งแจ้งเตือนให้ช่างกลับมาติดตามงานที่พักไว้?')) return;
+            rb.disabled = true; rb.textContent = 'กำลังส่ง...';
+            fetch('handle_repair_remind.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: <?php echo json_encode((string)($_GET['t'] ?? '')); ?> }) })
+                .then(function (r) { return r.json(); })
+                .then(function (j) { if (!j.success) alert(j.error || 'เตือนไม่สำเร็จ'); else alert('ส่งการเตือนถึงช่างแล้ว'); location.reload(); })
+                .catch(function () { alert('เชื่อมต่อไม่สำเร็จ'); rb.disabled = false; rb.textContent = '🔔 เตือนช่าง'; });
         });
         if (navigator.share) {
             share.classList.remove('hidden');
