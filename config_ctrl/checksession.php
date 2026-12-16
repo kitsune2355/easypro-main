@@ -6,7 +6,18 @@
     session_start();
 }
 
-$loginUrl = "https://happylandgroup.biz/es/login.php";
+// login.php ในโฟลเดอร์ของระบบที่เปิดอยู่ (/es/, /es1/, localhost ...) — ไม่ฝังโดเมน/โฟลเดอร์
+//  แอปที่ติดตั้ง (PWA) ใช้ได้เฉพาะในโฟลเดอร์ที่ติดตั้ง ถ้าพาไปโฟลเดอร์อื่น Chrome จะแสดงแถบ URL ด้านบน
+$loginUrl = 'login.php';
+$ckRoot = str_replace('\\', '/', (string)realpath(dirname(__DIR__)));
+$ckDir  = str_replace('\\', '/', (string)realpath(dirname((string)($_SERVER['SCRIPT_FILENAME'] ?? ''))));
+if ($ckRoot !== '' && $ckDir !== '' && strpos($ckDir . '/', $ckRoot . '/') === 0) {
+    $ckSub  = substr($ckDir, strlen($ckRoot));                                       // โฟลเดอร์ย่อยของสคริปต์ใต้รากระบบ เช่น '' หรือ '/config_ctrl'
+    $ckPath = str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/')));
+    if ($ckSub === '' || substr($ckPath, -strlen($ckSub)) === $ckSub) {
+        $loginUrl = rtrim(substr($ckPath, 0, strlen($ckPath) - strlen($ckSub)), '/') . '/login.php';
+    }
+}
 
 /* ??????? session ????????????? login */
 /* จดจำการเข้าสู่ระบบ 30 วัน (config_ctrl/remember_login.php): session หาย => สร้างคืนจาก token */

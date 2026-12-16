@@ -5,7 +5,12 @@ error_reporting(E_ALL ^ E_NOTICE);
 $u = isset($_GET['u']) ? trim($_GET['u']) : '';
 
 // 2. เตรียม URL สำหรับฝังใน QR Code
-$target_autologin_url = "https://happylandgroup.biz/es/config_ctrl/qr_autologin.php";
+// ลิงก์ในโฟลเดอร์ของระบบที่เปิดหน้านี้ (/es/, /es1/ ...) — https ตรง หรือผ่าน proxy
+$lqHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https'
+        || (int)($_SERVER['SERVER_PORT'] ?? 0) === 443;
+$lqBase = rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/'))), '/');
+$target_autologin_url = ($lqHttps ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'happylandgroup.biz') . $lqBase . '/config_ctrl/qr_autologin.php';
 if (!empty($u)) {
     $target_autologin_url .= "?u=" . urlencode($u);
 }

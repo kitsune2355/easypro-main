@@ -424,7 +424,7 @@ include "config_ctrl/checksession.php";
                     e.stopPropagation(); 
                     // ดึงค่า Username และเข้ารหัส URL ให้ปลอดภัย
                     const username = encodeURIComponent(rowData.user_id);
-                    const targetUrl = `https://happylandgroup.biz/es/login_qr.php?u=${username}`;
+                    const targetUrl = new URL(`login_qr.php?u=${username}`, location.href).href;   // โฟลเดอร์ของระบบที่เปิดอยู่
                     
                     // เปิดลิงก์ในแท็บใหม่
                     window.open(targetUrl, '_blank'); 
@@ -704,7 +704,7 @@ include "config_ctrl/checksession.php";
 
                         // ตรวจสอบว่ามี user_id ถึงจะสร้าง QR Code
                         if (rowData.user_id) {
-                            const qrUrl = `https://happylandgroup.biz/es/login_qr.php?u=${encodeURIComponent(rowData.user_id)}`;
+                            const qrUrl = new URL(`login_qr.php?u=${encodeURIComponent(rowData.user_id)}`, location.href).href;   // โฟลเดอร์ของระบบที่เปิดอยู่
                             
                             // สร้างรูป QR Code ในรูปแบบ Base64 (ปรับ margin และขนาดภาพได้)
                             const qrBase64 = await QRCode.toDataURL(qrUrl, { margin: 1, width: 100 });

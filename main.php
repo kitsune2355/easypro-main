@@ -1677,9 +1677,9 @@ document.addEventListener('DOMContentLoaded', function() {
             Swal.fire({
                 icon: 'warning', title: 'เซสชันหมดอายุ!', text: 'กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
                 confirmButtonText: 'ตกลง', allowOutsideClick: false, allowEscapeKey: false
-            }).then(() => { window.top.location.href = "https://happylandgroup.biz/es/login.php"; });
+            }).then(() => { window.top.location.href = new URL('login.php', location.href).href; });
 
-            setTimeout(() => { window.top.location.href = "https://happylandgroup.biz/es/login.php"; }, 5000);
+            setTimeout(() => { window.top.location.href = new URL('login.php', location.href).href; }, 5000);
         }
     }, 1000);
 </script>
