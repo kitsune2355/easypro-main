@@ -1,6 +1,8 @@
 <?php
 @session_start();
-$amIsSuper = (($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // แท็บ Monitor เฉพาะ Super Admin (API ตรวจซ้ำ)
+// เข้าผ่าน QR Code (บัญชีกลาง) => ใช้ได้เฉพาะ main2.php (หน้านี้ไม่ได้เรียก checksession.php)
+if (!empty($_SESSION['is_qr_user'])) { header('Location: main2.php#maintenance_request.php'); exit(); }
+$amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // แท็บ Monitor เฉพาะ Super Admin (API ตรวจซ้ำ)
 ?>
 <!DOCTYPE html>
 <html lang="th">

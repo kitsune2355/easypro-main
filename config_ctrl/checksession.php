@@ -51,6 +51,23 @@ if ($overtime > 3600 && !rm_valid_for_session(isset($connect) ? $connect : null)
     exit();
 }
 
+/* เข้าผ่าน QR Code (บัญชีกลางของหน่วยงาน — config_ctrl/qr_autologin.php) => ใช้ได้เฉพาะ main2.php (แจ้งซ่อม / ติดตามงานแจ้งซ่อม)
+   หน้าเมนูของระบบเต็ม (main.php ฯลฯ) พิมพ์ URL เข้าเองก็ไม่ได้ => พากลับ main2.php ทั้งหน้าต่าง (กัน main2 ซ้อนในกรอบ)
+   ไม่บล็อกไฟล์ handler / API ที่หน้าแจ้งซ่อมเรียกใช้ */
+if (!empty($_SESSION['is_qr_user'])) {
+    $qrScript = strtolower(basename($_SERVER['SCRIPT_NAME'] ?? ''));
+    $qrBlocked = ['main.php', 'dashboard.php', 'maintenance_info.php', 'work_history.php', 'meter_info.php', 'machine_info.php',
+                  'stock.php', 'pm.php', 'settings.php', 'agency.php', 'notifications.php', 'display_settings.php', 'tutorial.php'];
+    if (in_array($qrScript, $qrBlocked, true) || strpos($qrScript, 'settings_') === 0 || strpos($qrScript, 'agency_') === 0) {
+        $qrHome = 'main2.php#maintenance_request.php';
+        if (!headers_sent()) header('Content-Type: text/html; charset=utf-8');
+        // อยู่ในกรอบของ main2 => เปลี่ยนเฉพาะกรอบเป็นหน้าแจ้งซ่อม (เปลี่ยน # ของหน้าบนอย่างเดียวเบราว์เซอร์ไม่โหลดใหม่) · เปิดตรง => ไป main2
+        echo '<!DOCTYPE html><meta charset="utf-8"><script>if (window.top !== window) location.replace("maintenance_request.php"); else location.replace(' . json_encode($qrHome) . ');</script>'
+           . '<noscript><a href="' . $qrHome . '">กลับหน้าแจ้งซ่อม</a></noscript>';
+        exit();
+    }
+}
+
 /* ??????? session */
 $_SESSION['session_time'] = time();
 rm_sync(isset($connect) ? $connect : null);   // เก็บสำเนา session ล่าสุด (เช่น เปลี่ยนหน่วยงาน)

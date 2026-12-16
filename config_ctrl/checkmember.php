@@ -44,7 +44,8 @@ if ($num_rows >= 1) {
     $result = mysqli_fetch_array($query) or die(mysqli_error($connect));
 
     // set session เดิมของระบบ
-    $_SESSION['sess_id_es']              = session_id(); 
+    unset($_SESSION['is_qr_user']);   // ล็อกอินปกติ => ไม่ใช่โหมด QR (เคยสแกน QR ในเบราว์เซอร์นี้มาก่อน)
+    $_SESSION['sess_id_es']              = session_id();
     $_SESSION['sess_member_last_name']   = $result["member_last_name"];  
     $_SESSION['sess_user_id_es']         = $result["user_id"]; 
     $_SESSION['sess_user_name_es']       = $result["user_name"];
