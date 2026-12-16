@@ -508,7 +508,7 @@ function repair_form_escape($value)
 }
 
 /* การ์ดอาคาร/ชั้น/ห้อง ชิดด้านบน (รายการน้อย ไม่ยืดเต็มความสูงกล่อง) */
-#view_building, #view_floor, #view_room { align-content: start; }
+#view_building, #view_floor, #view_room { align-content: start; grid-auto-rows: max-content; }   /* รายการเยอะ: แถวไม่หดจนการ์ดซ้อนกัน */
 
 /* ✅ มือถือ: หน้าต่างเลือกสถานที่แบบกะทัดรัด (แผ่นเลื่อนขึ้นจากด้านล่าง · อาคาร = แถวรายการ · ชั้น/ห้อง = การ์ดเล็ก 2 คอลัมน์) — จอคอมเหมือนเดิม */
 @media (max-width: 640px) {
