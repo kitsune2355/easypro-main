@@ -167,6 +167,9 @@ include "config_ctrl/checksession.php";
                                         sessionStorage.setItem('_edit_id', item.related_id);
                                         window.parent.navigate('maintenance_info.php');
                                         break;
+                                    case 'repair_chat':
+                                        window.parent.navigate('chat.php');
+                                        break;
                                     case 'meter_exceeded':
                                         if (item.url && item.url !== '#') {
                                             window.parent.navigate(item.url); 

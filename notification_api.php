@@ -168,7 +168,7 @@ switch ($action) {
         // ---------------------------------------------------------
         $sql_count = "SELECT COUNT(n.id) as total_unread
                       FROM notifications n 
-                      LEFT JOIN repair_requests rep ON n.related_id = rep.id AND n.type IN ('repair_request', 'repair_completed', 'repair_hold', 'repair_parts_arrived', 'repair_remind')
+                      LEFT JOIN repair_requests rep ON n.related_id = rep.id AND n.type IN ('repair_request', 'repair_completed', 'repair_hold', 'repair_parts_arrived', 'repair_remind', 'repair_chat')
                       LEFT JOIN tb_meter tm ON n.related_id = tm.mt_id AND n.type = 'meter_exceeded'
                       LEFT JOIN tb_repair_product trp ON n.related_id = trp.pd_id AND n.type = 'low_stock'
                       LEFT JOIN pm_plan_events pe ON n.related_id = pe.id AND n.type IN ('pm_advance_alert', 'pm_today_alert')
@@ -197,7 +197,7 @@ switch ($action) {
                        tar.ar_name AS room_name,
                        tm.mt_name, pe.event_date AS pm_event_date
                 FROM notifications n
-                LEFT JOIN repair_requests rep ON n.related_id = rep.id AND n.type IN ('repair_request', 'repair_completed', 'repair_hold', 'repair_parts_arrived', 'repair_remind')
+                LEFT JOIN repair_requests rep ON n.related_id = rep.id AND n.type IN ('repair_request', 'repair_completed', 'repair_hold', 'repair_parts_arrived', 'repair_remind', 'repair_chat')
                 LEFT JOIN tb_meter tm ON n.related_id = tm.mt_id AND n.type = 'meter_exceeded'
                 LEFT JOIN tb_repair_product trp ON n.related_id = trp.pd_id AND n.type = 'low_stock'
                 LEFT JOIN pm_plan_events pe ON n.related_id = pe.id AND n.type IN ('pm_advance_alert', 'pm_today_alert')
@@ -267,6 +267,10 @@ switch ($action) {
                 $title_text = '🔔 ผู้แจ้งเตือนงานที่พักไว้';
                 $title_display = '🔔 ' . $row['rp_format'];
                 $link_url = "maintenance_info.php?id=" . $row['related_id'];
+            } elseif ($row['type'] === 'repair_chat') {          // ผู้แจ้งส่งข้อความแชท (handle_repair_chat.php) — rp_format = "เลขที่ ชื่อ: ข้อความ"
+                $title_text = '💬 ข้อความจากผู้แจ้ง';
+                $title_display = '💬 ' . $row['rp_format'];
+                $link_url = "chat.php?id=" . $row['related_id'];
             } elseif ($row['type'] === 'repair_parts_arrived') { // อะไหล่ที่งานพักรอเข้าคลังแล้ว
                 $title_text = '📦 อะไหล่เข้าคลังแล้ว';
                 $title_display = '📦 ' . $row['rp_format'];

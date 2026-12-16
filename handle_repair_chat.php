@@ -159,6 +159,25 @@ if ($action === 'send') {
         'id' => $newId, 'mine' => true, 'side' => $as, 'name' => $name, 'body' => $body, 'at' => $now, 'time' => rc_thtime($now),
     ]], JSON_UNESCAPED_UNICODE);
 
+    // ===== กระดิ่งของเจ้าหน้าที่ (notification_api.php type 'repair_chat') — เฉพาะข้อความจากผู้แจ้ง =====
+    //  ส่งติดกันภายใน 5 นาที => อัปเดตรายการเดิมเป็นข้อความล่าสุด และให้กลับเป็น "ยังไม่อ่าน" (ไม่ให้กระดิ่งเต็ม)
+    if ($as === 'reporter') {
+        try {
+            $bellShort = mb_strlen($body) > 120 ? mb_substr($body, 0, 120) . '…' : $body;
+            $bellText = $rp['rp_format'] . ' ' . $name . ': ' . preg_replace('/\s+/u', ' ', $bellShort);
+            $prev = tk_rows($connect, "SELECT id FROM notifications WHERE type = 'repair_chat' AND related_id = ? AND created_at > NOW() - INTERVAL 5 MINUTE ORDER BY id DESC LIMIT 1", 'i', [$rpId]);
+            if ($prev) {
+                $nid = (int)$prev[0]['id'];
+                $st = mysqli_prepare($connect, "UPDATE notifications SET rp_format = ?, created_at = NOW() WHERE id = ?");
+                mysqli_stmt_bind_param($st, 'si', $bellText, $nid); mysqli_stmt_execute($st); mysqli_stmt_close($st);
+                mysqli_query($connect, "DELETE FROM notification_reads WHERE notification_id = " . $nid);
+            } else {
+                $st = mysqli_prepare($connect, "INSERT INTO notifications (type, related_id, rp_format, created_at) VALUES ('repair_chat', ?, ?, NOW())");
+                mysqli_stmt_bind_param($st, 'is', $rpId, $bellText); mysqli_stmt_execute($st); mysqli_stmt_close($st);
+            }
+        } catch (Throwable $e) { /* กระดิ่งไม่สำเร็จไม่กระทบการส่งข้อความ */ }
+    }
+
     // ===== Web Push ถึงอีกฝ่าย (หลังตอบกลับแล้ว ผู้ส่งไม่ต้องรอ) =====
     try {
         require_once __DIR__ . '/config_ctrl/web_push.php';
