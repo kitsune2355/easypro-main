@@ -30,6 +30,8 @@ if (
 ) {
     @mysqli_set_charset($connect, 'utf8');
 
+    // เติมชื่อ/เบอร์ผู้แจ้งให้: บัญชีที่ติ๊ก "แจ้งซ่อม" (user_show_repair) หรือผู้ใช้งานทั่วไปที่สมัครเอง (employer · บัญชีส่วนตัว)
+    //  ยกเว้นเข้าผ่าน QR (บัญชีกลางใช้หลายคน)
     $sql_login_user = "
         SELECT
             u.user_id,
@@ -45,7 +47,7 @@ if (
             ON u.user_department = d.dep_id
            AND d.dep_status = 0
         WHERE u.user_id = ?
-          AND u.user_show_repair = 1 
+          AND (u.user_show_repair = 1" . (empty($_SESSION['is_qr_user']) ? " OR u.user_level = 'employer'" : "") . ")
         LIMIT 1
     ";
 
