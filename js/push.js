@@ -4,7 +4,7 @@
  *    เบราว์เซอร์ไม่ให้ถามสิทธิ์เองอัตโนมัติ — ต้องให้ผู้ใช้กดปุ่มก่อน
  *  - iPhone/iPad: แจ้งเตือนใช้ได้เฉพาะตอนเปิดจากไอคอนบนหน้าจอโฮม (ติดตั้งแอปแล้ว) => ไม่แสดงแถบใน Safari
  *  - เปิดไว้แล้ว: ผูกเครื่องกับผู้ใช้/หน่วยงานปัจจุบันใหม่ทุกครั้งที่เปิดหน้า (เปลี่ยนหน่วยงาน / ล็อกอินคนอื่น)
- *  window.EasyPush.state() / enable() / disable() / watch(rpId)
+ *  window.EasyPush.state() / enable() / disable() / watch(rpId) / test()
  */
 window.EasyPush = (function () {
   const API = 'push_subscribe.php';
@@ -16,7 +16,13 @@ window.EasyPush = (function () {
 
   const b64ToU8 = s => { const p = '='.repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
   const post = body => fetch(API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
-  const reg = () => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready);
+  // ใช้ service worker ที่ลงทะเบียนไว้แล้ว (pwa_head.php: sw.js?v=…) — ห้ามลงทะเบียนด้วย URL อื่น
+  //  (URL ต่างกัน = Chrome ติดตั้ง sw ใหม่ทุกครั้ง และ pushManager.subscribe() ค้างรอไม่จบ => เครื่องไม่ได้สมัครรับแจ้งเตือน)
+  const reg = async () => {
+    const r = await navigator.serviceWorker.getRegistration();
+    if (!r) await navigator.serviceWorker.register(window.EASYPRO_SW || 'sw.js');
+    return navigator.serviceWorker.ready;
+  };
 
   async function state() {
     if (!supported()) return 'unsupported';
@@ -58,6 +64,21 @@ window.EasyPush = (function () {
     } catch (e) { return false; }
   }
 
+  // ทดสอบ: ส่งแจ้งเตือนมาที่เครื่องนี้ (ยังไม่เปิด => ขอเปิดก่อน) — คืน {ok, message}
+  async function test() {
+    if (!supported()) return { ok: false, message: isIOS ? 'บน iPhone ต้องติดตั้งแอปลงหน้าจอโฮม แล้วเปิดจากไอคอนก่อน' : 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน' };
+    if (Notification.permission === 'denied') return { ok: false, message: 'เครื่องนี้ปิดการแจ้งเตือนของ EasyPro ไว้ — เปิดได้ที่การตั้งค่าเครื่อง/เบราว์เซอร์ > การแจ้งเตือน' };
+    try {
+      if ((await state()) !== 'on') await enable();
+      const r = await navigator.serviceWorker.getRegistration();
+      const sub = r && await r.pushManager.getSubscription();
+      if (!sub) return { ok: false, message: 'เปิดการแจ้งเตือนไม่สำเร็จ ลองใหม่อีกครั้ง' };
+      await post({ action: 'subscribe', subscription: sub.toJSON() });
+      const j = await post({ action: 'test', endpoint: sub.endpoint });
+      return j.success ? { ok: true, message: 'ส่งแจ้งเตือนทดสอบแล้ว — ควรเด้งขึ้นภายในไม่กี่วินาที' } : { ok: false, message: j.error || 'ส่งไม่สำเร็จ' };
+    } catch (e) { return { ok: false, message: String(e.message || e) }; }
+  }
+
   // เปิดไว้แล้ว => ผูกกับผู้ใช้ปัจจุบันใหม่ (เงียบ)
   async function resync() {
     try {
@@ -66,7 +87,7 @@ window.EasyPush = (function () {
       const sub = r && await r.pushManager.getSubscription();
       if (sub) await post({ action: 'subscribe', subscription: sub.toJSON() });
       else await enable();   // อนุญาตแจ้งเตือนไว้แล้ว (เช่น จากหน้า main.php เดิม) แต่ยังไม่ได้สมัคร => สมัครให้เลย
-    } catch (e) { /* ไม่เป็นไร */ }
+    } catch (e) { console.warn('EasyPush resync:', e && e.message ? e.message : e); }
   }
 
   // แอปที่ติดตั้งแล้ว: หน้าต่างขออนุญาตแจ้งเตือน (กดปุ่ม => เบราว์เซอร์ถามสิทธิ์)
@@ -140,5 +161,15 @@ window.EasyPush = (function () {
   }
 
   if (supported()) window.addEventListener('load', () => { resync(); if (standalone) setTimeout(askModal, 800); else setTimeout(banner, 2500); });
-  return { supported, state, enable, disable, watch };
+  // ปุ่ม "ทดสอบแจ้งเตือน" (เมนูผู้ใช้ main.php / แผ่นบัญชี main2.php)
+  window.easyTestPush = async function (btn) {
+    const label = btn && btn.querySelector('[data-label]');
+    if (label) label.textContent = 'กำลังส่ง...';
+    const r = await test();
+    if (label) label.textContent = 'ทดสอบแจ้งเตือน';
+    if (window.Swal) Swal.fire({ icon: r.ok ? 'success' : 'warning', title: r.ok ? 'ส่งแจ้งเตือนทดสอบแล้ว' : 'ยังรับแจ้งเตือนไม่ได้', text: r.ok ? 'ถ้าไม่เด้งภายใน 10 วินาที ให้ตรวจว่าเครื่องไม่ได้ปิดเสียง/ปิดการแจ้งเตือนของเบราว์เซอร์หรือแอปไว้' : r.message, confirmButtonColor: '#006B9F' });
+    else alert(r.message);
+  };
+
+  return { supported, state, enable, disable, watch, test };
 })();

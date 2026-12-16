@@ -14,6 +14,7 @@ $items = [];
 $in = json_decode(file_get_contents('php://input'), true) ?: [];
 $ep = (string)($in['endpoint'] ?? '');
 if (!empty($connect) && $ep !== '') {
+    mysqli_set_charset($connect, 'utf8mb4');   // อ่านอีโมจิในข้อความได้ถูกต้อง
     wp_ensure($connect);
     $hash = hash('sha256', $ep);
     $st = mysqli_prepare($connect, "SELECT id FROM push_subscriptions WHERE ep_hash = ?");

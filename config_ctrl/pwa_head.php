@@ -18,6 +18,7 @@ $pwaV = @filemtime(dirname(__DIR__) . '/sw.js');
     <script>
       // service worker (sw.js) — ทำให้ติดตั้งเป็นแอปได้ + รับแจ้งเตือน · ไม่รองรับ/ลงทะเบียนไม่ได้ => ใช้งานเว็บได้ตามปกติ
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-        window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=<?php echo (int)$pwaV; ?>').catch(function () {}); });
+        window.EASYPRO_SW = 'sw.js?v=<?php echo (int)$pwaV; ?>';   // js/push.js ใช้ URL เดียวกัน
+        window.addEventListener('load', function () { navigator.serviceWorker.register(window.EASYPRO_SW).catch(function () {}); });
       }
     </script>

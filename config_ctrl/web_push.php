@@ -165,14 +165,28 @@ if (!function_exists('wp_ensure')) {
         $body = mb_substr((string)(isset($msg['body']) ? $msg['body'] : ''), 0, 500);
         $url = mb_substr((string)(isset($msg['url']) ? $msg['url'] : 'main.php'), 0, 255);
         $tag = mb_substr((string)(isset($msg['tag']) ? $msg['tag'] : ''), 0, 80);
+        // ข้อความมีอีโมจิ (🔧 🟡 💬) — การเชื่อมต่อต้องเป็น utf8mb4 ไม่งั้นบันทึกคิวไม่ได้ (MySQL strict) แต่ push ยังส่งไป
+        //  => เครื่องดึงคิวไม่เจอ ขึ้น "มีการแจ้งเตือนใหม่" · ตั้ง utf8mb4 ชั่วคราวแล้วคืนค่าเดิม
+        $prevCs = (string)mysqli_character_set_name($connect);
+        if (strtolower($prevCs) !== 'utf8mb4') mysqli_set_charset($connect, 'utf8mb4');
         $st = mysqli_prepare($connect, "INSERT INTO push_queue (sub_id, title, body, url, tag, created_at) VALUES (?, ?, ?, ?, ?, NOW())");
+        $queued = [];
         foreach ($subs as $s) {
             $sid = (int)$s['id'];
             mysqli_stmt_bind_param($st, 'issss', $sid, $title, $body, $url, $tag);
-            mysqli_stmt_execute($st);
+            if (mysqli_stmt_execute($st)) { $queued[] = $s; continue; }
+            // บันทึกไม่ได้ (เช่น ฐานข้อมูลไม่รองรับอีโมจิ) => ตัดอีโมจิแล้วลองอีกครั้ง
+            $err = mysqli_stmt_error($st);
+            $t2 = trim(preg_replace('/[\x{10000}-\x{10FFFF}\x{2600}-\x{27BF}\x{FE0F}]/u', '', $title));
+            $b2 = trim(preg_replace('/[\x{10000}-\x{10FFFF}\x{2600}-\x{27BF}\x{FE0F}]/u', '', $body));
+            mysqli_stmt_bind_param($st, 'issss', $sid, $t2, $b2, $url, $tag);
+            if (mysqli_stmt_execute($st)) $queued[] = $s;
+            else error_log('web_push: queue insert failed sub=' . $sid . ' — ' . $err . ' / ' . mysqli_stmt_error($st));
         }
         mysqli_stmt_close($st);
-        return wp_send_many($connect, $subs);
+        if (strtolower($prevCs) !== 'utf8mb4' && $prevCs !== '') mysqli_set_charset($connect, $prevCs);
+        // ส่ง push เฉพาะเครื่องที่มีข้อความในคิวแล้ว (ไม่มีข้อความ = ขึ้นแจ้งเตือนว่าง)
+        return wp_send_many($connect, $queued);
     }
 
     // ส่งคำตอบให้เบราว์เซอร์ก่อน แล้วค่อยส่ง push (ผู้ใช้ไม่ต้องรอ) — PHP-FPM / LiteSpeed; อย่างอื่นทำต่อท้ายตามปกติ

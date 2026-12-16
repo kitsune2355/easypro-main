@@ -4,6 +4,7 @@
 //  POST {action:'subscribe', subscription:{endpoint,…}}  บันทึก/อัปเดตเครื่องนี้ (ผูกผู้ใช้ + หน่วยงานปัจจุบัน)
 //  POST {action:'unsubscribe', endpoint}              ยกเลิกเครื่องนี้
 //  POST {action:'watch', endpoint, rp_id}             เครื่องนี้ติดตามงาน (รับแจ้งเตือนแชท) — เฉพาะงานที่บัญชีนี้แจ้ง
+//  POST {action:'test', endpoint}                     ส่งแจ้งเตือนทดสอบมาที่เครื่องนี้ (เมนู "ทดสอบแจ้งเตือน")
 @session_start();
 error_reporting(E_ALL ^ E_NOTICE ^ E_WARNING);
 ini_set('display_errors', '0');
@@ -80,6 +81,19 @@ if ($action === 'watch') {
     if (!$own) ps_out(['success' => false]);
     wp_watch($connect, $sid, $rp);
     ps_out(['success' => true]);
+}
+
+if ($action === 'test') {
+    $sid = wp_sub_id($connect, (string)($in['endpoint'] ?? ''));
+    if (!$sid) ps_out(['success' => false, 'error' => 'เครื่องนี้ยังไม่ได้ลงทะเบียนรับแจ้งเตือน ลองปิดแล้วเปิดการแจ้งเตือนใหม่']);
+    $r = mysqli_query($connect, "SELECT id, endpoint FROM push_subscriptions WHERE id = $sid");
+    $sub = $r ? mysqli_fetch_assoc($r) : null;
+    $sent = $sub ? wp_notify_subs($connect, [$sub], [
+        'title' => '🔔 ทดสอบแจ้งเตือน EasyPro',
+        'body'  => 'เครื่องนี้รับแจ้งเตือนได้แล้ว ✅' . "\n" . 'บัญชี ' . $me . ($isQr ? ' (QR)' : ''),
+        'url'   => 'app.php', 'tag' => 'easypro-test',
+    ]) : 0;
+    ps_out($sent ? ['success' => true] : ['success' => false, 'error' => 'ส่งแจ้งเตือนไม่สำเร็จ (บริการแจ้งเตือนของเบราว์เซอร์ไม่ตอบรับ) — ลองปิดแล้วเปิดการแจ้งเตือนใหม่']);
 }
 
 ps_out(['success' => false, 'error' => 'unknown action']);
