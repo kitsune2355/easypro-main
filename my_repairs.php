@@ -1,0 +1,274 @@
+<?php
+// my_repairs.php — ติดตามงานแจ้งซ่อม (เมนูใน main2.php สำหรับผู้แจ้งที่เข้าผ่าน QR Code)
+//  รายการ = ใบงานที่แจ้งด้วยบัญชีนี้ทั้งหมด (handle_my_repairs.php) · บัญชีกลางมีผู้แจ้งหลายคน => ค้นหาชื่อผู้แจ้ง / เลขที่ / ปัญหาที่พบ
+//  เน้นมือถือ: ช่องค้นหา + ปุ่มสลับสถานะ · แตะรายการ => รายละเอียด (ปุ่มย้อนกลับ) · จอคอม: รายการซ้าย / รายละเอียดขวา (ข้อมูล | ไทม์ไลน์)
+@session_start();
+include "config_ctrl/checksession.php";
+?>
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ติดตามงานแจ้งซ่อม</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    html, body { height: 100%; }
+    body { font-family: 'Prompt', sans-serif; background: #fff; color: #0f172a; -webkit-tap-highlight-color: transparent; }
+    .inp { border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 32px 8px 34px; font-size: 14px; outline: none; width: 100%; background: #fff; }
+    .inp:focus { box-shadow: 0 0 0 3px rgba(14,165,233,.2); border-color: #7dd3fc; }
+    .seg { display: flex; gap: 2px; padding: 3px; background: #f1f5f9; border-radius: 12px; overflow-x: auto; scrollbar-width: none; }
+    .seg::-webkit-scrollbar { display: none; }
+    .seg button { flex: 1 0 auto; padding: 6px 10px; border-radius: 9px; font-size: 13px; color: #475569; white-space: nowrap; }
+    .seg button b { font-weight: 600; margin-left: 3px; color: #94a3b8; }
+    .seg button.on { background: #fff; color: #0f172a; font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.12); }
+    .seg button.on b { color: var(--c, #006B9F); }
+    .row { position: relative; padding: 10px 12px 10px 16px; border-bottom: 1px solid #f1f5f9; cursor: pointer; }
+    .row::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c, #cbd5e1); }
+    .row:active, .row:hover { background: #f8fafc; }
+    .row.on { background: #f0f9ff; }
+    .pill { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 9999px; white-space: nowrap; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; }
+    .tl-dot { width: 12px; height: 12px; border-radius: 9999px; flex-shrink: 0; margin-top: 4px; }
+    .tl-done { background: #10b981; } .tl-current { background: #0ea5e9; box-shadow: 0 0 0 4px rgba(14,165,233,.2); }
+    .tl-todo { background: #e2e8f0; } .tl-cancel { background: #f43f5e; }
+    .bar > div { flex: 1; height: 5px; border-radius: 9999px; background: #e2e8f0; }
+    .bar > div.done { background: #10b981; } .bar > div.now { background: #0ea5e9; } .bar > div.cancel { background: #f43f5e; }
+    /* ข้อมูลใบงาน: ตารางคุณสมบัติ (ไอคอน | หัวข้อ | ค่า) */
+    .pr { display: flex; gap: 8px; align-items: flex-start; padding: 7px 0; border-bottom: 1px dashed #eef2f6; font-size: 14px; min-width: 0; }
+    .pr-l { width: 104px; flex-shrink: 0; font-size: 13px; color: #64748b; }
+    .pr-v { flex: 1; min-width: 0; color: #1e293b; word-break: break-word; }
+    .scroll-y { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+    @media (max-width: 1023px) { #app.detail-open #left { display: none; } #app:not(.detail-open) #right { display: none; } }
+    /* จอคอม: แผงรายละเอียดสูงพอดีจอแม้ข้อมูลน้อย (กล่องข้อมูลใบงาน / ความคืบหน้า ยืดลงถึงขอบล่าง) */
+    @media (min-width: 1024px) { #detail { min-height: 100%; display: flex; flex-direction: column; } #detail > .dgrid { flex: 1; } }
+    .viewer img, .viewer video { max-width: 100%; max-height: 75vh; margin: 0 auto; border-radius: 12px; background: #000; }
+  </style>
+</head>
+<body>
+<div id="app" class="h-full flex flex-col lg:grid lg:grid-cols-[360px_1fr]">
+  <!-- รายการ -->
+  <section id="left" class="flex-1 min-h-0 flex flex-col lg:border-r border-slate-200">
+    <div class="flex-none px-3 pt-3 pb-2.5 border-b border-slate-200 space-y-2">
+      <div class="flex items-center gap-2">
+        <h1 class="flex-1 font-bold text-base">ติดตามงานแจ้งซ่อม</h1>
+        <button type="button" id="btn-refresh" class="p-2 -mr-1 rounded-lg text-slate-500 hover:bg-slate-100" title="อัปเดต"><i data-lucide="refresh-cw" class="w-4 h-4"></i></button>
+      </div>
+      <div class="relative">
+        <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i>
+        <input id="f-q" type="search" class="inp" placeholder="ค้นหาชื่อผู้แจ้ง / เลขที่ / ปัญหาที่พบ" enterkeyhint="search" autocomplete="off">
+        <button type="button" id="q-clear" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-slate-400 hover:text-slate-600" aria-label="ล้างคำค้น"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="f-status" class="seg" role="tablist" aria-label="สถานะ"></div>
+    </div>
+    <div id="list" class="flex-1 min-h-0 scroll-y"></div>
+  </section>
+
+  <!-- รายละเอียด -->
+  <section id="right" class="flex-1 min-h-0 scroll-y bg-slate-50">
+    <div id="detail" class="p-3 sm:p-5"></div>
+  </section>
+</div>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const API = 'handle_my_repairs.php';
+  const ST = { pending: ['#fef3c7', '#92400e', '#f59e0b'], received: ['#e0f2fe', '#075985', '#0ea5e9'], inprogress: ['#dbeafe', '#1e40af', '#3b82f6'],
+               hold: ['#ede9fe', '#5b21b6', '#8b5cf6'], completed: ['#d1fae5', '#065f46', '#10b981'], cancel: ['#ffe4e6', '#9f1239', '#f43f5e'] };
+  const STATUS = [['all', 'ทั้งหมด', '#006B9F'], ['open', 'ยังไม่เสร็จ', '#0284c7'], ['completed', 'เสร็จแล้ว', '#059669'], ['cancel', 'ยกเลิก', '#e11d48']];
+  const icons = () => { if (window.lucide) lucide.createIcons(); };
+  const wide = () => matchMedia('(min-width: 1024px)').matches;
+  const pill = (k, l) => { const c = ST[k] || ['#f1f5f9', '#475569']; return `<span class="pill" style="background:${c[0]};color:${c[1]}">${esc(l)}</span>`; };
+
+  let f = { status: 'all', q: '' }, counts = { all: 0, open: 0, completed: 0, cancel: 0 };
+  let items = [], more = false, sel = 0, loading = false, seq = 0;
+
+  const get = params => fetch(API + '?' + new URLSearchParams(params), { cache: 'no-store' }).then(r => r.json());
+
+  // ---------- ตัวกรองสถานะ (ปุ่มสลับ) ----------
+  function renderStatus() {
+    $('f-status').innerHTML = STATUS.map(([k, l, c]) => `<button type="button" role="tab" aria-selected="${f.status === k}" data-s="${k}" class="${f.status === k ? 'on' : ''}" style="--c:${c}">${l}<b>${counts[k]}</b></button>`).join('');
+  }
+
+  // ---------- รายการ ----------
+  async function load(append) {
+    const my = ++seq;
+    loading = true;
+    if (!append) $('list').innerHTML = '<div class="py-10 text-center text-sm text-slate-400">กำลังโหลด...</div>';
+    let r;
+    try { r = await get({ action: 'list', status: f.status, q: f.q, offset: append ? items.length : 0 }); } catch (e) { r = { success: false, error: 'เชื่อมต่อไม่สำเร็จ' }; }
+    if (my !== seq) return;
+    loading = false;
+    if (!r.success) { $('list').innerHTML = `<div class="py-10 text-center text-sm text-rose-600">${esc(r.error || 'โหลดไม่สำเร็จ')}</div>`; return; }
+    items = append ? items.concat(r.items) : r.items;
+    more = r.more;
+    counts = r.counts;
+    renderStatus();
+    renderList();
+    if (!append && wide() && (!sel || !items.some(i => i.id === sel)) && items[0]) select(items[0].id);
+    if (!append && wide() && !items.length) { sel = 0; emptyDetail(); }
+  }
+  function renderList() {
+    if (!items.length) {
+      $('list').innerHTML = `<div class="py-14 px-6 text-center text-slate-500"><i data-lucide="inbox" class="w-9 h-9 mx-auto text-slate-300"></i>
+        <p class="mt-2 text-sm">${f.q || f.status !== 'all' ? 'ไม่พบงานตามที่ค้นหา' : 'ยังไม่มีงานแจ้งซ่อมจากบัญชีนี้'}</p></div>`;
+      icons(); return;
+    }
+    $('list').innerHTML = items.map(it => `<div class="row${sel === it.id ? ' on' : ''}" data-id="${it.id}" style="--c:${(ST[it.status] || [])[2] || '#cbd5e1'}">
+        <div class="flex items-center justify-between gap-2"><b class="text-[15px]">${esc(it.rp)}</b>${pill(it.status, it.label)}</div>
+        <div class="text-sm text-slate-600 truncate mt-0.5">${esc(it.detail)}</div>
+        <div class="text-xs text-slate-400 mt-0.5 truncate"><span class="text-slate-500">${esc(it.name || '-')}</span> · ${esc(it.date)}</div>
+      </div>`).join('') + (more ? '<button type="button" id="more" class="w-full py-3 text-sm text-slate-400">กำลังโหลดเพิ่ม...</button>'
+        : `<div class="py-3 text-center text-xs text-slate-300">แสดงครบ ${items.length} งาน</div>`);
+    watchMore();
+  }
+  // เลื่อนใกล้ท้ายรายการ => โหลดเพิ่มอีก 10 (ปุ่มยังกดเองได้ ถ้าเบราว์เซอร์ไม่รองรับ)
+  let io = null;
+  function watchMore() {
+    const btn = $('more');
+    if (!btn) return;
+    if (!('IntersectionObserver' in window)) { btn.textContent = 'โหลดเพิ่ม'; btn.classList.replace('text-slate-400', 'text-[#006B9F]'); return; }
+    if (!io) io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && more && !loading) load(true); }, { root: $('list'), rootMargin: '0px 0px 40px 0px' });
+    io.disconnect();
+    io.observe(btn);
+  }
+
+  // ---------- รายละเอียด ----------
+  function emptyDetail() {
+    $('detail').innerHTML = '<div class="min-h-[60vh] flex flex-col items-center justify-center text-center text-slate-400"><i data-lucide="mouse-pointer-click" class="w-9 h-9 text-slate-300"></i><p class="mt-2 text-sm">เลือกงานจากรายการ</p></div>';
+    icons();
+  }
+  function bar(d) {
+    if (d.status === 'cancel') return '<div class="bar flex gap-1"><div class="done"></div><div class="cancel"></div><div class="cancel"></div><div class="cancel"></div></div>';
+    const n = { pending: 1, received: 2, inprogress: 3, hold: 3, completed: 4 }[d.status] || 1;
+    return '<div class="bar flex gap-1">' + [1, 2, 3, 4].map(i => `<div class="${i < n || (i === n && d.status === 'completed') ? 'done' : i === n ? 'now' : ''}"></div>`).join('') + '</div>'
+      + '<div class="grid grid-cols-4 text-[10px] text-slate-400 mt-1"><span>แจ้งซ่อม</span><span>รับเรื่อง</span><span>กำลังซ่อม</span><span class="text-right">เสร็จ</span></div>';
+  }
+  function renderDetail(d) {
+    const none = t => `<span class="text-slate-400">${t}</span>`;
+    const isOpen = !['completed', 'cancel'].includes(d.status);
+    // ข้อมูลใบงาน: ตารางกะทัดรัด (บรรทัดละช่อง: ไอคอน | หัวข้อ | ค่า) — ไม่ซ้ำกับหัวใบงาน (ผู้แจ้ง/วันที่แจ้ง) และไทม์ไลน์ (รับเรื่อง/เริ่ม/เสร็จ)
+    const cx = d.status === 'cancel';
+    const URG = { 'ต่ำ': ['#ecfdf5', '#047857'], 'ปานกลาง': ['#eff6ff', '#1d4ed8'], 'สูง': ['#fff7ed', '#c2410c'], 'เร่งด่วนมาก': ['#fef2f2', '#b91c1c'] };
+    const val = (v, empty) => v ? esc(v) : none(empty);
+    const prop = (icon, label, html) => `<div class="pr"><i data-lucide="${icon}" class="w-4 h-4 text-slate-400 shrink-0 mt-0.5"></i><span class="pr-l">${label}</span><span class="pr-v">${html}</span></div>`;
+    const urg = d.urgency ? `<span class="px-2 py-px rounded-full text-xs font-semibold" style="background:${(URG[d.urgency] || ['#f1f5f9'])[0]};color:${(URG[d.urgency] || [, '#475569'])[1]}">${esc(d.urgency)}</span>` : none('—');
+    const kv = prop('map-pin', 'สถานที่', val(d.location, 'ไม่ได้ระบุ'))
+      + prop('cpu', 'เครื่องจักร', val(d.asset, 'ไม่ได้ระบุ'))
+      + prop('tag', 'ประเภทงาน', val(d.job_type, 'รอเจ้าหน้าที่ระบุ'))
+      + prop('layers', 'ชนิดการบริการ', val(d.service_type, 'รอเจ้าหน้าที่ระบุ'))
+      + prop('zap', 'ความเร่งด่วน', urg)
+      + prop('hard-hat', 'ช่าง', val(d.techs.join(', '), cx ? '—' : 'ยังไม่ได้มอบหมาย'))
+      + (d.status === 'completed' ? prop('timer', 'ระยะเวลาซ่อม', val(d.duration, '—')) : '');
+    // รูป / วิดีโอ: กดแล้วเปิดดูในหน้า (ไม่เปิดแท็บใหม่)
+    const thumbs = (arr, cls) => arr.map(u => `<button type="button" data-view-img="${esc(u)}" class="shrink-0"><img src="${esc(u)}" alt="" loading="lazy" class="${cls}" onerror="this.parentElement.remove()"></button>`).join('');
+    const videoTile = d.video ? `<button type="button" data-view-video="${esc(d.video)}" class="shrink-0 w-20 h-20 rounded-lg bg-slate-800 text-white flex flex-col items-center justify-center gap-1 text-[11px]"><i data-lucide="play" class="w-6 h-6"></i>วิดีโอ</button>` : '';
+    const mediaBefore = d.before.length || d.video
+      ? `<div class="flex gap-2 overflow-x-auto pb-1">${thumbs(d.before, 'w-20 h-20 rounded-lg object-cover border border-slate-200')}${videoTile}</div>`
+      : `<div class="flex items-center gap-2 rounded-xl bg-slate-50 border border-dashed border-slate-200 px-3 py-3 text-xs text-slate-400"><i data-lucide="image-off" class="w-4 h-4"></i>ไม่ได้แนบรูปภาพหรือวิดีโอตอนแจ้ง</div>`;
+    const mediaAfter = d.status === 'completed'
+      ? (d.after.length ? `<div class="flex gap-2 overflow-x-auto pb-1">${thumbs(d.after, 'w-20 h-20 rounded-lg object-cover border border-emerald-100')}</div>`
+                        : `<div class="text-xs text-slate-400">ช่างไม่ได้แนบรูปหลังซ่อม</div>`)
+      : `<div class="text-xs text-slate-400">${d.status === 'cancel' ? 'งานถูกยกเลิก' : 'จะแสดงเมื่อช่างปิดงาน'}</div>`;
+    const steps = d.steps.map((s, i) => `<li class="flex gap-3"><div class="flex flex-col items-center"><span class="tl-dot tl-${s.state}"></span>${i < d.steps.length - 1 ? `<span class="w-0.5 flex-1 min-h-[18px] ${s.state === 'done' ? 'bg-emerald-200' : 'bg-slate-200'}"></span>` : ''}</div>
+        <div class="pb-3 min-w-0"><div class="text-sm font-semibold ${s.state === 'todo' ? 'text-slate-400' : s.state === 'cancel' ? 'text-rose-600' : ''}">${esc(s.title)}</div>
+        ${s.time ? `<div class="text-xs text-slate-500">${esc(s.time)}</div>` : ''}${s.detail ? `<div class="text-xs text-slate-600">${esc(s.detail)}</div>` : ''}</div></li>`).join('');
+    const result = d.status === 'completed'
+      ? `<div class="rounded-2xl bg-emerald-50 border border-emerald-100 p-4"><div class="flex items-center gap-1.5 text-sm font-bold text-emerald-800"><i data-lucide="circle-check" class="w-4 h-4"></i>ผลการซ่อม</div>
+         <p class="text-sm text-emerald-900 mt-1 whitespace-pre-line break-words">${esc(d.solution)}</p></div>`
+      : d.status === 'cancel'
+      ? `<div class="rounded-2xl bg-rose-50 border border-rose-100 p-4 flex gap-2 text-sm text-rose-800"><i data-lucide="circle-x" class="w-4 h-4 mt-0.5 shrink-0"></i><div><b>งานนี้ถูกยกเลิก</b><div class="text-xs mt-0.5">หากยังมีปัญหา กรุณาแจ้งซ่อมใหม่ที่เมนู "แจ้งซ่อม"</div></div></div>`
+      : `<div class="rounded-2xl bg-sky-50 border border-sky-100 p-4 flex gap-2 text-sm text-sky-900"><i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i><div><b>${d.status === 'hold' ? 'งานพักไว้ชั่วคราว' : d.status === 'pending' ? 'รอเจ้าหน้าที่รับเรื่อง' : 'กำลังดำเนินการ'}</b>
+         <div class="text-xs mt-0.5 text-sky-800">${d.status === 'hold' ? 'ดูเหตุผลและวันที่คาดว่าจะกลับมาทำได้ที่ "ความคืบหน้า"' : 'ผลการซ่อมและรูปหลังซ่อมจะแสดงที่นี่เมื่อช่างปิดงาน · หน้านี้อัปเดตเองเมื่อกลับมาเปิด'}</div></div></div>`;
+
+    $('detail').innerHTML = `
+      <button type="button" id="back" class="lg:hidden -ml-1 mb-2 inline-flex items-center gap-1 text-sm text-slate-600 py-1"><i data-lucide="chevron-left" class="w-4 h-4"></i>รายการ</button>
+      <div class="dgrid grid gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div class="flex flex-col gap-3 min-w-0">
+          <div class="card p-4">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0"><div class="text-xl font-bold leading-tight">${esc(d.rp)}</div><div class="text-xs text-slate-500 mt-0.5">${esc(d.name || '')}${d.name ? ' · ' : ''}แจ้ง ${esc(d.report)}</div></div>
+              <span class="px-3 py-1 rounded-full text-sm font-semibold whitespace-nowrap" style="background:${(ST[d.status] || [])[0]};color:${(ST[d.status] || [])[1]}">${esc(d.label)}</span>
+            </div>
+            <div class="mt-3">${bar(d)}</div>
+            <div class="mt-4 text-xs text-slate-400">ปัญหาที่พบ</div>
+            <p class="text-[15px] whitespace-pre-line break-words">${esc(d.problem)}</p>
+          </div>
+          ${result}
+          <div class="card p-4"><div class="text-sm font-bold mb-2">รูปภาพ / วิดีโอ</div>
+            <div class="grid sm:grid-cols-2 gap-3">
+              <div><div class="text-xs text-slate-500 mb-1.5">ตอนแจ้งซ่อม</div>${mediaBefore}</div>
+              <div><div class="text-xs text-slate-500 mb-1.5">หลังซ่อม</div>${mediaAfter}</div>
+            </div></div>
+          <div class="card p-4 flex-1"><div class="flex items-center gap-2 text-sm font-bold mb-1"><i data-lucide="file-text" class="w-4 h-4 text-[#006B9F]"></i>ข้อมูลใบงาน</div><div class="grid md:grid-cols-2 md:gap-x-6">${kv}</div></div>
+        </div>
+        <div class="flex flex-col gap-3">
+          <div class="card p-4 flex-1"><div class="text-sm font-bold mb-2">ความคืบหน้า</div><ol>${steps}</ol>
+            ${isOpen ? '<p class="mt-1 text-[11px] text-slate-400">สถานะอัปเดตทุกครั้งที่กลับมาเปิดหน้านี้ หรือกดปุ่ม ↻</p>' : ''}</div>
+          ${d.link ? `<div class="flex gap-2">
+            <button type="button" id="copy" class="flex-1 h-10 rounded-xl border border-slate-200 bg-white text-sm inline-flex items-center justify-center gap-1.5"><i data-lucide="link" class="w-4 h-4"></i>คัดลอกลิงก์</button>
+            ${navigator.share ? '<button type="button" id="share" class="flex-1 h-10 rounded-xl bg-[#006B9F] text-white text-sm inline-flex items-center justify-center gap-1.5"><i data-lucide="share-2" class="w-4 h-4"></i>แชร์</button>' : ''}</div>` : ''}
+          <p class="text-[11px] text-slate-400 text-center">อัปเดตล่าสุด ${esc(d.updated)}</p>
+        </div>
+      </div>`;
+    $('detail').dataset.link = d.link || '';
+    icons();
+  }
+  async function loadDetail(id, quiet) {
+    if (!quiet) $('detail').innerHTML = '<div class="py-16 text-center text-sm text-slate-400">กำลังโหลด...</div>';
+    let r; try { r = await get({ action: 'detail', id }); } catch (e) { r = { success: false, error: 'เชื่อมต่อไม่สำเร็จ' }; }
+    if (sel !== id) return;
+    if (!r.success) { $('detail').innerHTML = `<div class="py-16 text-center text-sm text-rose-600">${esc(r.error)}</div>`; return; }
+    renderDetail(r.data);
+  }
+  function select(id) {
+    sel = id;
+    $('app').classList.toggle('detail-open', !!id);
+    document.querySelectorAll('#list .row').forEach(el => el.classList.toggle('on', +el.dataset.id === id));
+    if (id) { $('right').scrollTop = 0; loadDetail(id); } else emptyDetail();
+  }
+
+  // ---------- เหตุการณ์ ----------
+  $('f-status').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b && b.dataset.s !== f.status) { f.status = b.dataset.s; load(); } });
+  let qT = null;
+  $('f-q').addEventListener('input', e => {
+    $('q-clear').classList.toggle('hidden', !e.target.value);
+    clearTimeout(qT); qT = setTimeout(() => { f.q = e.target.value.trim(); load(); }, 350);
+  });
+  $('q-clear').addEventListener('click', () => { $('f-q').value = ''; $('q-clear').classList.add('hidden'); f.q = ''; load(); $('f-q').focus(); });
+  $('btn-refresh').addEventListener('click', () => { load(); if (sel) loadDetail(sel, true); });
+  $('list').addEventListener('click', e => {
+    if (e.target.closest('#more')) { if (!loading) load(true); return; }
+    const r = e.target.closest('[data-id]'); if (r) select(+r.dataset.id);
+  });
+  $('detail').addEventListener('click', e => {
+    if (e.target.closest('#back')) { select(0); return; }
+    // ดูรูป / วิดีโอในหน้า
+    const vi = e.target.closest('[data-view-img]'), vv = e.target.closest('[data-view-video]');
+    if (vi || vv) {
+      const html = vi ? `<img src="${esc(vi.dataset.viewImg)}" alt="">`
+                      : `<video src="${esc(vv.dataset.viewVideo)}" controls autoplay playsinline preload="metadata"></video><div style="font-size:12px;color:#94a3b8;margin-top:8px">ถ้าเล่นไม่ได้ <a href="${esc(vv.dataset.viewVideo)}" target="_blank" rel="noopener" style="color:#0284c7">เปิดไฟล์วิดีโอ</a></div>`;
+      Swal.fire({ html: `<div class="viewer">${html}</div>`, showConfirmButton: false, showCloseButton: true, width: 'min(96vw, 900px)', padding: '12px', background: '#0f172a' });
+      return;
+    }
+    const url = $('detail').dataset.link;
+    if (e.target.closest('#copy') && url) {
+      const ok = () => Swal.fire({ toast: true, position: 'top', icon: 'success', title: 'คัดลอกลิงก์แล้ว', showConfirmButton: false, timer: 1400 });
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(ok, () => prompt('คัดลอกลิงก์นี้', url)); else prompt('คัดลอกลิงก์นี้', url);
+    }
+    if (e.target.closest('#share') && url) navigator.share({ title: 'ติดตามงานแจ้งซ่อม', url }).catch(() => {});
+  });
+  // กลับมาที่หน้านี้ => อัปเดต
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(); if (sel) loadDetail(sel, true); } });
+
+  renderStatus(); emptyDetail();
+  load();
+})();
+</script>
+</body>
+</html>

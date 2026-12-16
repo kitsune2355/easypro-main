@@ -333,7 +333,7 @@ if ($files && isset($files['name']) && is_array($files['name'])) {
 // หน้าบ้านตัดให้ไม่เกิน 30 วินาทีและบีบอัด ≈ ไม่เกิน 10MB แล้ว — API รับได้ถึง 50MB เผื่อเบราว์เซอร์ที่บีบอัดไม่ได้
 // เก็บโฟลเดอร์เดียวกับรูป: API_es/uploads/YYYY/MM/vid_xxx.ext และลง repair_requests.video_url เป็น "YYYY/MM/filename"
 // -------------------------
-$video_url = null;
+$video_url = '';   // ไม่มีวิดีโอ = '' (คอลัมน์ video_url เป็น NOT NULL DEFAULT '' — NULL ทำให้บันทึกไม่ได้)
 
 if (isset($_FILES['video']) && !is_array($_FILES['video']['name']) && $_FILES['video']['error'] !== UPLOAD_ERR_NO_FILE) {
     $vf = $_FILES['video'];
@@ -727,10 +727,18 @@ if ($stmt_notify = $connect->prepare($sql_notify)) {
 // -------------------------
 // ✅ Success response
 // -------------------------
+// ลิงก์ติดตามงานสำหรับผู้แจ้ง (track.php?t=...) — สร้างไม่ได้ก็ยังบันทึกแจ้งซ่อมสำเร็จตามปกติ
+$track_token = '';
+try {
+    require_once __DIR__ . '/config_ctrl/repair_track.php';
+    $track_token = rt_token_for($connect, $last_inserted_repair_id);
+} catch (Throwable $e) { $track_token = ''; }
 $connect->close();
 echo json_encode([
     'status' => 'success',
     'message' => 'Repair request submitted successfully.',
+    'track_token' => $track_token,
+    'track_url' => $track_token !== '' ? rt_url($track_token) : '',
     'image_urls' => $uploaded_image_filenames,
     'repair_id' => $last_inserted_repair_id,
     'inserted_id' => $last_inserted_repair_id,

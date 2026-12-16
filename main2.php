@@ -271,11 +271,11 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
     </button>
 
     <div class="px-4 py-3 flex items-center gap-3 border-b border-white/10 cursor-pointer">
-        <div class="bg-white rounded-lg flex items-center justify-center shadow-md overflow-hidden w-10 h-10 shrink-0" onClick="window.location.href='main.php'">
+        <div class="bg-white rounded-lg flex items-center justify-center shadow-md overflow-hidden w-10 h-10 shrink-0" onClick="navigate('maintenance_request.php')" title="แจ้งซ่อม">
             <!-- <img src="../es/Pro_EP1.jpg" alt="logo" class="w-full h-full object-contain" /> -->
              <img src="../es/logo - easypro2.png" alt="logo" class="w-full h-full object-contain" />
         </div>
-        <span id="logo-text" class="sidebar-text font-bold text-lg tracking-tight whitespace-nowrap overflow-hidden transition-all duration-300" onClick="window.location.href='main.php'">
+        <span id="logo-text" class="sidebar-text font-bold text-lg tracking-tight whitespace-nowrap overflow-hidden transition-all duration-300" onClick="navigate('maintenance_request.php')">
             EasyPro
         </span>
         <button id="mobile-close-btn" class="ml-auto p-1 hover:bg-white/10 rounded-full transition-colors">
@@ -352,6 +352,7 @@ const currentUserRole = '<?php echo $_SESSION['sess_user_level_es']; ?>';
 const allMenuItems = [
     // { icon: 'layout-dashboard', label: 'หน้าหลัก', href: 'dashboard.php', perm: null },
     { icon: 'wrench', label: 'แจ้งซ่อม', href: 'maintenance_request.php', perm: 'repair_request' },
+    { icon: 'list-checks', label: 'ติดตามงานแจ้งซ่อม', href: 'my_repairs.php', perm: 'repair_request' },   // งานที่แจ้งจากเครื่องนี้ (js/my_repairs.js)
     // { icon: 'clipboard-list', label: 'ข้อมูลแจ้งซ่อม', href: 'maintenance_info.php', perm: 'repair_data' },
     // { icon: 'gauge', label: 'ข้อมูลมิเตอร์', href: 'meter_info.php', perm: 'meter_data' },
     // { icon: 'drill', label: 'ข้อมูลอุปกรณ์เครื่องจักร', href: 'machine_info.php', perm: 'machine_data' },

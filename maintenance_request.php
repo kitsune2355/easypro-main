@@ -507,6 +507,60 @@ function repair_form_escape($value)
   outline: 2px solid rgba(0, 107, 159, 0.10);
 }
 
+/* การ์ดอาคาร/ชั้น/ห้อง ชิดด้านบน (รายการน้อย ไม่ยืดเต็มความสูงกล่อง) */
+#view_building, #view_floor, #view_room { align-content: start; }
+
+/* ✅ มือถือ: หน้าต่างเลือกสถานที่แบบกะทัดรัด (แผ่นเลื่อนขึ้นจากด้านล่าง · อาคาร = แถวรายการ · ชั้น/ห้อง = การ์ดเล็ก 2 คอลัมน์) — จอคอมเหมือนเดิม */
+@media (max-width: 640px) {
+  #spatial_modal { align-items: flex-end; }
+  #spatial_modal .sp-panel { width: 100vw; max-width: none; height: 86dvh; border-radius: 22px 22px 0 0; }
+  #spatial_modal .sp-head { padding: 14px 16px 8px; }
+  #spatial_modal .sp-head h2 { font-size: 18px; }
+  #spatial_modal .sp-head #btn_back { width: 34px; height: 34px; }
+  #spatial_modal .sp-close { width: 36px; height: 36px; }
+  #spatial_modal .sp-close svg { width: 18px; height: 18px; }
+  #spatial_modal .sp-search { padding: 0 16px; margin-bottom: 10px; }
+  #spatial_modal .sp-search input { padding-top: 10px; padding-bottom: 10px; padding-left: 40px; border-radius: 12px; }
+  #spatial_modal .sp-search svg { left: 13px; top: 11px; width: 18px; height: 18px; }
+  #spatial_modal .sp-body { padding: 0 12px 12px; }
+  #spatial_modal #view_building, #spatial_modal #view_floor, #spatial_modal #view_room { gap: 8px; padding-bottom: 80px; align-content: start; }
+
+  /* อาคาร: แถว ไอคอน | ชื่อ | จำนวนชั้น */
+  .building-card { display: grid; grid-template-columns: 36px 1fr auto; align-items: center; column-gap: 10px; min-height: 0; padding: 10px 12px; border-radius: 14px; box-shadow: none; }
+  .building-card > div { display: contents; }
+  .building-card .bld-icon { grid-column: 1; grid-row: 1; width: 36px; height: 36px; border-radius: 10px; }
+  .building-card .bld-badge { grid-column: 3; grid-row: 1; padding: 3px 8px; font-size: 11px; }
+  .building-card .bld-badge svg { width: 13px; height: 13px; }
+  .building-card .bld-title { grid-column: 2; grid-row: 1; font-size: 14px; font-weight: 700; }
+  .building-card .bld-sub { display: none; }
+  .building-card:hover { transform: none; }
+
+  /* ชั้น: การ์ดเล็ก */
+  .floor-card { min-height: 0; padding: 10px 12px; border-radius: 14px; box-shadow: none; }
+  .floor-card .floor-icon { width: 30px; height: 30px; border-radius: 9px; }
+  .floor-card .floor-icon svg, .floor-card .room-badge svg { width: 14px; height: 14px; }
+  .floor-card .room-badge { padding: 2px 7px; font-size: 10px; }
+  .floor-card > div.mt-4 { margin-top: 4px; }
+  .floor-card .floor-no { font-size: 18px; font-weight: 700; }
+  .floor-card > div:last-child { display: none; }
+  .floor-card:hover { transform: none; }
+
+  /* ห้อง: การ์ดเล็ก ไอคอน + ชื่อ */
+  .room-card { min-height: 0; padding: 12px 10px; border-radius: 14px; box-shadow: none; }
+  .room-card .rm-icon { width: 30px; height: 30px; border-radius: 9px; margin-bottom: 6px; }
+  .room-card .rm-icon svg { width: 15px; height: 15px; }
+  .room-card .rm-title { font-size: 13px; font-weight: 700; }
+  .room-card .rm-sub { display: none; }
+  .room-card:hover { transform: none; }
+
+  /* แถบล่าง */
+  #spatial_modal .modal-footer { height: 64px; padding: 0 14px; gap: 10px; }
+  #spatial_modal .modal-footer > div:first-child { min-width: 0; }
+  #spatial_modal .modal-footer > div:first-child > span { display: none; }
+  #spatial_modal .modal-footer > div:first-child > div { font-size: 12px; min-width: 0; overflow: hidden; white-space: nowrap; }
+  #spatial_modal #btn_confirm { padding: 10px 16px; font-size: 12px; letter-spacing: .03em; white-space: nowrap; flex-shrink: 0; }
+}
+
     :root{
       --color-bg-light:#F0F4F8;
       --color-primary:#006B9F;
@@ -1053,10 +1107,10 @@ function repair_form_escape($value)
   <div id="spatial_modal" class="modal-blur fixed inset-0 z-50 flex items-center justify-center hidden opacity-0 transition-all duration-300">
     <div id="modal_backdrop" class="absolute inset-0"></div>
 
-    <div class="modal-panel w-[92vw] max-w-6xl h-[88vh] bg-white rounded-[3rem] shadow-2xl flex flex-col overflow-hidden relative z-10">
+    <div class="modal-panel sp-panel w-[92vw] max-w-6xl h-[88vh] bg-white rounded-[3rem] shadow-2xl flex flex-col overflow-hidden relative z-10">
 
 
-      <div class="p-8 pb-4 flex items-center justify-between shrink-0">
+      <div class="sp-head p-8 pb-4 flex items-center justify-between shrink-0">
         <div class="flex items-center gap-4">
           <button onClick="goBackStep()" id="btn_back" class="hidden w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center hover:bg-slate-100 transition-all">
             <i data-lucide="arrow-left" class="w-5 h-5 text-slate-600"></i>
@@ -1071,12 +1125,12 @@ function repair_form_escape($value)
             </div>
           </div>
         </div>
-        <button onClick="closeSpatialModal()" class="w-12 h-12 rounded-full border border-slate-100 flex items-center justify-center text-slate-400 hover:rotate-90 hover:bg-slate-50 transition-all duration-300">
+        <button onClick="closeSpatialModal()" class="sp-close w-12 h-12 rounded-full border border-slate-100 flex items-center justify-center text-slate-400 hover:rotate-90 hover:bg-slate-50 transition-all duration-300">
           <i data-lucide="x" class="w-6 h-6"></i>
         </button>
       </div>
 
-      <div class="px-8 mb-6 shrink-0">
+      <div class="sp-search px-8 mb-6 shrink-0">
         <div class="relative">
           <i data-lucide="search" class="absolute left-5 top-4 w-5 h-5 text-slate-400"></i>
           <input type="text" id="spatial_search" onKeyUp="filterSpatialList()"
@@ -1085,7 +1139,7 @@ function repair_form_escape($value)
         </div>
       </div>
 
-      <div class="flex-1 overflow-hidden relative px-8 pb-8">
+      <div class="sp-body flex-1 overflow-hidden relative px-8 pb-8">
         <div id="view_building" class="h-full overflow-y-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-20 animate-fade-up"></div>
         <div id="view_floor" class="hidden h-full overflow-y-auto grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 pb-20"></div>
         <div id="view_room" class="hidden h-full overflow-y-auto grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 pb-20"></div>
@@ -4270,10 +4324,12 @@ console.log('Compressed FormData images[] =', fd.getAll('images[]'));
     return;
   }
 
+  // ลิงก์ติดตามงาน (track.php) — แสดง QR / คัดลอก / แชร์ (js/my_repairs.js)
   await Swal.fire({
     icon: 'success',
     title: 'บันทึกสำเร็จ',
-    text: `เลขที่เอกสาร: ${json.rp_format || '-'}`,
+    html: json.track_url && window.MyRepairs ? MyRepairs.successHtml(json.rp_format, json.track_url) : `เลขที่เอกสาร: ${json.rp_format || '-'}`,
+    didOpen: () => { if (json.track_url && window.MyRepairs) MyRepairs.bindShare(json.track_url, json.rp_format); },
     confirmButtonText: 'ตกลง',
     confirmButtonColor: '#006B9F'
   });
@@ -4314,6 +4370,9 @@ return;
  
 
   </script>
+
+<!-- หน้าต่างบันทึกสำเร็จ: QR / คัดลอก / แชร์ ลิงก์ติดตามงาน -->
+<script src="js/my_repairs.js?v=<?= @filemtime(__DIR__ . '/js/my_repairs.js') ?>"></script>
 
 
 </body>
