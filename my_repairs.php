@@ -173,7 +173,34 @@ include "config_ctrl/checksession.php";
       : `<div class="mt-3 flex items-center gap-3"><span class="shrink-0 h-10 px-4 rounded-xl bg-white border border-violet-200 text-violet-400 text-sm font-semibold inline-flex items-center gap-1.5"><i data-lucide="bell" class="w-4 h-4"></i>เตือนแล้ว</span>
          <span class="text-xs text-violet-700">เตือนช่างแล้ว ${r.count} ครั้ง · ล่าสุด ${esc(r.last)}<br>เตือนได้อีกครั้ง ${esc(r.next)}</span></div>`;
   }
+  // งานเสร็จ => ประเมินความพึงพอใจ (handle_repair_eval.php · ใบงานละ 1 ครั้ง) / ผลที่ประเมินแล้ว
+  const EV_LBL = ['', 'ควรปรับปรุง', 'พอใช้', 'ปานกลาง', 'ดี', 'ดีมาก'];
+  const stars = n => `<span class="text-amber-400">${'★'.repeat(n)}</span><span class="text-slate-300">${'★'.repeat(5 - n)}</span>`;
+  function evalHtml(ev) {
+    if (!ev) return '';
+    if (ev.done) return `<div id="eval" class="card p-4"><div class="text-sm font-bold">ผลการประเมินของคุณ</div>
+        <div class="mt-1 flex items-center gap-2"><span class="text-2xl leading-none tracking-wide">${stars(ev.score)}</span><span class="text-sm font-semibold text-amber-700">${esc(ev.label)}</span></div>
+        ${ev.comment ? `<p class="mt-2 text-sm text-slate-700 whitespace-pre-line break-words">“${esc(ev.comment)}”</p>` : ''}
+        <div class="mt-1 text-xs text-slate-500">ประเมินเมื่อ ${esc(ev.at)} · ขอบคุณสำหรับการประเมิน</div></div>`;
+    return `<div id="eval" class="card p-4 border-amber-200" style="background:#fffbeb"><div class="flex items-center gap-1.5 text-sm font-bold"><i data-lucide="star" class="w-4 h-4 text-amber-500"></i>ประเมินความพึงพอใจ</div>
+        <div class="text-xs text-slate-600 mt-0.5">งานซ่อมนี้เป็นอย่างไรบ้าง? ความเห็นของคุณช่วยให้เราบริการได้ดีขึ้น</div>
+        <div id="ev-stars" class="mt-3 flex justify-center gap-1">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-s="${i}" class="text-4xl leading-none text-slate-300 px-1 active:scale-90 transition" aria-label="${i} ดาว">★</button>`).join('')}</div>
+        <div id="ev-label" class="text-center text-sm font-semibold text-amber-700 h-5 mt-1"></div>
+        <textarea id="ev-comment" rows="3" maxlength="1000" placeholder="ความคิดเห็นเพิ่มเติม (ไม่บังคับ)" class="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm focus:outline-none focus:border-amber-400"></textarea>
+        <button type="button" id="ev-send" disabled class="mt-2 w-full h-11 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-white text-sm font-semibold">ส่งการประเมิน</button></div>`;
+  }
+  let evScore = 0;
+  async function sendEval() {
+    const id = sel; if (!id || !evScore) return;
+    const btn = $('ev-send'); btn.disabled = true; btn.textContent = 'กำลังส่ง...';
+    let r; try { r = await fetch('handle_repair_eval.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, score: evScore, comment: $('ev-comment').value }) }).then(x => x.json()); }
+    catch (e) { r = { success: false, error: 'เชื่อมต่อไม่สำเร็จ' }; }
+    if (r.success) Swal.fire({ toast: true, position: 'top', icon: 'success', title: 'ขอบคุณสำหรับการประเมิน', showConfirmButton: false, timer: 1800 });
+    else Swal.fire({ icon: 'info', title: r.error || 'ส่งการประเมินไม่สำเร็จ', confirmButtonColor: '#006B9F' });
+    if (sel === id) loadDetail(id, true);
+  }
   function renderDetail(d) {
+    evScore = 0;
     const none = t => `<span class="text-slate-400">${t}</span>`;
     const isOpen = !['completed', 'cancel'].includes(d.status);
     // ข้อมูลใบงาน: ตารางกะทัดรัด (บรรทัดละช่อง: ไอคอน | หัวข้อ | ค่า) — ไม่ซ้ำกับหัวใบงาน (ผู้แจ้ง/วันที่แจ้ง) และไทม์ไลน์ (รับเรื่อง/เริ่ม/เสร็จ)
@@ -227,6 +254,7 @@ include "config_ctrl/checksession.php";
             <p class="text-[15px] whitespace-pre-line break-words">${esc(d.problem)}</p>
           </div>
           ${result}
+          ${d.status === 'completed' ? evalHtml(d.eval) : ''}
           <div class="card p-4"><div class="text-sm font-bold mb-2">รูปภาพ / วิดีโอ</div>
             <div class="grid sm:grid-cols-2 gap-3">
               <div><div class="text-xs text-slate-500 mb-1.5">ตอนแจ้งซ่อม</div>${mediaBefore}</div>
@@ -279,6 +307,14 @@ include "config_ctrl/checksession.php";
   $('detail').addEventListener('click', e => {
     if (e.target.closest('#back')) { select(0); return; }
     if (e.target.closest('#remind')) { remind(); return; }
+    const es = e.target.closest('#ev-stars [data-s]');
+    if (es) {
+      evScore = +es.dataset.s;
+      document.querySelectorAll('#ev-stars [data-s]').forEach(x => { x.classList.toggle('text-amber-400', +x.dataset.s <= evScore); x.classList.toggle('text-slate-300', +x.dataset.s > evScore); });
+      $('ev-label').textContent = EV_LBL[evScore]; $('ev-send').disabled = false;
+      return;
+    }
+    if (e.target.closest('#ev-send')) { sendEval(); return; }
     // ดูรูป / วิดีโอในหน้า
     const vi = e.target.closest('[data-view-img]'), vv = e.target.closest('[data-view-video]');
     if (vi || vv) {
@@ -307,7 +343,13 @@ include "config_ctrl/checksession.php";
     if (sel === id) loadDetail(id, true);
   }
   // กลับมาที่หน้านี้ => อัปเดต
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(); if (sel) loadDetail(sel, true); } });
+  //  (กำลังกรอกแบบประเมินค้างไว้ => ไม่โหลดรายละเอียดใหม่ ดาว/ความเห็นไม่หาย)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    load();
+    const evBusy = evScore || ($('ev-comment') && $('ev-comment').value.trim());
+    if (sel && !evBusy) loadDetail(sel, true);
+  });
 
   renderStatus(); emptyDetail();
   load();

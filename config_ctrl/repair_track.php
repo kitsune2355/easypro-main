@@ -141,6 +141,25 @@ if (!function_exists('rt_ensure')) {
         return '/API_es/uploads/' . implode('/', array_map('rawurlencode', explode('/', $rel)));
     }
 
+    // ===== ประเมินความพึงพอใจโดยผู้แจ้ง (handle_repair_eval.php) — ตารางเดียวกับแบบประเมินทางอีเมล (tb_repair_evaluation) =====
+    function tk_eval_labels() { return [5 => 'ดีมาก', 4 => 'ดี', 3 => 'ปานกลาง', 2 => 'พอใช้', 1 => 'ควรปรับปรุง']; }
+
+    // ผลประเมินรอบล่าสุดของใบงาน: null = ระบบประเมินไม่พร้อม (ไม่มีตาราง) · done=false => ยังประเมินได้
+    function tk_eval($connect, $rp_id, $ag_id) {
+        $st = mysqli_prepare($connect, "SELECT status, score, comment, submitted_at FROM tb_repair_evaluation WHERE rp_id = ? AND ag_id = ? ORDER BY id DESC LIMIT 1");
+        if (!$st) return null;
+        $rp_id = (int)$rp_id; $ag_id = (string)$ag_id;
+        mysqli_stmt_bind_param($st, 'is', $rp_id, $ag_id);
+        mysqli_stmt_execute($st);
+        $res = mysqli_stmt_get_result($st);
+        $r = $res ? mysqli_fetch_assoc($res) : null;
+        mysqli_stmt_close($st);
+        if (!$r || $r['status'] !== 'completed') return ['done' => false];
+        $L = tk_eval_labels();
+        $sc = (int)$r['score'];
+        return ['done' => true, 'score' => $sc, 'label' => isset($L[$sc]) ? $L[$sc] : '', 'comment' => (string)$r['comment'], 'at' => tk_thdate($r['submitted_at'])];
+    }
+
     // รายละเอียดสำหรับผู้แจ้ง (หน้าเว็บ + api=detail) — null = ไม่พบ
     //  steps: [{title, time, detail, state: done|current|todo|cancel}]
     function tk_detail($connect, $rp_id) {
@@ -226,6 +245,7 @@ if (!function_exists('rt_ensure')) {
             'solution' => $key === 'completed' ? ((string)$job['completed_solution'] ?: 'ซ่อมเสร็จเรียบร้อย') : '',
             'steps' => $steps,
             'remind' => $remind,
+            'eval' => $key === 'completed' ? tk_eval($connect, $rp_id, $job['ag_id']) : null,   // ประเมินความพึงพอใจ (งานเสร็จแล้ว)
             'updated' => tk_thdate(date('Y-m-d H:i:s')),
         ];
     }

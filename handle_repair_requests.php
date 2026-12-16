@@ -2211,6 +2211,34 @@ $responsible_saved = save_repair_responsibles(
       'responsible_saved' => $responsible_saved,
       'completed_imgs'  => $completed_uploads
     ], JSON_UNESCAPED_UNICODE);
+
+    // ===== Web Push ถึงผู้แจ้ง: ช่างรับงานแล้ว / ซ่อมเสร็จแล้ว (ชวนประเมิน) — หลังตอบกลับแล้ว ผู้บันทึกไม่ต้องรอ =====
+    //  ผู้แจ้ง = เครื่องที่ติดตามงานนี้ (push_watch) + บัญชีที่แจ้ง (created_by) · กดแล้วเปิด track.php ของงาน
+    $stOld = strtolower((string)$status_old);
+    $pushKind = ($status === 'completed' && !in_array($stOld, ['completed', 'feedback'], true)) ? 'done'
+              : (($status === 'inprogress' && !in_array($stOld, ['inprogress', 'in_progress', 'completed', 'feedback'], true)) ? 'accept' : '');
+    if ($pushKind !== '') {
+      try {
+        require_once __DIR__ . '/config_ctrl/repair_track.php';
+        require_once __DIR__ . '/config_ctrl/web_push.php';
+        wp_finish_response();
+        $tk = rt_token_for($connect, $repairId);
+        if ($tk !== '') {
+          $techNames = array_values(array_unique(array_filter(array_map(function ($r) { return trim((string)$r['user_name']); },
+            tk_rows($connect, "SELECT user_name FROM repair_request_responsible WHERE repair_request_id = ? ORDER BY id ASC", 'i', [$repairId])))));
+          $prob = trim((string)$problem_detail);
+          $prob = mb_strlen($prob) > 100 ? mb_substr($prob, 0, 100) . '…' : $prob;
+          $msg = $pushKind === 'accept'
+            ? ['title' => '🔧 ช่างรับงานแล้ว ' . $rp_format,
+               'body' => ($techNames ? 'ช่าง: ' . implode(', ', $techNames) . "\n" : '') . $prob,
+               'url' => 'track.php?t=' . $tk, 'tag' => 'status-' . $repairId]
+            : ['title' => '✅ ซ่อมเสร็จแล้ว ' . $rp_format,
+               'body' => 'กดเพื่อดูผลการซ่อม และให้คะแนนความพึงพอใจ' . ($prob !== '' ? "\n" . $prob : ''),
+               'url' => 'track.php?t=' . $tk . '#eval', 'tag' => 'status-' . $repairId];
+          wp_notify_reporter($connect, $repairId, (string)$rowReq['created_by'], $msg);
+        }
+      } catch (Throwable $e) { /* แจ้งเตือนไม่สำเร็จไม่กระทบการบันทึก */ }
+    }
     exit;
 
   } catch (Exception $e) {

@@ -123,6 +123,30 @@ $BADGE = ['pending' => 'bg-amber-100 text-amber-800', 'received' => 'bg-sky-100 
                 <?php endif; ?>
             </div>
             <?php endif; ?>
+
+            <?php if ($key === 'completed' && is_array($d['eval'])): $ev = $d['eval']; ?>
+            <!-- ประเมินความพึงพอใจ (handle_repair_eval.php · ใบงานละ 1 ครั้ง) — ลิงก์ในแจ้งเตือน "ซ่อมเสร็จแล้ว" พามาที่ #eval -->
+            <div id="eval" class="mt-3 rounded-2xl border border-amber-100 bg-amber-50/60 p-4 scroll-mt-4">
+                <?php if ($ev['done']): ?>
+                <div class="text-sm font-bold text-slate-800">ผลการประเมินของคุณ</div>
+                <div class="mt-1 flex items-center gap-2">
+                    <span class="text-2xl leading-none text-amber-400 tracking-wide"><?php echo str_repeat('★', $ev['score']); ?><span class="text-slate-300"><?php echo str_repeat('★', 5 - $ev['score']); ?></span></span>
+                    <span class="text-sm font-semibold text-amber-700"><?php echo $e($ev['label']); ?></span>
+                </div>
+                <?php if ($ev['comment'] !== ''): ?><p class="mt-2 text-sm text-slate-700 whitespace-pre-line break-words">“<?php echo $e($ev['comment']); ?>”</p><?php endif; ?>
+                <div class="mt-1 text-xs text-slate-500">ประเมินเมื่อ <?php echo $e($ev['at']); ?> · ขอบคุณสำหรับการประเมิน</div>
+                <?php else: ?>
+                <div class="text-sm font-bold text-slate-800">⭐ ประเมินความพึงพอใจ</div>
+                <div class="text-xs text-slate-600 mt-0.5">งานซ่อมนี้เป็นอย่างไรบ้าง? ความเห็นของคุณช่วยให้เราบริการได้ดีขึ้น</div>
+                <div id="ev-stars" class="mt-3 flex justify-center gap-1" role="radiogroup" aria-label="คะแนน">
+                    <?php for ($i = 1; $i <= 5; $i++): ?><button type="button" data-s="<?php echo $i; ?>" class="ev-star text-4xl leading-none text-slate-300 px-1 active:scale-90 transition" aria-label="<?php echo $i; ?> ดาว">★</button><?php endfor; ?>
+                </div>
+                <div id="ev-label" class="text-center text-sm font-semibold text-amber-700 h-5 mt-1"></div>
+                <textarea id="ev-comment" rows="3" maxlength="1000" placeholder="ความคิดเห็นเพิ่มเติม (ไม่บังคับ)" class="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm focus:outline-none focus:border-amber-400"></textarea>
+                <button type="button" id="ev-send" disabled class="mt-2 w-full h-11 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-white text-sm font-semibold">ส่งการประเมิน</button>
+                <?php endif; ?>
+            </div>
+            <?php endif; ?>
         </div>
 
         <div id="chat" class="px-6 pb-5 scroll-mt-4">
@@ -162,6 +186,29 @@ $BADGE = ['pending' => 'bg-amber-100 text-amber-800', 'received' => 'bg-sky-100 
                 .then(function (j) { if (!j.success) alert(j.error || 'เตือนไม่สำเร็จ'); else alert('ส่งการเตือนถึงช่างแล้ว'); location.reload(); })
                 .catch(function () { alert('เชื่อมต่อไม่สำเร็จ'); rb.disabled = false; rb.textContent = '🔔 เตือนช่าง'; });
         });
+        // ประเมินความพึงพอใจ (งานเสร็จแล้ว)
+        const evBox = document.getElementById('ev-stars');
+        if (evBox) {
+            const LBL = ['', 'ควรปรับปรุง', 'พอใช้', 'ปานกลาง', 'ดี', 'ดีมาก'];
+            const send = document.getElementById('ev-send');
+            let score = 0;
+            evBox.addEventListener('click', function (ev) {
+                const b = ev.target.closest('[data-s]'); if (!b) return;
+                score = +b.dataset.s;
+                evBox.querySelectorAll('[data-s]').forEach(function (x) { x.classList.toggle('text-amber-400', +x.dataset.s <= score); x.classList.toggle('text-slate-300', +x.dataset.s > score); });
+                document.getElementById('ev-label').textContent = LBL[score];
+                send.disabled = false;
+            });
+            send.addEventListener('click', function () {
+                if (!score) return;
+                send.disabled = true; send.textContent = 'กำลังส่ง...';
+                fetch('handle_repair_eval.php', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ t: <?php echo json_encode((string)($_GET['t'] ?? '')); ?>, score: score, comment: document.getElementById('ev-comment').value }) })
+                    .then(function (r) { return r.json(); })
+                    .then(function (j) { if (!j.success) alert(j.error || 'ส่งการประเมินไม่สำเร็จ'); location.hash = 'eval'; location.reload(); })
+                    .catch(function () { alert('เชื่อมต่อไม่สำเร็จ'); send.disabled = false; send.textContent = 'ส่งการประเมิน'; });
+            });
+        }
         if (navigator.share) {
             share.classList.remove('hidden');
             share.addEventListener('click', function () { navigator.share({ title: document.title, url: url }).catch(function () {}); });
