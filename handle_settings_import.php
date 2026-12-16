@@ -31,6 +31,7 @@ if ($AG === '' || $AG === '0') sxi_out(['success' => false, 'error' => 'กร�
 
 include 'config_ctrl/connect.php';
 mysqli_set_charset($connect, 'utf8mb4');
+require_once 'config_ctrl/user_roles.php';   // ur_label (ส่งออกระดับผู้ใช้เป็นชื่อไทย)
 require_once 'config_ctrl/settings_import_entities.php';
 
 $entities = sxi_entities();

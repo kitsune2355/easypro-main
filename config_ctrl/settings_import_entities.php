@@ -388,7 +388,7 @@ function sxi_entities()
             ['k' => 'username', 'label' => 'ชื่อผู้ใช้ (Username)', 'required' => true, 'max' => 20, 'kw' => ['username', 'ชื่อผู้ใช้', 'user', 'login'], 'example' => 'somchai.j', 'hint' => 'ไม่ซ้ำทั้งระบบ ไม่เกิน 20 ตัวอักษร ภาษาอังกฤษ/ตัวเลข/จุด/ขีด'],
             ['k' => 'fname', 'label' => 'ชื่อ', 'required' => true, 'max' => 100, 'kw' => ['ชื่อ', 'first'], 'example' => 'สมชาย'],
             ['k' => 'lname', 'label' => 'นามสกุล', 'max' => 100, 'kw' => ['นามสกุล', 'last', 'surname'], 'example' => 'ใจดี'],
-            ['k' => 'level', 'label' => 'ระดับผู้ใช้', 'type' => 'choice', 'choices' => ['employer' => ['ผู้ใช้งาน', 'employer', 'user', 'พนักงาน'], 'admin' => ['ผู้ดูแล', 'admin', 'แอดมิน']], 'kw' => ['ระดับ', 'level', 'role'], 'example' => 'ผู้ใช้งาน', 'hint' => 'ว่าง = ผู้ใช้งาน (เพิ่มใหม่)'],
+            ['k' => 'level', 'label' => 'ระดับผู้ใช้', 'type' => 'choice', 'choices' => ['employer' => ['ผู้ใช้งานทั่วไป', 'ผู้ใช้งาน', 'employer', 'user', 'ผู้แจ้ง'], 'technician' => ['ช่าง', 'technician', 'พนักงาน'], 'technician_lead' => ['หัวหน้าช่าง', 'technician_lead'], 'admin' => ['ผู้ดูแลระบบ (Admin)', 'ผู้ดูแลระบบ', 'ผู้ดูแล', 'admin', 'แอดมิน']], 'kw' => ['ระดับ', 'level', 'role'], 'example' => 'ช่าง', 'hint' => 'ผู้ใช้งานทั่วไป / ช่าง / หัวหน้าช่าง / ผู้ดูแลระบบ — ว่าง = ช่าง (เพิ่มใหม่)'],
             ['k' => 'dept', 'label' => 'แผนก / ตำแหน่ง', 'required' => true, 'type' => 'lookup', 'kw' => ['แผนก', 'ตำแหน่ง', 'department', 'position'], 'hint' => 'ตามรายการแผนกของระบบ'],
             ['k' => 'tel', 'label' => 'เบอร์โทรศัพท์', 'max' => 15, 'kw' => ['เบอร์', 'โทร', 'tel', 'phone']],
             sxe_status_field(),
@@ -410,7 +410,7 @@ function sxi_entities()
         'existing' => function ($x) { return sxe_index(sxq($x['c'], "SELECT id, user_id FROM tb_user WHERE user_agency = ? AND user_level <> 'super_admin'", 's', [$x['ag']]), 'user_id', 'id'); },
         'insert' => function ($x, $v) {
             sxq($x['c'], "INSERT INTO tb_user (user_id, user_name, user_fname, user_level, user_department, user_tel, user_open, user_agency, user_password, user_status_login) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
-                'ssssisiss', [$v['username'], $v['fname'], $v['lname'], $v['level'] ?: 'employer', $v['dept'], $v['tel'], (int)($v['status'] ?? 0), $x['ag'], md5(md5(md5('4123')))]);
+                'ssssisiss', [$v['username'], $v['fname'], $v['lname'], $v['level'] ?: 'technician', $v['dept'], $v['tel'], (int)($v['status'] ?? 0), $x['ag'], md5(md5(md5('4123')))]);
         },
         'update' => function ($x, $id, $v) {
             sxq_update($x['c'], 'tb_user', ['user_name' => ['s', $v['fname']], 'user_fname' => ['s', $v['lname']], 'user_level' => ['s', $v['level']], 'user_department' => ['i', $v['dept']],
@@ -418,7 +418,7 @@ function sxi_entities()
         },
         'export' => function ($x) {
             return array_map(function ($r) {
-                return ['username' => $r['user_id'], 'fname' => $r['user_name'], 'lname' => $r['user_fname'], 'level' => $r['user_level'] === 'admin' ? 'ผู้ดูแล' : 'ผู้ใช้งาน', 'dept' => $r['dep_name'], 'tel' => $r['user_tel'], 'status' => sxe_status_text($r['user_open'])];
+                return ['username' => $r['user_id'], 'fname' => $r['user_name'], 'lname' => $r['user_fname'], 'level' => ur_label($r['user_level']), 'dept' => $r['dep_name'], 'tel' => $r['user_tel'], 'status' => sxe_status_text($r['user_open'])];
             }, sxq($x['c'], "SELECT u.*, d.dep_name FROM tb_user u LEFT JOIN tb_department2 d ON d.dep_id = u.user_department WHERE u.user_agency = ? AND u.user_level <> 'super_admin' ORDER BY u.user_id", 's', [$x['ag']]));
         },
     ];

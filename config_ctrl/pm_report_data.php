@@ -6,9 +6,9 @@
 
 if (!function_exists('pmr_can_manage')) {
 
-    // สิทธิ์เดียวกับโหมด "จัดการแผน" ใน pm.php — ช่าง (employer ตำแหน่งขึ้นต้น "ช่าง") ใช้ไม่ได้
+    // สิทธิ์เดียวกับโหมด "จัดการแผน" ใน pm.php — ช่าง (technician ตำแหน่งขึ้นต้น "ช่าง") ใช้ไม่ได้
     function pmr_can_manage($connect) {
-        if (($_SESSION['sess_user_level_es'] ?? '') !== 'employer') return true;
+        if (($_SESSION['sess_user_level_es'] ?? '') !== 'technician') return true;
         $st = $connect->prepare("SELECT user_position FROM tb_user WHERE user_id = ?");
         $uid = (string)($_SESSION['sess_user_id_es'] ?? '');
         $st->bind_param('s', $uid);

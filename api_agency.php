@@ -5,6 +5,7 @@ ini_set('display_errors', 0);
 error_reporting(E_ALL);
 
 include("config_ctrl/connect.php");
+require_once __DIR__ . '/config_ctrl/user_roles.php';   // ระดับผู้ใช้ที่ตั้งเมนูได้ (ur_perm_roles)
 
 if (!isset($connect) || !$connect) {
   echo json_encode(['success' => false, 'message' => 'db connect failed'], JSON_UNESCAPED_UNICODE);
@@ -100,6 +101,20 @@ function sync_employers($connect, $agId, $employers){
   mysqli_stmt_close($stmt);
 }
 
+// สิทธิ์เมนูแยกตามระดับผู้ใช้: menus_by_role = {"technician":[...], "technician_lead":[...], "admin":[...], "employer":["repair_request"]}
+//  ไม่ส่งมา (ฟอร์มเดิม) => ใช้ menus ชุดเดียวกับทุกระดับ · employer (main2.php) ได้เฉพาะ "แจ้งซ่อม"
+function parse_menus_by_role($raw, $fallback){
+  $in = json_decode(trim((string)$raw), true);
+  $out = [];
+  foreach (ur_perm_roles() as $role) {
+    $list = (is_array($in) && isset($in[$role]) && is_array($in[$role])) ? $in[$role] : (is_array($in) ? [] : $fallback);
+    $list = array_values(array_unique(array_filter(array_map('trim', array_map('strval', $list)), 'strlen')));
+    if ($role === 'employer') $list = array_values(array_intersect($list, ['repair_request']));
+    $out[$role] = $list;
+  }
+  return $out;
+}
+
 function sync_permissions($connect, $agId, $role, $menus){
   $stmt = mysqli_prepare($connect, "DELETE FROM tb_agency_role_permission WHERE ag_id = ? AND role = ?");
   if ($stmt) {
@@ -160,7 +175,7 @@ function validate_date_range($startDate, $endDate){
  * ========================================================= */
 if ($action === 'get_permissions') {
   $ag_id = (int)($_GET['ag_id'] ?? 0);
-  $role = trim($_GET['role'] ?? 'employer');
+  $role = trim($_GET['role'] ?? 'technician');
 
   if ($ag_id <= 0) {
     jexit(['success' => false, 'message' => 'invalid ag_id']);
@@ -234,24 +249,27 @@ if ($action === 'list') {
       mysqli_stmt_close($stmt);
     }
 	
+	  // สิทธิ์เมนูแยกตามระดับ + รวมทุกระดับ (ป้ายในตาราง)
 	  $perms = [];
+	  $permsByRole = [];
+	  foreach (ur_perm_roles() as $pr) $permsByRole[$pr] = [];
     $stmt = mysqli_prepare(
       $connect,
-      "SELECT perm_key
+      "SELECT role, perm_key
        FROM tb_agency_role_permission
-       WHERE ag_id = ? AND role = ?
+       WHERE ag_id = ?
        AND can_view = 1
        ORDER BY arp_id ASC"
     );
 
     if ($stmt) {
-      $role = 'employer';
-      mysqli_stmt_bind_param($stmt, "is", $agId, $role);
+      mysqli_stmt_bind_param($stmt, "i", $agId);
       mysqli_stmt_execute($stmt);
       $permRes = mysqli_stmt_get_result($stmt);
 
       while ($p = mysqli_fetch_assoc($permRes)) {
-        $perms[] = $p['perm_key'];
+        if (isset($permsByRole[$p['role']])) $permsByRole[$p['role']][] = $p['perm_key'];
+        if (!in_array($p['perm_key'], $perms, true)) $perms[] = $p['perm_key'];
       }
 
       mysqli_stmt_close($stmt);
@@ -270,6 +288,7 @@ if ($action === 'list') {
       'ag_status' => (int)$r['ag_status'],
       'employers' => $emps,
       'permissions' => $perms,
+      'permissions_by_role' => $permsByRole,
       'contract_rounds' => $contractCounts[$agId] ?? 0   // จำนวนรอบสัญญา (ต่อสัญญา = รอบ - 1)
     ];
   }
@@ -293,7 +312,7 @@ if ($action === 'create') {
 
   $employers = parse_employers(req('employers', ''));
   $menus     = parse_menus(req('menus', '[]'));
-  $role      = 'employer';
+  $menusByRole = parse_menus_by_role(req('menus_by_role', ''), $menus);
 
   if ($ag_job === '' || $ag_contract === '') {
     jexit(['success' => false, 'message' => 'กรุณากรอก รหัสหน่วยงาน และ ชื่อหน่วยงาน']);
@@ -361,7 +380,7 @@ if ($action === 'create') {
   }
 
   sync_employers($connect, (int)$newId, $employers);
-  sync_permissions($connect, (int)$newId, $role, $menus);
+  foreach ($menusByRole as $role => $list) sync_permissions($connect, (int)$newId, $role, $list);
   ach_ensure_first_round($connect, (int)$newId, $ME);   // วันเริ่ม/สิ้นสุดที่กรอก => รอบสัญญาที่ 1
 
   jexit([
@@ -391,7 +410,7 @@ if ($action === 'update') {
 
   $employers = parse_employers(req('employers', ''));
   $menus     = parse_menus(req('menus', '[]'));
-  $role      = 'employer';
+  $menusByRole = parse_menus_by_role(req('menus_by_role', ''), $menus);
 
   if ($ag_id <= 0) {
     jexit([
@@ -468,7 +487,7 @@ if ($action === 'update') {
   mysqli_stmt_close($stmt);
 
   sync_employers($connect, $ag_id, $employers);
-  sync_permissions($connect, $ag_id, $role, $menus);
+  foreach ($menusByRole as $role => $list) sync_permissions($connect, $ag_id, $role, $list);
   if (!$contractRows) ach_ensure_first_round($connect, $ag_id, $ME);   // เพิ่งใส่วันสัญญาครั้งแรก => รอบที่ 1
 
   jexit(['success' => true, 'message' => 'update ok']);

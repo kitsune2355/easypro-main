@@ -1,10 +1,33 @@
 <?php
-// แสดงข้อผิดพลาด PHP เพื่อการตรวจสอบ (ปิดเมื่อขึ้น Production)
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
+// handle_user.php — จัดการผู้ใช้ของหน่วยงาน (settings_user.php)
+//  สิทธิ์: ล็อกอินแล้ว + ระดับ admin / super_admin (อ่านระดับล่าสุดจากฐานข้อมูล) — ไม่ใช่บัญชี QR
+//  ขอบเขต: เฉพาะผู้ใช้ของหน่วยงานที่เลือกอยู่ใน session (ไม่ใช้ ag_id ที่ส่งมา) · แก้/เปลี่ยนรหัสบัญชี super_admin ไม่ได้
+@session_start();
+ini_set('display_errors', 0);
 error_reporting(E_ALL);
 
 include 'config_ctrl/connect.php'; 
+require_once __DIR__ . '/config_ctrl/user_roles.php';   // ระดับผู้ใช้: ชื่อไทย <-> รหัส (ur_label / ur_level_from_input)
+require_once __DIR__ . '/config_ctrl/remember_login.php';
+
+function hu_deny($code, $msg) {
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['success' => false, 'data' => [], 'error' => $msg], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+// session หมดอายุ => ใช้การจดจำการเข้าสู่ระบบ (ถ้ามี)
+if ((empty($_SESSION['sess_user_id_es']) || empty($_SESSION['sess_user_level_es'])) && !empty($_COOKIE[RM_COOKIE])) {
+    rm_restore(isset($connect) ? $connect : null);
+}
+if (empty($_SESSION['sess_user_id_es'])) hu_deny(401, 'กรุณาเข้าสู่ระบบใหม่');
+if (!empty($connect)) ur_sync_level($connect);
+if (!empty($_SESSION['is_qr_user']) || !in_array((string)($_SESSION['sess_user_level_es'] ?? ''), ['admin', 'super_admin'], true)) {
+    hu_deny(403, 'เฉพาะผู้ดูแลระบบ (Admin / Super Admin)');
+}
+$HU_AG = (string)($_SESSION['sess_user_agency'] ?? '');
+session_write_close();
+if ($HU_AG === '' || $HU_AG === '0') hu_deny(400, 'กรุณาเลือกหน่วยงานก่อน');
 
 if (mysqli_connect_errno()) {
     http_response_code(500); 
@@ -52,7 +75,7 @@ if ($action === 'get_department') {
 // ✅ 1. ดึงข้อมูลทั้งหมด (GET ALL)
 // ----------------------------------------------------------------
 if ($action === 'get_all') {
-    $ag_id = isset($_GET['ag_id']) ? mysqli_real_escape_string($connect, $_GET['ag_id']) : '';
+    $ag_id = mysqli_real_escape_string($connect, $HU_AG);   // หน่วยงานใน session เท่านั้น
     $search = isset($_GET['search']) ? mysqli_real_escape_string($connect, trim($_GET['search'])) : '';
     $limit = isset($_GET['limit']) ? intval($_GET['limit']) : 0;
     $offset = isset($_GET['offset']) ? intval($_GET['offset']) : 0;
@@ -95,6 +118,7 @@ if ($action === 'get_all') {
         $data = [];
         while ($row = mysqli_fetch_assoc($result)) {
             $row['status'] = ($row['user_open'] == 0) ? 'Active' : 'Inactive';
+            $row['user_level'] = ur_label($row['user_level']);   // แสดงชื่อไทย (บันทึกกลับแปลงเป็นรหัส)
             $data[] = $row;
         }
         $response['success'] = true;
@@ -111,13 +135,13 @@ if ($action === 'get_all') {
 elseif ($action === 'save') {
     $input = json_decode(file_get_contents('php://input'), true);
     $changes = isset($input['data']) ? $input['data'] : (is_array($input) ? $input : []);
-    $ag_id = isset($input['ag_id']) ? $input['ag_id'] : '';
+    $ag_id = $HU_AG;   // เพิ่มผู้ใช้ได้เฉพาะหน่วยงานใน session
     $user_sin = isset($input['user_sin']) ? $input['user_sin'] : '';
     
     if (!empty($changes) && is_array($changes)) {
         mysqli_begin_transaction($connect);
         try {
-            $stmt_update = mysqli_prepare($connect, "UPDATE tb_user SET user_id=?, user_name=?, user_fname=?, user_level=?, user_department=?, user_tel=?, user_open=? WHERE id=?");
+            $stmt_update = mysqli_prepare($connect, "UPDATE tb_user SET user_id=?, user_name=?, user_fname=?, user_level=IF(?='', user_level, ?), user_department=?, user_tel=?, user_open=? WHERE id=? AND user_agency=? AND user_level <> 'super_admin'");
             $stmt_insert = mysqli_prepare($connect, "INSERT INTO tb_user (user_id, user_name, user_fname, user_level, user_department, user_tel, user_open, user_agency, user_password, user_status_login) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)");
 
             foreach ($changes as $row) {
@@ -125,16 +149,18 @@ elseif ($action === 'save') {
                 $user_id_at = $row['user_id'] ?? ''; 
                 $user_name  = $row['user_name'] ?? '';
                 $user_fname = $row['user_fname'] ?? '';
-                $user_level = $row['user_level'] ?? 'employer';
+                // ระดับที่ตั้งได้: ผู้ใช้งานทั่วไป / ช่าง / หัวหน้าช่าง / Admin — ค่าอื่น (เช่น Super Admin) => แก้ไข: คงเดิม · เพิ่มใหม่: ช่าง
+                $user_level = ur_level_from_input($row['user_level'] ?? '');
                 $user_tel   = $row['user_tel'] ?? '';
                 $user_open  = (isset($row['status']) && $row['status'] === 'Inactive') ? 1 : 0;
                 $user_dep   = !empty($row['user_department']) ? intval($row['user_department']) : null;
 
                 if ($db_id > 0) {
-                    mysqli_stmt_bind_param($stmt_update, "ssssisii", $user_id_at, $user_name, $user_fname, $user_level, $user_dep, $user_tel, $user_open, $db_id);
+                    mysqli_stmt_bind_param($stmt_update, "sssssisiis", $user_id_at, $user_name, $user_fname, $user_level, $user_level, $user_dep, $user_tel, $user_open, $db_id, $ag_id);
                     mysqli_stmt_execute($stmt_update);
                 } else {
                     $default_password = md5(md5(md5('4123'))); 
+                    if ($user_level === '') $user_level = 'technician';
                     mysqli_stmt_bind_param($stmt_insert, "ssssisiss", $user_id_at, $user_name, $user_fname, $user_level, $user_dep, $user_tel, $user_open, $ag_id, $default_password);
                     mysqli_stmt_execute($stmt_insert);
                 }
@@ -195,10 +221,13 @@ elseif ($action === 'change_password') {
         // เข้ารหัสผ่านด้วยรูปแบบเดิมของระบบ
         $hashed_password = md5(md5(md5($new_password)));
         
-        $stmt = mysqli_prepare($connect, "UPDATE tb_user SET user_password=? WHERE id=?");
-        mysqli_stmt_bind_param($stmt, "si", $hashed_password, $id);
+        // เฉพาะผู้ใช้ของหน่วยงานนี้ · ไม่ใช่ super_admin
+        $stmt = mysqli_prepare($connect, "UPDATE tb_user SET user_password=? WHERE id=? AND user_agency=? AND user_level <> 'super_admin'");
+        mysqli_stmt_bind_param($stmt, "sis", $hashed_password, $id, $HU_AG);
         
-        if (mysqli_stmt_execute($stmt)) {
+        if (mysqli_stmt_execute($stmt) && mysqli_stmt_affected_rows($stmt) === 0) {
+            $response['error'] = 'ไม่พบผู้ใช้ในหน่วยงานนี้ หรือไม่มีสิทธิ์เปลี่ยนรหัสผ่านบัญชีนี้';
+        } elseif (mysqli_stmt_errno($stmt) === 0) {
             $response['success'] = true;
             $response['message'] = 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว';
         } else {

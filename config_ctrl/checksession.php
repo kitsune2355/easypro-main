@@ -51,10 +51,14 @@ if ($overtime > 3600 && !rm_valid_for_session(isset($connect) ? $connect : null)
     exit();
 }
 
-/* เข้าผ่าน QR Code (บัญชีกลางของหน่วยงาน — config_ctrl/qr_autologin.php) => ใช้ได้เฉพาะ main2.php (แจ้งซ่อม / ติดตามงานแจ้งซ่อม)
+/* ระดับผู้ใช้ (config_ctrl/user_roles.php): ย้ายข้อมูลครั้งแรก + อ่านระดับล่าสุดจากฐานข้อมูล */
+require_once __DIR__ . '/user_roles.php';
+if (!empty($connect)) { ur_migrate($connect); ur_sync_level($connect); }
+
+/* ผู้ใช้งานทั่วไป (employer) หรือเข้าผ่าน QR Code (บัญชีกลางของหน่วยงาน — config_ctrl/qr_autologin.php) => ใช้ได้เฉพาะ main2.php (แจ้งซ่อม / ติดตามงานแจ้งซ่อม)
    หน้าเมนูของระบบเต็ม (main.php ฯลฯ) พิมพ์ URL เข้าเองก็ไม่ได้ => พากลับ main2.php ทั้งหน้าต่าง (กัน main2 ซ้อนในกรอบ)
    ไม่บล็อกไฟล์ handler / API ที่หน้าแจ้งซ่อมเรียกใช้ */
-if (!empty($_SESSION['is_qr_user'])) {
+if (ur_is_reporter()) {
     $qrScript = strtolower(basename($_SERVER['SCRIPT_NAME'] ?? ''));
     $qrBlocked = ['main.php', 'dashboard.php', 'maintenance_info.php', 'work_history.php', 'meter_info.php', 'machine_info.php',
                   'stock.php', 'pm.php', 'settings.php', 'agency.php', 'notifications.php', 'display_settings.php', 'tutorial.php'];

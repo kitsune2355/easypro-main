@@ -22,6 +22,8 @@ if ($user_login === '' || $pass_login === '') {
 // connect DB
 include "connect.php";
 include_once "agency_contract.php";   // ตรวจหน่วยงานหมดสัญญา
+require_once __DIR__ . '/user_roles.php';   // ระดับผู้ใช้ + หน้าแรกตามระดับ (ur_home) · ย้ายข้อมูลครั้งแรก
+ur_migrate($connect);
 
 // เข้ารหัสรหัสผ่านแบบเดิม
 $pass_login_md5 = md5(md5(md5($pass_login)));
@@ -103,8 +105,8 @@ if ($num_rows >= 1) {
             exit();
         }
 
-        // employer
-        if ($_SESSION['sess_user_level_es'] == 'employer') {
+        // ผู้ใช้งานทั่วไป (employer => main2.php) / ช่าง / หัวหน้าช่าง (=> main.php) — ur_home()
+        if (in_array($_SESSION['sess_user_level_es'], ['employer', 'technician', 'technician_lead'], true)) {
 
     // ถ้ามีหน่วยงานที่เลือกไว้แล้ว ให้เข้าใช้งานได้เลย
    			 if (isset($_SESSION['sess_user_agency']) && $_SESSION['sess_user_agency'] != '0') {
@@ -164,7 +166,7 @@ if ($num_rows >= 1) {
 							$_SESSION['needAgencyPopupES'] = 1;
 						}
 					
-					header('Location: ../main.php');
+					header('Location: ../' . ur_home());
 					exit();
 				}
 			
@@ -228,7 +230,7 @@ if ($num_rows >= 1) {
 				}
 				 
 			
-				header('Location: ../main.php');
+				header('Location: ../' . ur_home());
 				exit();
 			}
 

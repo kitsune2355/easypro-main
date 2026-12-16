@@ -1,7 +1,7 @@
 <?php
 @session_start();
-// เข้าผ่าน QR Code (บัญชีกลาง) => ใช้ได้เฉพาะ main2.php (หน้านี้ไม่ได้เรียก checksession.php)
-if (!empty($_SESSION['is_qr_user'])) { header('Location: main2.php#maintenance_request.php'); exit(); }
+// ผู้ใช้งานทั่วไป (employer) / เข้าผ่าน QR Code (บัญชีกลาง) => ใช้ได้เฉพาะ main2.php (หน้านี้ไม่ได้เรียก checksession.php)
+if (!empty($_SESSION['is_qr_user']) || ($_SESSION['sess_user_level_es'] ?? '') === 'employer') { header('Location: main2.php#maintenance_request.php'); exit(); }
 $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // แท็บ Monitor เฉพาะ Super Admin (API ตรวจซ้ำ)
 ?>
 <!DOCTYPE html>
@@ -552,6 +552,10 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // �
 				
 				</div>
 				
+				<!-- ตั้งเมนูแยกตามระดับผู้ใช้ (config_ctrl/user_roles.php) -->
+				<div id="perm-role-tabs" class="grid grid-cols-2 gap-1 p-1 mb-2 rounded-lg bg-slate-100"></div>
+				<p id="perm-role-hint" class="text-[10px] text-slate-400 mb-3"></p>
+
 				<div id="permission-container"
 				class="space-y-3"></div>
 				
@@ -673,8 +677,10 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // �
               <div>
                 <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">สิทธิ์การใช้งาน</label>
                 <select id="user-role" required class="input-clean cursor-pointer" onChange="toggleUserDepartment()">
-                  <option value="super_admin">Super_Admin</option>
-                  <option value="employer">Employer(ผู้ว่าจ้าง)</option>
+                  <option value="super_admin">Super Admin (Dev)</option>
+                  <option value="technician_lead">หัวหน้าช่าง</option>
+                  <option value="technician">ช่าง</option>
+                  <option value="employer">ผู้ใช้งานทั่วไป</option>
                 </select>
               </div>
               <div>
@@ -687,14 +693,14 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // �
             </div>
 
 			<div id="user-department-wrap" class="hidden">
-			  <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">ประเภท Employer</label>
+			  <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">ประเภทผู้ใช้</label>
 			  <select id="user-department" class="input-clean cursor-pointer">
 				<option value="">-- กรุณาเลือกประเภท --</option>
 				<option value="1">1 = ผู้ว่าจ้าง</option>
 				<option value="3">3 = เจ้าหน้าที่ธุรการ</option>
 			  </select>
 			  <p class="text-[10px] text-slate-400 mt-1">
-				เมื่อเลือกสิทธิ์เป็น Employer ต้องเลือกประเภทเพื่อบันทึกลง user_department
+				ระดับอื่นที่ไม่ใช่ Super Admin ต้องเลือกประเภทเพื่อบันทึกลง user_department · ผู้ใช้งานทั่วไปเข้าหน้าแจ้งซ่อม (main2.php) ระดับอื่นเข้า main.php
 			  </p>
 			</div>
           </div>
@@ -758,7 +764,7 @@ function toggleUserDepartment() {
   const wrap = document.getElementById('user-department-wrap');
   const department = document.getElementById('user-department');
 
-  if (role === 'employer') {
+  if (role !== 'super_admin') {   // ช่าง / หัวหน้าช่าง / ผู้ใช้งานทั่วไป ต้องมีประเภท
     wrap.classList.remove('hidden');
     department.setAttribute('required', 'required');
   } else {
@@ -803,14 +809,37 @@ menus:[
 
 ];
 
-function renderPermissions(data = []) {
-  const safeData = Array.isArray(data) ? data : [];
-  const container = document.getElementById("permission-container");
+// ===== สิทธิ์เมนูแยกตามระดับผู้ใช้ — ผู้ใช้งานทั่วไปใช้ main2.php (เปิด/ปิดได้เฉพาะ "แจ้งซ่อม") =====
+const PERM_ROLES = [
+  { k: 'technician', l: 'ช่าง', hint: 'เมนูใน main.php ของผู้ใช้ระดับช่าง' },
+  { k: 'technician_lead', l: 'หัวหน้าช่าง', hint: 'เมนูใน main.php ของผู้ใช้ระดับหัวหน้าช่าง' },
+  { k: 'admin', l: 'Admin', hint: 'เมนูใน main.php ของผู้ดูแลระบบหน่วยงาน (Super Admin เห็นทุกเมนูที่เปิดให้ระดับใดระดับหนึ่ง)' },
+  { k: 'employer', l: 'ผู้ใช้งานทั่วไป', hint: 'ผู้ใช้งานทั่วไปใช้หน้าแจ้งซ่อม (main2.php) — แจ้งซ่อม · ติดตามงาน · แชทกับช่าง' },
+];
+let PERM_ROLE = 'technician';
+let permByRole = {};
+function permReset(keys) { permByRole = {}; PERM_ROLES.forEach(r => { permByRole[r.k] = (keys || []).filter(k => r.k !== 'employer' || k === 'repair_request'); }); }
+permReset([]);
 
-  container.innerHTML = SYSTEM_MENU.map(group => {
+// data: [] / [{sm_key, can_view}] (ทุกระดับเหมือนกัน — ล้างฟอร์ม) · ไม่ส่ง = วาดใหม่จาก permByRole
+function renderPermissions(data) {
+  if (Array.isArray(data)) { permReset(data.filter(x => x.can_view == 1).map(x => x.sm_key)); PERM_ROLE = 'technician'; }
+  const container = document.getElementById("permission-container");
+  const role = PERM_ROLES.find(r => r.k === PERM_ROLE) || PERM_ROLES[0];
+  const on = permByRole[role.k] || [];
+
+  document.getElementById('perm-role-tabs').innerHTML = PERM_ROLES.map(r => {
+    const n = (permByRole[r.k] || []).length;
+    return `<button type="button" data-perm-role="${r.k}" class="h-8 rounded-md text-[11px] font-semibold transition ${r.k === role.k ? 'bg-white text-easy-primary shadow-sm' : 'text-slate-500 hover:text-slate-700'}">${r.l} <span class="opacity-60">${n}</span></button>`;
+  }).join('');
+  document.getElementById('perm-role-hint').textContent = role.hint;
+
+  const groups = role.k === 'employer'
+    ? [{ group: 'Repair System', menus: SYSTEM_MENU[0].menus.filter(m => m.key === 'repair_request') }]
+    : SYSTEM_MENU;
+  container.innerHTML = groups.map(group => {
     const menus = group.menus.map(menu => {
-      const perm = safeData.find(x => x.sm_key === menu.key);
-      const checked = perm && perm.can_view == 1 ? "checked" : "";
+      const checked = on.indexOf(menu.key) !== -1 ? "checked" : "";
 
       return `
         <div class="flex items-center justify-between p-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition">
@@ -819,7 +848,7 @@ function renderPermissions(data = []) {
               <i data-lucide="${menu.icon}" class="w-4 h-4 text-slate-600"></i>
             </div>
             <div>
-              <div class="text-xs font-semibold text-slate-700">${menu.name}</div>
+              <div class="text-xs font-semibold text-slate-700">${menu.name}${role.k === 'employer' ? ' · ติดตามงาน · แชท' : ''}</div>
             </div>
           </div>
 
@@ -835,9 +864,20 @@ function renderPermissions(data = []) {
       </div>
     `;
   }).join("");
+  const all = document.getElementById('perm-select-all');
+  if (all) { const boxes = container.querySelectorAll('.perm-check'); all.checked = boxes.length > 0 && [...boxes].every(b => b.checked); }
 
   lucide.createIcons();
 }
+function permCollect() { permByRole[PERM_ROLE] = Array.from(document.querySelectorAll('#permission-container .perm-check:checked')).map(el => el.value); }
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest('[data-perm-role]');
+  if (!t) return;
+  permCollect();
+  PERM_ROLE = t.dataset.permRole;
+  renderPermissions();
+});
 
 document.addEventListener("change",(e)=>{
 
@@ -846,27 +886,25 @@ if(e.target.id==="perm-select-all"){
 const checked = e.target.checked;
 
 document
-.querySelectorAll(".perm-check")
+.querySelectorAll("#permission-container .perm-check")
 .forEach(el=>el.checked = checked);
 
 }
+if (e.target.id === "perm-select-all" || e.target.classList.contains('perm-check')) { permCollect(); const keep = document.getElementById('perm-select-all').checked; renderPermissions(); if (e.target.id === 'perm-select-all') document.getElementById('perm-select-all').checked = keep; }
 
 });
 
+ // โหลดสิทธิ์ทุกระดับของหน่วยงาน
  async function loadPermissions(ag_id){
-
-const res = await fetch(
-`api_agency.php?action=get_permissions&ag_id=${ag_id}`
-);
-
-const json = await res.json();
-
-if(json.success){
-
-renderPermissions(json.data);
-
-}
-
+  const res = await Promise.all(PERM_ROLES.map(r =>
+    fetch(`api_agency.php?action=get_permissions&ag_id=${ag_id}&role=${r.k}`).then(x => x.json()).catch(() => null)));
+  permReset([]);
+  PERM_ROLES.forEach((r, i) => {
+    const j = res[i];
+    if (j && j.success) permByRole[r.k] = (j.data || []).filter(x => x.can_view == 1).map(x => x.sm_key);
+  });
+  PERM_ROLE = 'technician';
+  renderPermissions();
 }
  
   /** ==========================================
@@ -1009,6 +1047,7 @@ renderPermissions(json.data);
 	  const map = {
 		repair_request: 'แจ้งซ่อม',
 		repair_data: 'ข้อมูลแจ้งซ่อม',
+		work_history: 'ประวัติงานช่าง',
 		meter_data: 'ข้อมูลมิเตอร์',
 		machine_data: 'ข้อมูลเครื่องจักร',
 		stock_manage: 'จัดการสต็อก',
@@ -1415,7 +1454,8 @@ renderPermissions(json.data);
       ag_start_date,
       ag_end_date,
       employers: JSON.stringify(employerIds),
-      menus: JSON.stringify(getPermissions())
+      menus: JSON.stringify(getPermissions()),
+      menus_by_role: (permCollect(), JSON.stringify(permByRole))
     };
 
     const json = await apiPost(AGENCY_API_URL, payload);
@@ -1450,10 +1490,12 @@ function formatThaiDate(dateStr) {
   }).format(d);
 }
 
+// เมนูรวมทุกระดับ (ส่งคู่กับ menus_by_role — api_agency.php ใช้ menus_by_role ก่อน)
 function getPermissions(){
-return Array.from(
-document.querySelectorAll(".perm-check:checked")
-).map(el=>el.value);
+permCollect();
+const all = [];
+Object.keys(permByRole).forEach(k => permByRole[k].forEach(p => { if (all.indexOf(p) === -1) all.push(p); }));
+return all;
 }
   async function editAgency(id) {
 		  const a = agencies.find(x => String(x.id) === String(id));
@@ -1685,6 +1727,8 @@ document.querySelectorAll(".perm-check:checked")
   function getRoleBadgeClass(role) {
     switch (role) {
       case 'super_admin': return 'bg-purple-50 text-purple-700 border-purple-200';
+      case 'technician_lead': return 'bg-amber-50 text-amber-700 border-amber-200';
+      case 'technician': return 'bg-sky-50 text-sky-700 border-sky-200';
       case 'employer': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
       default: return 'bg-slate-50 text-slate-600 border-slate-200';
     }
@@ -1724,7 +1768,7 @@ document.querySelectorAll(".perm-check:checked")
         <td class="rt-full px-5 py-3 font-mono text-slate-500 text-[11px]" data-l="Username">${escapeHtml(user.username)}</td>
         <td class="rt-full px-5 py-3 text-slate-500 text-xs break-all" data-l="Email">${escapeHtml(user.email || '-')}</td>
         <td class="rt-full px-5 py-3" data-l="Role">
-          <span class="inline-flex px-2 py-0.5 rounded text-[10px] font-bold border ${getRoleBadgeClass(user.role)}">${escapeHtml(user.role || '-')}</span>
+          <span class="inline-flex px-2 py-0.5 rounded text-[10px] font-bold border ${getRoleBadgeClass(user.role)}">${escapeHtml(({ super_admin: 'Super Admin (Dev)', admin: 'Admin', technician_lead: 'หัวหน้าช่าง', technician: 'ช่าง', employer: 'ผู้ใช้งานทั่วไป' })[user.role] || user.role || '-')}</span>
         </td>
         <td class="rt-full px-5 py-3" data-l="หน่วยงาน">
           <div class="flex flex-wrap gap-1.5 max-w-[220px]">
@@ -1764,8 +1808,8 @@ document.querySelectorAll(".perm-check:checked")
     const status   = document.getElementById('user-status').value;       // -> user_status_login
 	const userDepartment = document.getElementById('user-department').value;
 	
-	if (role === 'employer' && !userDepartment) {
-	  showToast('กรุณาเลือกประเภท Employer', 'error');
+	if (role !== 'super_admin' && !userDepartment) {
+	  showToast('กรุณาเลือกประเภทผู้ใช้', 'error');
 	  return;
 	}
 
@@ -1782,7 +1826,7 @@ document.querySelectorAll(".perm-check:checked")
           user_fname: lname,
           user_email: email,
           user_level: role,
-		  user_department: role === 'employer' ? userDepartment : '',
+		  user_department: role !== 'super_admin' ? userDepartment : '',
           user_status_login: status
         });
         if (!json.success) throw new Error(json.message || 'update failed');
@@ -1797,7 +1841,7 @@ document.querySelectorAll(".perm-check:checked")
           user_fname: lname,
           user_email: email,
           user_level: role,
-		  user_department: role === 'employer' ? userDepartment : '',
+		  user_department: role !== 'super_admin' ? userDepartment : '',
           user_status_login: status
         });
         if (!json.success) throw new Error(json.message || 'create failed');

@@ -446,7 +446,7 @@ include "config_ctrl/checksession.php";
                 { data: 'user_id', type: 'text', renderer: customCellRenderer, className: 'font-bold text-[--color-primary]' },
                 { data: 'user_name', type: 'text', renderer: customCellRenderer },
                 { data: 'user_fname', type: 'text', renderer: customCellRenderer },
-                { data: 'user_level', type: 'dropdown', source: ['admin', 'employer'], renderer: dropdownRenderer },
+                { data: 'user_level', type: 'dropdown', source: ['ผู้ใช้งานทั่วไป', 'ช่าง', 'หัวหน้าช่าง', 'ผู้ดูแลระบบ (Admin)'], renderer: dropdownRenderer },   // ผู้ใช้งานทั่วไป => main2.php (แจ้งซ่อม) · อื่น ๆ => main.php (config_ctrl/user_roles.php)
                 { data: 'dep_name', type: 'dropdown', source: [], renderer: dropdownRenderer }, 
                 { data: 'user_tel', type: 'text', renderer: customCellRenderer },
                 { data: 'status', type: 'checkbox', checkedTemplate: 'Active', uncheckedTemplate: 'Inactive', renderer: statusCheckboxRenderer, className: 'htCenter htMiddle' },
@@ -541,7 +541,7 @@ include "config_ctrl/checksession.php";
                     user_id: "", 
                     user_name: "", 
                     user_fname: "", 
-                    user_level: "employer", 
+                    user_level: "ช่าง", 
                     dep_name: "", 
                     user_tel: "", 
                     status: "Active"

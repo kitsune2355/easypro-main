@@ -18,6 +18,12 @@ if($_SESSION['session_time']!=""){
     }
 }
 
+// main2.php สำหรับผู้ใช้งานทั่วไป (employer) และบัญชีที่เข้าผ่าน QR Code เท่านั้น — ระดับอื่นใช้ main.php
+if (!ur_is_reporter()) {
+    header("Location: main.php");
+    exit();
+}
+
 /* =========================
    ดึง permission ตาม agency + role
 ========================= */
@@ -32,17 +38,8 @@ $rolePerms = array();
 
      $agId = (int)$sess_user_agency_es; 
 
-    $sqlPerm = "SELECT perm_key
-                FROM tb_agency_role_permission
-                WHERE ag_id = ".$agId." 
-                  AND can_view = 1 AND perm_key = 'repair_request'"; 
-    $rsPerm = mysqli_query($connect, $sqlPerm);
-
-    if ($rsPerm) {
-        while ($rowPerm = mysqli_fetch_assoc($rsPerm)) {
-            $rolePerms[] = $rowPerm['perm_key'];
-        }
-    }  
+    // สิทธิ์ "แจ้งซ่อม" ของผู้ใช้งานทั่วไป (role = employer · ตั้งที่หน้าหน่วยงาน agency.php)
+    $rolePerms = array_values(array_intersect(ur_perms($connect, $agId, 'employer'), ['repair_request']));
 ?>
 <!DOCTYPE html>
 <html lang="th">

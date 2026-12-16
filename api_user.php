@@ -44,7 +44,7 @@ if ($action === 'list') {
         LEFT JOIN tb_agency_employer ae ON ae.age_user_id = u.user_id
         LEFT JOIN tb_agency a ON a.ag_id = ae.age_ag_id
         WHERE u.user_level = 'super_admin'
-           OR (u.user_level = 'employer' AND (FIND_IN_SET('1', u.user_department) > 0 OR FIND_IN_SET('3', u.user_department) > 0))
+           OR (u.user_level IN ('employer', 'technician', 'technician_lead') AND (FIND_IN_SET('1', u.user_department) > 0 OR FIND_IN_SET('3', u.user_department) > 0))
         GROUP BY u.id, u.user_id, u.user_name, u.user_fname, u.user_level, u.user_email, u.user_status_login, u.user_department
         ORDER BY u.id DESC";
 
@@ -75,7 +75,7 @@ if ($action === 'list_super_admin') {
   $sql = "SELECT id, user_id, user_name, user_fname, user_level, user_email, user_status_login, user_department
           FROM tb_user
           WHERE user_level = 'super_admin'
-             OR (user_level = 'employer' AND (FIND_IN_SET('1', user_department) > 0 OR FIND_IN_SET('3', user_department) > 0))
+             OR (user_level IN ('employer', 'technician', 'technician_lead') AND (FIND_IN_SET('1', user_department) > 0 OR FIND_IN_SET('3', user_department) > 0))
           ORDER BY id DESC";
 
   $res = mysqli_query($connect, $sql);
@@ -125,11 +125,15 @@ if ($action === 'create') {
   if ($dup) jexit(['success'=>false,'message'=>'Username นี้ถูกใช้แล้ว']);
 
   $hashed = hash_pass_triple_md5($pass_plain);
-  if ($user_level === 'employer' && !in_array($user_department, ['1', '3'], true)) {
-	  jexit(['success'=>false,'message'=>'กรุณาเลือกประเภท Employer ให้ถูกต้อง']);
+  // ระดับที่ตั้งได้จากหน้านี้ (config_ctrl/user_roles.php): super_admin / หัวหน้าช่าง / ช่าง / ผู้ใช้งานทั่วไป
+  if (!in_array($user_level, ['super_admin', 'technician_lead', 'technician', 'employer'], true)) {
+	  jexit(['success'=>false,'message'=>'ระดับผู้ใช้ไม่ถูกต้อง']);
+	}
+  if ($user_level !== 'super_admin' && !in_array($user_department, ['1', '3'], true)) {
+	  jexit(['success'=>false,'message'=>'กรุณาเลือกประเภทผู้ใช้ให้ถูกต้อง']);
 	}
 	
-	if ($user_level !== 'employer') {
+	if ($user_level === 'super_admin') {
 	  $user_department = '';
 	}
 
@@ -175,11 +179,15 @@ if ($action === 'update') {
 	$user_department = req('user_department', '');
   $user_status_login = (int)req('user_status_login','1'); // Status
   $user_agency = '0';
-  if ($user_level === 'employer' && !in_array($user_department, ['1', '3'], true)) {
-	  jexit(['success'=>false,'message'=>'กรุณาเลือกประเภท Employer ให้ถูกต้อง']);
+  // ระดับที่ตั้งได้จากหน้านี้ (config_ctrl/user_roles.php): super_admin / หัวหน้าช่าง / ช่าง / ผู้ใช้งานทั่วไป
+  if (!in_array($user_level, ['super_admin', 'technician_lead', 'technician', 'employer'], true)) {
+	  jexit(['success'=>false,'message'=>'ระดับผู้ใช้ไม่ถูกต้อง']);
+	}
+  if ($user_level !== 'super_admin' && !in_array($user_department, ['1', '3'], true)) {
+	  jexit(['success'=>false,'message'=>'กรุณาเลือกประเภทผู้ใช้ให้ถูกต้อง']);
 	}
 	
-	if ($user_level !== 'employer') {
+	if ($user_level === 'super_admin') {
 	  $user_department = '';
 	}
   if ($id<=0) jexit(['success'=>false,'message'=>'invalid id']);

@@ -5,9 +5,7 @@ include_once "config_ctrl/connect.php";
 
 // แสดงส่วนของหน้าหลักตามสิทธิ์การใช้งานระบบของหน่วยงาน (ตั้งที่ agency.php — ตัวเดียวกับที่ใช้ซ่อนเมนูใน main.php)
 //  แจ้งซ่อม = repair_request / repair_data · Energy = meter_data · PM = pm_plan
-$dashPerms = [];
-$rsDashPerm = mysqli_query($connect, "SELECT perm_key FROM tb_agency_role_permission WHERE ag_id = " . (int)$sess_user_agency_es . " AND can_view = 1");
-if ($rsDashPerm) while ($rowDashPerm = mysqli_fetch_assoc($rsDashPerm)) $dashPerms[] = $rowDashPerm['perm_key'];
+$dashPerms = ur_perms($connect, (int)$sess_user_agency_es, (string)($_SESSION['sess_user_level_es'] ?? ''));   // ตามระดับผู้ใช้ (config_ctrl/user_roles.php)
 $DASH = [
     'repair' => in_array('repair_request', $dashPerms, true) || in_array('repair_data', $dashPerms, true),
     'energy' => in_array('meter_data', $dashPerms, true),

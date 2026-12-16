@@ -128,7 +128,7 @@ include "config_ctrl/checksession.php";
         let pageSize = 20;
         let viewRows = [];            // แถวของหน้าปัจจุบัน
 
-        const LEVEL = { super_admin: 'Super Admin', admin: 'Admin', employer: 'Employer', general: 'General' };
+        const LEVEL = { super_admin: 'Super Admin (Dev)', admin: 'ผู้ดูแลระบบ (Admin)', technician_lead: 'หัวหน้าช่าง', technician: 'ช่าง', employer: 'ผู้ใช้งานทั่วไป', general: 'General' };
         const container = document.getElementById('hot-display');
         const counterEl = document.getElementById('change-counter');
         const countNumEl = document.getElementById('count-num');

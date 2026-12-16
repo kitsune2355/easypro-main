@@ -9,7 +9,8 @@ ini_set('max_execution_time', 5000);
 date_default_timezone_set('Asia/Bangkok');
  
 
-if (isset($_SESSION['is_qr_user']) && $_SESSION['is_qr_user'] === true) {
+// ผู้ใช้งานทั่วไป (employer) / เข้าผ่าน QR Code => หน้าแจ้งซ่อม main2.php (config_ctrl/user_roles.php)
+if (ur_is_reporter()) {
     header("Location: main2.php#maintenance_request.php");
     exit();
 }
@@ -17,21 +18,8 @@ if (isset($_SESSION['is_qr_user']) && $_SESSION['is_qr_user'] === true) {
 /* =========================
    ดึง permission ตาม agency + role
 ========================= */
-$rolePerms = array();
-
-     $agId = (int)$sess_user_agency; 
-
-    $sqlPerm = "SELECT perm_key
-                FROM tb_agency_role_permission
-                WHERE ag_id = ".$agId." 
-                  AND can_view = 1"; 
-    $rsPerm = mysqli_query($connect, $sqlPerm);
-
-    if ($rsPerm) {
-        while ($rowPerm = mysqli_fetch_assoc($rsPerm)) {
-            $rolePerms[] = $rowPerm['perm_key'];
-        }
-    }  
+// เมนูที่เปิดให้ระดับผู้ใช้นี้ในหน่วยงาน (ตั้งแยกตามระดับที่หน้าหน่วยงาน — agency.php) · super_admin = ทุกเมนูที่หน่วยงานมี
+$rolePerms = ur_perms($connect, (int)$sess_user_agency, (string)$_SESSION['sess_user_level_es']);
 ?>
 <!DOCTYPE html>
 <html lang="th">

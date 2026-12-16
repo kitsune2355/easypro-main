@@ -6,15 +6,15 @@ ini_set('memory_limit', '300M');
 ini_set('max_execution_time', 5000);
 date_default_timezone_set('Asia/Bangkok');
 
-if (isset($_SESSION['is_qr_user']) && $_SESSION['is_qr_user'] === true) {
+if (ur_is_reporter()) {   // ผู้ใช้งานทั่วไป / QR => main2.php
     header("Location: main2.php#maintenance_request.php");
     exit();
 }
 
-// โหมด "จัดการแผน": ช่าง (employer ที่ตำแหน่งขึ้นต้นด้วย "ช่าง" เช่น ช่างไฟฟ้า ช่างประปา) ใช้ได้เฉพาะโหมดหน้างาน
-//  หัวหน้าช่าง / ตำแหน่งอื่น / admin / super_admin จัดการแผนได้ — อ่านตำแหน่งจากฐานข้อมูล (แก้ตำแหน่งแล้วมีผลทันที)
+// โหมด "จัดการแผน": ช่าง (technician ที่ตำแหน่งขึ้นต้นด้วย "ช่าง" เช่น ช่างไฟฟ้า ช่างประปา) ใช้ได้เฉพาะโหมดหน้างาน
+//  หัวหน้าช่าง (technician_lead) / ตำแหน่งอื่น / admin / super_admin จัดการแผนได้ — อ่านตำแหน่งจากฐานข้อมูล (แก้ตำแหน่งแล้วมีผลทันที)
 $pmCanManage = true;
-if (($_SESSION['sess_user_level_es'] ?? '') === 'employer') {
+if (($_SESSION['sess_user_level_es'] ?? '') === 'technician') {
     $stPos = $connect->prepare("SELECT user_position FROM tb_user WHERE user_id = ?");
     $uidPos = (string)($_SESSION['sess_user_id_es'] ?? '');
     $stPos->bind_param('s', $uidPos);

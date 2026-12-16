@@ -29,7 +29,7 @@ function all_menus(){
 
 /** role ที่อนุญาตให้ตั้งค่า */
 function allowed_roles(){
-  return ['super_admin','employer'];
+  return ['super_admin','employer','technician','technician_lead','admin'];   // config_ctrl/user_roles.php
 }
 
 /** -----------------------
