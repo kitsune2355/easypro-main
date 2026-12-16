@@ -13,7 +13,8 @@ mysqli_set_charset($connect, "utf8");
 
 function jexit($arr){ echo json_encode($arr, JSON_UNESCAPED_UNICODE); exit; }
 function req($key, $default=''){ return isset($_POST[$key]) ? trim($_POST[$key]) : $default; }
-function hash_pass_triple_md5($p){ return md5(md5(md5($p))); }
+require_once __DIR__ . '/config_ctrl/password.php';
+function hash_pass_triple_md5($p){ return pw_hash($p); }   // ชื่อเดิม — เข้ารหัสแบบใหม่ (config_ctrl/password.php)
 function is_valid_email($email){ return $email==='' ? true : (bool)filter_var($email, FILTER_VALIDATE_EMAIL); }
 
 $action = isset($_REQUEST['action']) ? $_REQUEST['action'] : 'list';

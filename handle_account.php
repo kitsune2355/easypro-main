@@ -3,7 +3,7 @@
 //  POST ?action=change_my_password  {current, password}  เปลี่ยนรหัสผ่านของตัวเอง (ต้องกรอกรหัสผ่านเดิม)
 //  POST ?action=reset_password      {id}                  คืนค่ารหัสผ่านเป็นค่าตั้งต้น 4123 — admin / super_admin
 //       admin คืนค่าได้เฉพาะผู้ใช้ในหน่วยงานเดียวกันและไม่ใช่ super_admin
-//  รหัสผ่านเก็บแบบเดิมของระบบ: md5(md5(md5(pass))) — ให้ตรงกับ config_ctrl/checkmember.php
+//  รหัสผ่าน: config_ctrl/password.php (password_hash · ตรวจแบบเดิม md5 x3 ได้)
 @session_start();
 date_default_timezone_set('Asia/Bangkok');
 header('Content-Type: application/json; charset=utf-8');
@@ -13,7 +13,8 @@ mysqli_set_charset($connect, 'utf8mb4');
 define('ACC_DEFAULT_PASSWORD', '4123');
 
 function acc_out($a, $code = 200) { http_response_code($code); echo json_encode($a, JSON_UNESCAPED_UNICODE); exit; }
-function acc_hash($p) { return md5(md5(md5($p))); }
+require_once __DIR__ . '/config_ctrl/password.php';
+function acc_hash($p) { return pw_hash($p); }
 
 $me    = (string)($_SESSION['sess_user_id_es'] ?? '');
 $level = (string)($_SESSION['sess_user_level_es'] ?? '');
@@ -38,7 +39,7 @@ if ($action === 'change_my_password') {
     $u = $st->get_result()->fetch_assoc();
     $st->close();
     if (!$u) acc_out(['success' => false, 'error' => 'ไม่พบผู้ใช้งาน'], 404);
-    if (!hash_equals((string)$u['user_password'], acc_hash($current))) acc_out(['success' => false, 'error' => 'รหัสผ่านเดิมไม่ถูกต้อง']);
+    if (!pw_verify($current, $u['user_password'])) acc_out(['success' => false, 'error' => 'รหัสผ่านเดิมไม่ถูกต้อง']);
 
     $hash = acc_hash($new);
     $id = (int)$u['id'];

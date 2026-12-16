@@ -25,25 +25,22 @@ include_once "agency_contract.php";   // ตรวจหน่วยงานห
 require_once __DIR__ . '/user_roles.php';   // ระดับผู้ใช้ + หน้าแรกตามระดับ (ur_home) · ย้ายข้อมูลครั้งแรก
 ur_migrate($connect);
 
-// เข้ารหัสรหัสผ่านแบบเดิม
-$pass_login_md5 = md5(md5(md5($pass_login)));
-
-// ดึง user
-$sql = "
-    SELECT tbUsr.*
-    FROM tb_user AS tbUsr
-    WHERE tbUsr.user_id = '$user_login'
-      AND tbUsr.user_password = '$pass_login_md5'
-";
-// echo $sql; // ถ้าจะ debug ค่อยเปิด
-
-$query    = mysqli_query($connect, $sql) or die(mysqli_error($connect));
-$num_rows = mysqli_num_rows($query);
+// ตรวจรหัสผ่าน (config_ctrl/password.php): แบบใหม่ password_hash / แบบเดิม md5 x3 — แบบเดิมตรวจถูกแล้วแปลงเป็นแบบใหม่
+require_once __DIR__ . '/password.php';
+$result = null;
+$stUser = mysqli_prepare($connect, "SELECT * FROM tb_user WHERE user_id = ? LIMIT 1");
+mysqli_stmt_bind_param($stUser, 's', $user_login);
+mysqli_stmt_execute($stUser);
+$rsUser = mysqli_stmt_get_result($stUser);
+$rowUser = $rsUser ? mysqli_fetch_array($rsUser) : null;
+mysqli_stmt_close($stUser);
+if ($rowUser && pw_verify($pass_login, $rowUser['user_password'])) {
+    $rowUser['user_password'] = pw_upgrade($connect, $rowUser['user_id'], $pass_login, $rowUser['user_password']);
+    $result = $rowUser;
+}
 
 // ---------- กรณีเจอ user (ล็อกอินสำเร็จ) ----------
-if ($num_rows >= 1) {
-
-    $result = mysqli_fetch_array($query) or die(mysqli_error($connect));
+if ($result) {
 
     // set session เดิมของระบบ
     unset($_SESSION['is_qr_user']);   // ล็อกอินปกติ => ไม่ใช่โหมด QR (เคยสแกน QR ในเบราว์เซอร์นี้มาก่อน)

@@ -9,6 +9,7 @@ error_reporting(E_ALL);
 include 'config_ctrl/connect.php'; 
 require_once __DIR__ . '/config_ctrl/user_roles.php';   // ระดับผู้ใช้: ชื่อไทย <-> รหัส (ur_label / ur_level_from_input)
 require_once __DIR__ . '/config_ctrl/remember_login.php';
+require_once __DIR__ . '/config_ctrl/password.php';   // pw_hash
 
 function hu_deny($code, $msg) {
     http_response_code($code);
@@ -156,7 +157,7 @@ elseif ($action === 'save') {
                     mysqli_stmt_bind_param($stmt_update, "sssssisiis", $user_id_at, $user_name, $user_fname, $user_level, $user_level, $user_dep, $user_tel, $user_open, $db_id, $ag_id);
                     mysqli_stmt_execute($stmt_update);
                 } else {
-                    $default_password = md5(md5(md5('4123'))); 
+                    $default_password = pw_hash('4123'); 
                     if ($user_level === '') $user_level = 'technician';
                     mysqli_stmt_bind_param($stmt_insert, "ssssisiss", $user_id_at, $user_name, $user_fname, $user_level, $user_dep, $user_tel, $user_open, $ag_id, $default_password);
                     mysqli_stmt_execute($stmt_insert);
@@ -216,7 +217,7 @@ elseif ($action === 'change_password') {
 
     if ($id > 0 && !empty($new_password)) {
         // เข้ารหัสผ่านด้วยรูปแบบเดิมของระบบ
-        $hashed_password = md5(md5(md5($new_password)));
+        $hashed_password = pw_hash($new_password);   // config_ctrl/password.php
         
         // เฉพาะผู้ใช้ของหน่วยงานนี้ · ไม่ใช่ super_admin
         $chk = mysqli_prepare($connect, "SELECT 1 FROM tb_user WHERE id=? AND user_agency=? AND user_level <> 'super_admin' LIMIT 1");

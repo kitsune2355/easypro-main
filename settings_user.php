@@ -84,6 +84,11 @@ include "config_ctrl/checksession.php";
                 </button>
             </div>
 
+            <!-- ลิงก์เชิญสมัครสมาชิก (ผู้ใช้งานทั่วไป) — handle_invite.php -->
+            <button id="btn-invite" type="button" class="h-10 px-3 md:px-4 bg-white border border-violet-200 text-violet-700 rounded-lg text-sm font-semibold hover:bg-violet-50 transition-all shadow-sm flex items-center gap-2 whitespace-nowrap">
+                <i class="fa-solid fa-user-plus"></i> <span class="hidden sm:inline">ลิงก์สมัครสมาชิก</span>
+            </button>
+
             <button id="btn-export-excel" class="h-10 px-3 md:px-4 bg-green-600 text-white rounded-lg text-sm font-semibold hover:bg-green-700 transition-all shadow-md flex items-center gap-2 whitespace-nowrap">
                 <i class="fa-solid fa-file-excel"></i> <span class="hidden sm:inline">Export</span>
             </button>
@@ -988,6 +993,112 @@ include "config_ctrl/checksession.php";
 <script src="js/settings_import.js?v=<?php echo @filemtime(__DIR__ . '/js/settings_import.js'); ?>"></script>
 <script>
     SettingsImport.attach({ entity: 'users', anchor: '#btn-export-excel' });
+</script>
+
+<!-- ===== ลิงก์เชิญสมัครสมาชิก (handle_invite.php · register.php) ===== -->
+<div id="inv-modal" class="hidden fixed inset-0 z-[1000] bg-slate-900/50 p-0 sm:p-4 flex items-end sm:items-center justify-center">
+    <div class="w-full sm:max-w-[560px] max-h-[92dvh] bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+        <div class="flex items-center gap-3 px-5 py-4 border-b border-slate-100">
+            <div class="w-10 h-10 rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center"><i class="fa-solid fa-user-plus"></i></div>
+            <div class="min-w-0 flex-1">
+                <div class="font-bold text-slate-800">ลิงก์สมัครสมาชิก</div>
+                <div class="text-xs text-slate-500">ผู้ใช้งานทั่วไป (ผู้แจ้งซ่อม) สมัครเองผ่านลิงก์ / QR — ใช้ได้ทันที</div>
+            </div>
+            <button type="button" data-inv-close class="w-9 h-9 rounded-lg text-slate-400 hover:bg-slate-100"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="flex-1 overflow-y-auto p-5 space-y-4">
+            <div id="inv-not-ready" class="hidden rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
+                <b>หน่วยงานยังไม่เปิดเมนู "แจ้งซ่อม" ให้ผู้ใช้งานทั่วไป</b> — ลิงก์จะยังสมัครไม่ได้ จนกว่า Super Admin จะเปิดที่หน้าหน่วยงาน (สิทธิ์เมนู → แท็บ ผู้ใช้งานทั่วไป)
+            </div>
+            <div class="rounded-xl border border-slate-200 p-4">
+                <div class="text-sm font-semibold text-slate-700 mb-3">สร้างลิงก์ใหม่</div>
+                <div class="grid grid-cols-1 sm:grid-cols-[150px_1fr_auto] gap-2">
+                    <select id="inv-days" class="h-10 rounded-lg border border-slate-200 px-2 text-sm">
+                        <option value="7">หมดอายุใน 7 วัน</option>
+                        <option value="30" selected>หมดอายุใน 30 วัน</option>
+                        <option value="90">หมดอายุใน 90 วัน</option>
+                        <option value="0">ไม่หมดอายุ</option>
+                    </select>
+                    <input id="inv-note" type="text" maxlength="100" placeholder="หมายเหตุ (ไม่บังคับ) เช่น ติดบอร์ดชั้น 1" class="h-10 rounded-lg border border-slate-200 px-3 text-sm">
+                    <button type="button" id="inv-create" class="h-10 px-4 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold whitespace-nowrap">สร้างลิงก์</button>
+                </div>
+            </div>
+            <div>
+                <div class="text-sm font-semibold text-slate-700 mb-2">ลิงก์ของหน่วยงาน</div>
+                <div id="inv-list" class="space-y-2 text-sm text-slate-500">กำลังโหลด...</div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    const API = 'handle_invite.php';
+    const modal = document.getElementById('inv-modal'), list = document.getElementById('inv-list');
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const thDate = s => s ? new Date(s.replace(' ', 'T')).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    const STATE = { active: ['ใช้ได้', 'bg-emerald-50 text-emerald-700 border-emerald-200'], expired: ['หมดอายุ', 'bg-slate-100 text-slate-500 border-slate-200'], revoked: ['ยกเลิกแล้ว', 'bg-rose-50 text-rose-600 border-rose-200'] };
+    const api = (action, body) => fetch(API + '?action=' + action, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' }).then(r => r.json());
+
+    async function load() {
+        let j; try { j = await api('list'); } catch (e) { j = { success: false, error: 'เชื่อมต่อไม่สำเร็จ' }; }
+        if (!j.success) { list.innerHTML = '<p class="text-rose-600">' + esc(j.error || 'โหลดไม่สำเร็จ') + '</p>'; return; }
+        document.getElementById('inv-not-ready').classList.toggle('hidden', !!j.ready);
+        if (!j.data.length) { list.innerHTML = '<p class="text-slate-400 text-center py-6">ยังไม่มีลิงก์ — สร้างลิงก์ด้านบนแล้วส่งให้ผู้ใช้ หรือพิมพ์ QR ติดประกาศ</p>'; return; }
+        list.innerHTML = j.data.map(r => {
+            const st = STATE[r.state];
+            const meta = [r.note ? esc(r.note) : '', 'สมัครแล้ว ' + r.uses + ' คน', r.expires_at ? (r.state === 'expired' ? 'หมดอายุ ' : 'ถึง ') + thDate(r.expires_at) : 'ไม่หมดอายุ', 'สร้างโดย ' + esc(r.created_by) + ' · ' + thDate(r.created_at)].filter(Boolean).join(' · ');
+            return '<div class="rounded-xl border border-slate-200 p-3' + (r.state === 'active' ? '' : ' opacity-70') + '">' +
+                '<div class="flex items-start gap-2"><span class="shrink-0 px-2 py-0.5 rounded-full border text-[11px] font-semibold ' + st[1] + '">' + st[0] + '</span>' +
+                '<div class="min-w-0 flex-1 text-xs text-slate-500">' + meta + '</div></div>' +
+                (r.state === 'active' ? '<div class="mt-2 flex gap-1.5"><input readonly value="' + esc(r.url) + '" class="min-w-0 flex-1 h-9 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs text-slate-700" onclick="this.select()">' +
+                    '<button type="button" data-inv-copy="' + esc(r.url) + '" class="h-9 px-3 rounded-lg bg-[#006b9f] text-white text-xs font-semibold"><i class="fa-regular fa-copy"></i> คัดลอก</button>' +
+                    '<button type="button" data-inv-qr="' + esc(r.url) + '" title="ป้าย QR สำหรับพิมพ์" class="h-9 px-3 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-qrcode"></i> ป้าย QR</button>' +
+                    '<button type="button" data-inv-revoke="' + r.id + '" class="h-9 px-3 rounded-lg border border-rose-200 text-rose-600 text-xs font-semibold">ยกเลิก</button></div>' : '') +
+                '</div>';
+        }).join('');
+    }
+
+    // ป้าย QR (register_qr.php — พิมพ์ติดประกาศ / บันทึกรูป / คัดลอกลิงก์)
+    const posterUrl = url => url.replace('/register.php?', '/register_qr.php?');
+    function openPoster(url) { window.open(posterUrl(url), '_blank', 'noopener'); }
+    async function showQr(url) {   // หลังสร้างลิงก์: ตัวอย่าง QR + ปุ่มเปิดป้าย
+        const img = await QRCode.toDataURL(url, { margin: 1, width: 480, errorCorrectionLevel: 'M', color: { dark: '#0f172a' } });
+        Swal.fire({
+            title: 'สร้างลิงก์สมัครสมาชิกแล้ว',
+            html: '<div class="mx-auto w-fit p-[3px] rounded-2xl" style="background:conic-gradient(from 210deg,#0ea5e9,#006b9f,#7c3aed,#0ea5e9)"><div class="bg-white rounded-[13px] p-3"><img src="' + img + '" class="w-52 h-52"></div></div>' +
+                  '<p class="mt-3 text-sm text-slate-600">เปิดป้าย QR เพื่อพิมพ์ติดประกาศ หรือส่งลิงก์ให้ผู้ใช้</p>',
+            showCancelButton: true, confirmButtonText: 'เปิดป้าย QR', cancelButtonText: 'ปิด', confirmButtonColor: '#006b9f'
+        }).then(r => { if (r.isConfirmed) openPoster(url); });
+    }
+
+    document.getElementById('btn-invite').addEventListener('click', () => { modal.classList.remove('hidden'); load(); });
+    modal.addEventListener('click', async e => {
+        if (e.target === modal || e.target.closest('[data-inv-close]')) { modal.classList.add('hidden'); return; }
+        const cp = e.target.closest('[data-inv-copy]'), qr = e.target.closest('[data-inv-qr]'), rv = e.target.closest('[data-inv-revoke]');
+        if (cp) {
+            const url = cp.dataset.invCopy, done = () => { cp.innerHTML = '<i class="fa-solid fa-check"></i> คัดลอกแล้ว'; setTimeout(() => { cp.innerHTML = '<i class="fa-regular fa-copy"></i> คัดลอก'; }, 1600); };
+            if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done, () => prompt('คัดลอกลิงก์นี้', url)); else prompt('คัดลอกลิงก์นี้', url);
+        }
+        if (qr) openPoster(qr.dataset.invQr);
+        if (rv) {
+            const c = await Swal.fire({ icon: 'warning', title: 'ยกเลิกลิงก์นี้?', text: 'คนที่มีลิงก์/QR นี้จะสมัครไม่ได้อีก (บัญชีที่สมัครไปแล้วยังใช้ได้ตามปกติ)', showCancelButton: true, confirmButtonText: 'ยกเลิกลิงก์', cancelButtonText: 'ไม่', confirmButtonColor: '#e11d48' });
+            if (!c.isConfirmed) return;
+            const j = await api('revoke', { id: +rv.dataset.invRevoke }).catch(() => ({ success: false }));
+            if (!j.success) Swal.fire({ icon: 'error', title: j.error || 'ยกเลิกไม่สำเร็จ' });
+            load();
+        }
+    });
+    document.getElementById('inv-create').addEventListener('click', async function () {
+        this.disabled = true;
+        const j = await api('create', { days: +document.getElementById('inv-days').value, note: document.getElementById('inv-note').value }).catch(() => ({ success: false, error: 'เชื่อมต่อไม่สำเร็จ' }));
+        this.disabled = false;
+        if (!j.success) { Swal.fire({ icon: 'error', title: j.error || 'สร้างลิงก์ไม่สำเร็จ' }); return; }
+        document.getElementById('inv-note').value = '';
+        await load();
+        showQr(j.url);
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') modal.classList.add('hidden'); });
+})();
 </script>
 </body>
 </html>

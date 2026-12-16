@@ -410,7 +410,7 @@ function sxi_entities()
         'existing' => function ($x) { return sxe_index(sxq($x['c'], "SELECT id, user_id FROM tb_user WHERE user_agency = ? AND user_level <> 'super_admin'", 's', [$x['ag']]), 'user_id', 'id'); },
         'insert' => function ($x, $v) {
             sxq($x['c'], "INSERT INTO tb_user (user_id, user_name, user_fname, user_level, user_department, user_tel, user_open, user_agency, user_password, user_status_login) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
-                'ssssisiss', [$v['username'], $v['fname'], $v['lname'], $v['level'] ?: 'technician', $v['dept'], $v['tel'], (int)($v['status'] ?? 0), $x['ag'], md5(md5(md5('4123')))]);
+                'ssssisiss', [$v['username'], $v['fname'], $v['lname'], $v['level'] ?: 'technician', $v['dept'], $v['tel'], (int)($v['status'] ?? 0), $x['ag'], pw_hash('4123')]);
         },
         'update' => function ($x, $id, $v) {
             sxq_update($x['c'], 'tb_user', ['user_name' => ['s', $v['fname']], 'user_fname' => ['s', $v['lname']], 'user_level' => ['s', $v['level']], 'user_department' => ['i', $v['dept']],
