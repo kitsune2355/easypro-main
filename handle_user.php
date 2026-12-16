@@ -36,9 +36,6 @@ if (mysqli_connect_errno()) {
 }
 
 header('Content-Type: application/json; charset=utf-8');
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: POST, GET, OPTIONS"); 
-header("Access-Control-Allow-Headers: Content-Type"); 
 
 date_default_timezone_set('Asia/Bangkok'); 
 
@@ -222,12 +219,18 @@ elseif ($action === 'change_password') {
         $hashed_password = md5(md5(md5($new_password)));
         
         // เฉพาะผู้ใช้ของหน่วยงานนี้ · ไม่ใช่ super_admin
+        $chk = mysqli_prepare($connect, "SELECT 1 FROM tb_user WHERE id=? AND user_agency=? AND user_level <> 'super_admin' LIMIT 1");
+        mysqli_stmt_bind_param($chk, "is", $id, $HU_AG);
+        mysqli_stmt_execute($chk);
+        mysqli_stmt_store_result($chk);
+        $own = mysqli_stmt_num_rows($chk) > 0;
+        mysqli_stmt_close($chk);
+        if (!$own) hu_deny(403, 'ไม่พบผู้ใช้ในหน่วยงานนี้ หรือไม่มีสิทธิ์เปลี่ยนรหัสผ่านบัญชีนี้');
+
         $stmt = mysqli_prepare($connect, "UPDATE tb_user SET user_password=? WHERE id=? AND user_agency=? AND user_level <> 'super_admin'");
         mysqli_stmt_bind_param($stmt, "sis", $hashed_password, $id, $HU_AG);
         
-        if (mysqli_stmt_execute($stmt) && mysqli_stmt_affected_rows($stmt) === 0) {
-            $response['error'] = 'ไม่พบผู้ใช้ในหน่วยงานนี้ หรือไม่มีสิทธิ์เปลี่ยนรหัสผ่านบัญชีนี้';
-        } elseif (mysqli_stmt_errno($stmt) === 0) {
+        if (mysqli_stmt_execute($stmt)) {
             $response['success'] = true;
             $response['message'] = 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว';
         } else {
