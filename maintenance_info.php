@@ -2257,12 +2257,14 @@ let CL = { keepUrls: [], newFiles: [] };
 
       fillFormFromRow(row);
       switchDrawerTab(UD.mode);
+      if (window.UDChat) UDChat.reset(row);
 
       safeIcons();
       document.documentElement.style.overflow = 'hidden';
     }
 
     function closeDrawer(){
+      if (window.UDChat) UDChat.close();
       document.getElementById('ud_drawer')?.classList.add('translate-x-full');
       setTimeout(()=> document.getElementById('ud_backdrop')?.classList.add('hidden'), 250);
       document.documentElement.style.overflow = '';
@@ -4460,28 +4462,47 @@ const MobileList = (() => {
          flex flex-col font-['Kanit']">
 
   <!-- HEADER (เอาปุ่ม Save ออกแล้ว) -->
-  <div class="px-6 py-3 bg-white border-b border-slate-200 flex items-center justify-between shadow-sm">
-    <div class="flex items-center gap-3">
-      <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-sky-600 to-sky-800 text-white flex items-center justify-center shadow-md">
-        <i data-lucide="monitor-cog" class="w-5 h-5"></i>
+  <!-- มือถือ: แถวเดียว (ไอคอน | ชื่อ + เลขที่เอกสารไม่ตัดบรรทัด | แชท · ปิด) · ป้าย Status แสดงเฉพาะจอ sm ขึ้นไป -->
+  <div class="flex-none px-3 sm:px-6 py-2.5 sm:py-3 bg-white border-b border-slate-200 flex items-center gap-2 sm:gap-3 shadow-sm">
+    <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+      <div class="flex-none w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-gradient-to-br from-sky-600 to-sky-800 text-white flex items-center justify-center shadow-md">
+        <i data-lucide="monitor-cog" class="w-[18px] h-[18px] sm:w-5 sm:h-5"></i>
       </div>
-      <div>
-       <h2 id="ud_title" class="text-sm font-bold text-slate-800 leading-tight">จัดการงานซ่อมบำรุง (Maintenance Console)</h2>
-        <div class="flex items-center gap-2 mt-0.5">
-          <span class="text-[11px] font-medium text-slate-500" id="ud_subtitle">ID: Waiting...</span>
-          <span class="w-1 h-1 rounded-full bg-slate-300"></span>
-          <span class="text-[10px] font-bold text-sky-600 bg-sky-50 px-2 py-0.5 rounded-full border border-sky-100">
+      <div class="min-w-0 flex-1">
+       <h2 id="ud_title" class="text-sm font-bold text-slate-800 leading-tight truncate">จัดการงานซ่อมบำรุง (Maintenance Console)</h2>
+        <div class="flex items-center gap-2 mt-0.5 min-w-0">
+          <span class="text-[11px] font-medium text-slate-500 whitespace-nowrap truncate" id="ud_subtitle">ID: Waiting...</span>
+          <span class="hidden sm:block flex-none w-1 h-1 rounded-full bg-slate-300"></span>
+          <span class="hidden sm:inline-flex flex-none text-[10px] font-bold text-sky-600 bg-sky-50 px-2 py-0.5 rounded-full border border-sky-100 whitespace-nowrap">
             Status: Active
           </span>
         </div>
       </div>
     </div>
 
-    <button type="button" onClick="closeDrawer()"
+    <div class="flex-none flex items-center gap-1.5 sm:gap-2">
+    <!-- แชท (js/repair_chat.js · handle_repair_chat.php) — มือถือเป็นปุ่มไอคอนสี่เหลี่ยม -->
+    <button type="button" id="ud_chat_btn" onclick="UDChat.toggle()" title="แชท" aria-label="แชท"
+      class="relative h-9 w-9 sm:w-auto sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 text-sky-700 text-sm font-semibold hover:bg-sky-100 transition">
+      <i data-lucide="messages-square" class="w-4 h-4"></i><span class="hidden sm:inline">แชท</span>
+      <span id="ud_chat_badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-[18px] text-center"></span>
+    </button>
+    <button type="button" onClick="closeDrawer()" aria-label="ปิด"
       class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 text-slate-400
              hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition">
       <i data-lucide="x" class="w-5 h-5"></i>
     </button>
+    </div>
+  </div>
+
+  <!-- แผงแชท: มือถือเต็มจอ · จอใหญ่ชิดขวา -->
+  <div id="ud_chat_panel" class="hidden absolute inset-0 sm:inset-auto sm:top-0 sm:right-0 sm:bottom-0 sm:w-[400px] z-30 bg-white sm:border-l border-slate-200 shadow-2xl flex-col">
+    <div class="flex-none px-4 py-3 border-b border-slate-200 flex items-center gap-2">
+      <i data-lucide="messages-square" class="w-5 h-5 text-sky-600"></i>
+      <div class="min-w-0 flex-1"><div class="text-sm font-bold text-slate-800">แชท</div><div id="ud_chat_sub" class="text-[11px] text-slate-500 truncate"></div></div>
+      <button type="button" onclick="UDChat.close()" class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 text-slate-400 hover:bg-slate-50"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <div id="ud_chat_box" class="flex-1 min-h-0 flex flex-col p-3 bg-slate-50"></div>
   </div>
 
   <!-- มือถือ/แท็บเล็ต: กระโดดไปส่วนรายละเอียด / ดำเนินการ (drawer เป็นคอลัมน์เดียวยาว) -->
@@ -6439,6 +6460,55 @@ window.RepairEvaluationCenter = {
 
 
 <!-- พักงาน / ติดตามงาน ในรายละเอียดงานซ่อม -->
+<script src="js/repair_chat.js?v=<?php echo @filemtime(__DIR__ . '/js/repair_chat.js') ?: time(); ?>"></script>
+<script>
+/* แชทในหน้ารายละเอียดงาน (drawer) — ข้อความอย่างเดียว · คุยต่อได้ 3 วันหลังปิดงาน
+   ปุ่มมีตัวเลขข้อความที่ยังไม่อ่าน · เปิดจากแจ้งเตือน (…?id=X&chat=1) => เปิดแผงแชทให้เลย */
+window.UDChat = (function () {
+  let rp = null, chat = null, autoOpened = false;
+  const $ = id => document.getElementById(id);
+  function badge(n) {
+    const b = $('ud_chat_badge'); if (!b) return;
+    b.textContent = n > 99 ? '99+' : String(n);
+    b.classList.toggle('hidden', !(n > 0));
+  }
+  async function refreshBadge() {
+    if (!rp) return;
+    const id = rp.id;
+    try {
+      const j = await fetch('handle_repair_chat.php?action=unread&as=staff&id=' + encodeURIComponent(id), { cache: 'no-store' }).then(r => r.json());
+      if (rp && rp.id === id && j.success) badge(j.unread);
+    } catch (e) {}
+  }
+  function open() {
+    if (!rp || !window.RepairChat) return;
+    const p = $('ud_chat_panel');
+    p.classList.remove('hidden'); p.classList.add('flex');
+    $('ud_chat_sub').textContent = (rp.rp_format || '') + (rp.name ? ' · ผู้แจ้ง ' + rp.name : '');
+    // อ่านแล้ว => อัปเดตตัวเลขที่เมนูแชท (main.php)
+    if (!chat) chat = RepairChat.mount($('ud_chat_box'), { id: rp.id, as: 'staff', onLoad: () => { try { if (window.parent.refreshChatBadge) window.parent.refreshChatBadge(); } catch (e) {} } });
+    badge(0);
+    if (window.lucide) lucide.createIcons();
+    if (matchMedia('(pointer:fine)').matches) setTimeout(() => chat && chat.focus(), 150);
+  }
+  function close() {
+    const p = $('ud_chat_panel'); if (!p) return;
+    p.classList.add('hidden'); p.classList.remove('flex');
+    if (chat) { chat.destroy(); chat = null; $('ud_chat_box').innerHTML = ''; }
+    refreshBadge();
+  }
+  function reset(row) {
+    close();
+    rp = row && row.id ? { id: row.id, rp_format: row.rp_format, name: row.name } : null;
+    badge(0);
+    refreshBadge();
+    // เปิดจากแจ้งเตือนข้อความแชท (กระดิ่ง / Web Push): maintenance_info.php?id=X&chat=1 หรือ main.php#maintenance_info.php?id=X&chat=1
+    let h = location.search + location.hash; try { if (window !== window.parent) h += window.parent.location.hash; } catch (e) {}
+    if (!autoOpened && /[?&]chat=1/.test(h || '')) { autoOpened = true; open(); }
+  }
+  return { reset, open, close, toggle: () => ($('ud_chat_panel').classList.contains('hidden') ? open() : close()) };
+})();
+</script>
 <script src="js/repair-hold.js?v=<?php echo @filemtime(__DIR__ . '/js/repair-hold.js') ?: time(); ?>"></script>
 </body>
 </html>

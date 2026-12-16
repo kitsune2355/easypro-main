@@ -14,6 +14,7 @@ include "config_ctrl/checksession.php";
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="js/repair_chat.js?v=<?php echo (int)@filemtime(__DIR__ . '/js/repair_chat.js'); ?>"></script>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
     html, body { height: 100%; }
@@ -140,6 +141,7 @@ include "config_ctrl/checksession.php";
 
   // ---------- รายละเอียด ----------
   function emptyDetail() {
+    dropChat();
     $('detail').innerHTML = '<div class="min-h-[60vh] flex flex-col items-center justify-center text-center text-slate-400"><i data-lucide="mouse-pointer-click" class="w-9 h-9 text-slate-300"></i><p class="mt-2 text-sm">เลือกงานจากรายการ</p></div>';
     icons();
   }
@@ -148,6 +150,19 @@ include "config_ctrl/checksession.php";
     const n = { pending: 1, received: 2, inprogress: 3, hold: 3, completed: 4 }[d.status] || 1;
     return '<div class="bar flex gap-1">' + [1, 2, 3, 4].map(i => `<div class="${i < n || (i === n && d.status === 'completed') ? 'done' : i === n ? 'now' : ''}"></div>`).join('') + '</div>'
       + '<div class="grid grid-cols-4 text-[10px] text-slate-400 mt-1"><span>แจ้งซ่อม</span><span>รับเรื่อง</span><span>กำลังซ่อม</span><span class="text-right">เสร็จ</span></div>';
+  }
+  // แชทกับช่าง (js/repair_chat.js) — รีเฟรชรายละเอียดงานเดิมใช้กล่องแชทเดิม (ข้อความที่พิมพ์ค้างไม่หาย)
+  let chat = null, chatFor = 0, chatEl = null;
+  function dropChat() { if (chat) chat.destroy(); chat = null; chatFor = 0; chatEl = null; }
+  function mountChat(id) {
+    const slot = $('chat-slot'); if (!slot || !window.RepairChat) return;
+    if (chat && chatFor === id && chatEl) { slot.appendChild(chatEl); return; }
+    dropChat();
+    chatEl = document.createElement('div');
+    chatEl.className = 'flex-1 min-h-0 flex flex-col';
+    slot.appendChild(chatEl);
+    chatFor = id;
+    chat = RepairChat.mount(chatEl, { id, as: 'reporter' });
   }
   // งานพัก => ปุ่ม "เตือนช่าง" (handle_repair_remind.php · กดได้ทุก r.hours ชม.)
   function remindHtml(r) {
@@ -220,8 +235,9 @@ include "config_ctrl/checksession.php";
           <div class="card p-4 flex-1"><div class="flex items-center gap-2 text-sm font-bold mb-1"><i data-lucide="file-text" class="w-4 h-4 text-[#006B9F]"></i>ข้อมูลใบงาน</div><div class="grid md:grid-cols-2 md:gap-x-6">${kv}</div></div>
         </div>
         <div class="flex flex-col gap-3">
-          <div class="card p-4 flex-1"><div class="text-sm font-bold mb-2">ความคืบหน้า</div><ol>${steps}</ol>
+          <div class="card p-4"><div class="text-sm font-bold mb-2">ความคืบหน้า</div><ol>${steps}</ol>
             ${isOpen ? '<p class="mt-1 text-[11px] text-slate-400">สถานะอัปเดตทุกครั้งที่กลับมาเปิดหน้านี้ หรือกดปุ่ม ↻</p>' : ''}</div>
+          <div class="card p-3 flex flex-col h-[460px]"><div class="flex items-center gap-1.5 text-sm font-bold mb-2"><i data-lucide="messages-square" class="w-4 h-4 text-[#006B9F]"></i>แชทกับช่าง</div><div id="chat-slot" class="flex-1 min-h-0 flex flex-col"></div></div>
           ${d.link ? `<div class="flex gap-2">
             <button type="button" id="copy" class="flex-1 h-10 rounded-xl border border-slate-200 bg-white text-sm inline-flex items-center justify-center gap-1.5"><i data-lucide="link" class="w-4 h-4"></i>คัดลอกลิงก์</button>
             ${navigator.share ? '<button type="button" id="share" class="flex-1 h-10 rounded-xl bg-[#006B9F] text-white text-sm inline-flex items-center justify-center gap-1.5"><i data-lucide="share-2" class="w-4 h-4"></i>แชร์</button>' : ''}</div>` : ''}
@@ -229,9 +245,11 @@ include "config_ctrl/checksession.php";
         </div>
       </div>`;
     $('detail').dataset.link = d.link || '';
+    mountChat(sel);
     icons();
   }
   async function loadDetail(id, quiet) {
+    if (!quiet && chatFor !== id) dropChat();
     if (!quiet) $('detail').innerHTML = '<div class="py-16 text-center text-sm text-slate-400">กำลังโหลด...</div>';
     let r; try { r = await get({ action: 'detail', id }); } catch (e) { r = { success: false, error: 'เชื่อมต่อไม่สำเร็จ' }; }
     if (sel !== id) return;
@@ -293,6 +311,9 @@ include "config_ctrl/checksession.php";
 
   renderStatus(); emptyDetail();
   load();
+  // my_repairs.php?id= (ปุ่ม "ดูงาน" จากหน้าแชท) => เปิดรายละเอียดงานนั้น
+  const initId = +new URLSearchParams(location.search).get('id') || 0;
+  if (initId) select(initId);
 })();
 </script>
 </body>

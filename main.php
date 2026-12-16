@@ -227,6 +227,7 @@ $rolePerms = ur_perms($connect, (int)$sess_user_agency, (string)$_SESSION['sess_
         .bn-item .bn-ico { width: 44px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; transition: background .2s; }
         .bn-item .bn-ico svg { width: 21px; height: 21px; }
         .bn-item.active { color: #005a87; font-weight: 600; }
+        .bn-badge { position: absolute; top: -4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #f43f5e; color: #fff; font-size: 10px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px #fff; }
         .bn-item.active .bn-ico { background: #e0f2fe; }
         .bn-item:active .bn-ico { transform: scale(.92); }
         .bn-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -521,6 +522,7 @@ const allMenuItems = [
     { icon: 'layout-dashboard', label: 'หน้าหลัก', href: 'dashboard.php', perm: null },
     { icon: 'wrench', label: 'แจ้งซ่อม', href: 'maintenance_request.php', perm: 'repair_request' },
     { icon: 'clipboard-list', label: 'ข้อมูลแจ้งซ่อม', href: 'maintenance_info.php', perm: 'repair_data' },
+    { icon: 'messages-square', label: 'แชท', href: 'chat.php', perm: 'repair_data' },   // แชท (ตัวเลข = ข้อความที่ยังไม่อ่าน)
     { icon: 'hard-hat', label: 'ประวัติงานช่าง', href: 'work_history.php', perm: 'work_history' },
     { icon: 'gauge', label: 'ข้อมูลมิเตอร์', href: 'meter_info.php', perm: 'meter_data' },
     { icon: 'drill', label: 'ข้อมูลอุปกรณ์เครื่องจักร', href: 'machine_info.php', perm: 'machine_data' },
@@ -582,6 +584,27 @@ if (btnAddAgency) {
     });
 }
 
+// ===== ตัวเลขข้อความแชทที่ยังไม่อ่าน (เมนู "แชท") — handle_chat_inbox.php · อัปเดตทุก 30 วินาที / เมื่อ chat.php อ่านข้อความ =====
+let chatUnread = 0;
+function chatBadgeHtml(collapsed) {
+    if (!chatUnread) return '';
+    const n = chatUnread > 99 ? '99+' : chatUnread;
+    return collapsed
+        ? '<span class="chat-badge absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-4 text-center">' + n + '</span>'
+        : '<span class="chat-badge ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-bold leading-5 text-center">' + n + '</span>';
+}
+window.refreshChatBadge = function () {
+    if (!menuItems.some(function (m) { return m.href === 'chat.php'; })) return;
+    fetch('handle_chat_inbox.php?action=unread_total', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.success || j.unread === chatUnread) return;
+        chatUnread = j.unread;
+        renderMenu(frameFile());
+    }).catch(function () {});
+};
+setTimeout(window.refreshChatBadge, 1500);
+setInterval(function () { if (!document.hidden) window.refreshChatBadge(); }, 30000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) window.refreshChatBadge(); });
+
 function renderMenu(activeHref) {
     const container = document.getElementById('menu-container');
     const isDesktop = window.innerWidth > 768;
@@ -615,7 +638,7 @@ function renderMenu(activeHref) {
         return '' +
         '<a href="#' + item.href + '" data-href="' + item.href + '" ' +
         'onclick="navigate(\'' + item.href + '\')" ' +
-        'class="menu-link flex items-center gap-3 p-2.5 rounded-lg transition-all group ' + 
+        'class="menu-link relative flex items-center gap-3 p-2.5 rounded-lg transition-all group ' + 
         (shouldCollapse ? 'justify-center' : 'justify-start') + ' ' + 
         (isActive ? 'bg-white/15 text-white shadow-sm ring-1 ring-white/20' : 'text-white/70 hover:bg-white/10 hover:text-white') + '">' +
             '<i data-lucide="' + item.icon + '" class="w-5 h-5 transition-all ' + 
@@ -625,6 +648,7 @@ function renderMenu(activeHref) {
             (shouldCollapse ? 'hidden' : 'block') + '">' + 
             item.label +
             '</span>' +
+            (item.href === 'chat.php' ? chatBadgeHtml(shouldCollapse) : '') +
         '</a>';
     }).join('');
 
@@ -643,6 +667,7 @@ function renderMenu(activeHref) {
         'dashboard.php': 'ภาพรวมงานซ่อม พลังงาน และ PM',
         'maintenance_request.php': 'แจ้งซ่อมใหม่',
         'maintenance_info.php': 'รายการแจ้งซ่อม ติดตามและปิดงาน',
+        'chat.php': 'แชท ประวัติการคุยและค้นหา',
         'work_history.php': 'ประวัติงานของช่างแต่ละคน',
         'meter_info.php': 'บันทึกและดูค่ามิเตอร์ น้ำ / ไฟ / TOU',
         'machine_info.php': 'ทะเบียนอุปกรณ์เครื่องจักร',
@@ -791,7 +816,8 @@ function renderMenu(activeHref) {
 })();
 
 // ===== มือถือ: แถบเมนูด้านล่าง =====
-// ช่องหลัก 2 ช่อง (เลือกตามลำดับความสำคัญจากเมนูที่มีสิทธิ์) + ปุ่มแจ้งซ่อมตรงกลาง + สแกน QR + "เมนู" (ที่เหลือทั้งหมด) — 5 ช่องสมมาตร
+// ช่องหลัก 2 ช่อง (เลือกตามลำดับความสำคัญจากเมนูที่มีสิทธิ์) + ปุ่มแจ้งซ่อมตรงกลาง + แชท (ตัวเลขยังไม่อ่าน) + "เมนู" (ที่เหลือทั้งหมด) — 5 ช่องสมมาตร
+//  มีสิทธิ์เมนูแชท => สแกน QR ย้ายไปเป็นช่องแรกในแผ่น "เมนู" · ไม่มีสิทธิ์แชท => ช่องที่ 4 เป็นสแกนเหมือนเดิม
 const BN_MAIN = 'maintenance_request.php';
 const BN_PRIORITY = ['dashboard.php', 'maintenance_info.php', 'pm.php', 'work_history.php', 'meter_info.php', 'machine_info.php', 'stock.php'];
 const BN_SHORT = { 'maintenance_info.php': 'งานซ่อม', 'pm.php': 'PM', 'work_history.php': 'งานช่าง', 'meter_info.php': 'มิเตอร์', 'machine_info.php': 'เครื่องจักร', 'stock.php': 'สต็อก' };
@@ -803,9 +829,10 @@ function bottomNavSlots() {
     const item = function (href) { return menuItems.find(function (m) { return m.href === href; }); };
     const side = BN_PRIORITY.filter(allowed).slice(0, 2).map(item);
     const main = allowed(BN_MAIN) ? item(BN_MAIN) : null;
-    const inBar = side.map(function (m) { return m.href; }).concat(main ? [main.href] : []);
+    const chat = allowed('chat.php') ? item('chat.php') : null;
+    const inBar = side.map(function (m) { return m.href; }).concat(main ? [main.href] : [], chat ? [chat.href] : []);
     const rest = menuItems.filter(function (m) { return inBar.indexOf(m.href) === -1; });
-    return { side: side, main: main, rest: rest };
+    return { side: side, main: main, chat: chat, rest: rest };
 }
 
 function renderBottomNav(activeHref) {
@@ -819,19 +846,26 @@ function renderBottomNav(activeHref) {
     const cells = s.side.map(function (m) { return btn(m); });
     // ปุ่มแจ้งซ่อมไว้ตรงกลาง (หลังช่องที่ 2)
     if (s.main) cells.splice(Math.min(2, cells.length), 0, btn(s.main, 'bn-main'));
-    // ทางลัดสแกน QR เครื่องจักร (ทุกคน) — ก่อนปุ่ม "เมนู"
-    cells.push('<button type="button" id="bn-scan" class="bn-item"><span class="bn-ico"><i data-lucide="scan-line"></i></span><span class="bn-label">สแกน</span></button>');
+    // แชท (ตัวเลขข้อความที่ยังไม่อ่าน) หรือ ทางลัดสแกน QR เครื่องจักร — ก่อนปุ่ม "เมนู"
+    const scanBtn = '<button type="button" id="bn-scan" class="bn-item"><span class="bn-ico"><i data-lucide="scan-line"></i></span><span class="bn-label">สแกน</span></button>';
+    if (s.chat) {
+        const n = chatUnread > 99 ? '99+' : chatUnread;
+        cells.push(btn(s.chat).replace('<span class="bn-ico">', '<span class="bn-ico relative">' + (chatUnread ? '<span class="bn-badge">' + n + '</span>' : '')));
+    } else cells.push(scanBtn);
     const restActive = s.rest.some(function (m) { return m.href === activeHref; });
     cells.push('<button type="button" id="bn-more" class="bn-item' + (restActive ? ' active' : '') + '" aria-haspopup="dialog">' +
         '<span class="bn-ico"><i data-lucide="layout-grid"></i></span><span class="bn-label">เมนู</span></button>');
     nav.innerHTML = cells.join('');
     document.getElementById('bn-more').addEventListener('click', openMoreSheet);
-    document.getElementById('bn-scan').addEventListener('click', openQrScan);
+    if (!s.chat) document.getElementById('bn-scan').addEventListener('click', openQrScan);
 
-    document.getElementById('more-grid').innerHTML = s.rest.map(function (m) {
+    document.getElementById('more-grid').innerHTML = (s.chat
+        ? '<button type="button" id="ms-scan" class="ms-tile"><span class="ms-ico"><i data-lucide="scan-line"></i></span><span>สแกน QR</span></button>' : '') +
+        s.rest.map(function (m) {
         return '<a href="#' + m.href + '" onclick="closeMoreSheet(); navigate(\'' + m.href + '\'); return false;" class="ms-tile' + (m.href === activeHref ? ' active' : '') + '">' +
             '<span class="ms-ico"><i data-lucide="' + m.icon + '"></i></span><span>' + bnEsc(m.label) + '</span></a>';
     }).join('');
+    if (s.chat) document.getElementById('ms-scan').addEventListener('click', function () { closeMoreSheet(); openQrScan(); });
 }
 
 // ===== สแกน QR เครื่องจักร =====

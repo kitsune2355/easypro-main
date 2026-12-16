@@ -29,6 +29,7 @@ $BADGE = ['pending' => 'bg-amber-100 text-amber-800', 'received' => 'bg-sky-100 
     <link rel="icon" type="image/png" href="../es/logo - easypro2.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="js/repair_chat.js?v=<?php echo (int)@filemtime(__DIR__ . '/js/repair_chat.js'); ?>"></script>
     <script>tailwind.config = { theme: { extend: { fontFamily: { prompt: ['Prompt', 'sans-serif'] }, colors: { 'easy-primary': '#006b9f' } } } };</script>
     <style>
         body { background: linear-gradient(rgba(0,50,75,.88), rgba(0,25,40,.96)), url('../es/bg_easypro1.png') center/cover fixed; }
@@ -124,6 +125,11 @@ $BADGE = ['pending' => 'bg-amber-100 text-amber-800', 'received' => 'bg-sky-100 
             <?php endif; ?>
         </div>
 
+        <div id="chat" class="px-6 pb-5 scroll-mt-4">
+            <h2 class="text-sm font-bold text-slate-700 mb-2">💬 แชทกับช่าง</h2>
+            <div id="tk-chat" class="flex flex-col h-[380px] rounded-2xl bg-slate-50 border border-slate-100 p-2"></div>
+        </div>
+
         <div class="px-6 pb-6 flex gap-2">
             <button type="button" id="tk-copy" class="flex-1 h-11 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50">คัดลอกลิงก์</button>
             <button type="button" id="tk-share" class="flex-1 h-11 rounded-xl bg-easy-primary text-white text-sm font-semibold hover:opacity-90 hidden">แชร์ลิงก์</button>
@@ -144,6 +150,8 @@ $BADGE = ['pending' => 'bg-amber-100 text-amber-800', 'received' => 'bg-sky-100 
             if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { prompt('คัดลอกลิงก์นี้', url); });
             else prompt('คัดลอกลิงก์นี้', url);
         });
+        // แชท (ข้อความอย่างเดียว · คุยต่อได้ 3 วันหลังปิดงาน) — ยืนยันตัวด้วยโทเคนในลิงก์
+        if (window.RepairChat) RepairChat.mount(document.getElementById('tk-chat'), { t: <?php echo json_encode((string)($_GET['t'] ?? '')); ?>, as: 'reporter' });
         // เตือนช่าง (งานพัก)
         const rb = document.getElementById('tk-remind');
         if (rb) rb.addEventListener('click', function () {
@@ -159,7 +167,11 @@ $BADGE = ['pending' => 'bg-amber-100 text-amber-800', 'received' => 'bg-sky-100 
             share.addEventListener('click', function () { navigator.share({ title: document.title, url: url }).catch(function () {}); });
         }
         <?php if (!in_array($d['status'], ['completed', 'cancel'], true)): ?>
-        setInterval(function () { if (!document.hidden) location.reload(); }, 60000);
+        // อัปเดตสถานะทุก 1 นาที — ยกเว้นกำลังพิมพ์แชทค้างไว้
+        setInterval(function () {
+            const ta = document.querySelector('#tk-chat textarea');
+            if (!document.hidden && !(ta && (ta.value.trim() || document.activeElement === ta))) location.reload();
+        }, 60000);
         <?php endif; ?>
     })();
 </script>

@@ -186,6 +186,10 @@ $rolePerms = array();
             box-shadow: 0 -6px 20px rgba(15, 23, 42, .12);
             padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
         }
+        /* มือถือ: แตะชื่อผู้ใช้มุมขวาบน => แผ่นบัญชี (ติดตั้งแอป / ออกจากระบบ) แทนปุ่ม "เมนู" ในแถบล่าง */
+        .uc-more { display: none; }
+        html.bn-mode #user-chip { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        html.bn-mode #user-chip .uc-more { display: inline-block; }
         html.bn-mode #bottom-nav.kb-open { display: none; }          /* คีย์บอร์ดเปิด => ซ่อน ไม่บังช่องกรอก */
         html.bn-mode .content-wrap-m { padding-bottom: 8px !important; }
         @media (min-width: 768px) {
@@ -201,6 +205,7 @@ $rolePerms = array();
         .bn-item .bn-ico { width: 44px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; transition: background .2s; }
         .bn-item .bn-ico svg { width: 21px; height: 21px; }
         .bn-item.active { color: #005a87; font-weight: 600; }
+        .bn-badge { position: absolute; top: -4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #f43f5e; color: #fff; font-size: 10px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px #fff; }
         .bn-item.active .bn-ico { background: #e0f2fe; }
         .bn-item:active .bn-ico { transform: scale(.92); }
         .bn-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -384,13 +389,14 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
               </p>
           </div>
 
-          <div class="flex items-center gap-1.5 shrink-0">
+          <div id="user-chip" class="flex items-center gap-1.5 shrink-0" title="บัญชีผู้ใช้">
               <span class="material-symbols-rounded text-easy-primary bg-white rounded-full p-0.5 shrink-0" style="font-size: 18px;">
                   person
               </span>
               <p class="text-[11px] md:text-sm font-medium truncate max-w-[60px] md:max-w-[120px]">
                   <?php echo isset($sess_user_name) ? $sess_user_name : 'ผู้ใช้งาน'; ?>
               </p>
+              <span class="uc-more material-symbols-rounded shrink-0 -ml-1" style="font-size: 18px;">expand_more</span>
           </div>
       </div>
   </header>
@@ -417,7 +423,7 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
     <nav id="bottom-nav" aria-label="เมนูหลัก"></nav>
 </main>
 
-<!-- มือถือ: เมนูเพิ่มเติม (เปิดจากปุ่ม "เมนู" ในแถบล่าง) -->
+<!-- มือถือ: แผ่นบัญชี (เปิดจากชื่อผู้ใช้มุมขวาบน) — ติดตั้งแอป / ออกจากระบบ -->
 <div id="more-sheet" aria-hidden="true">
     <div class="ms-backdrop" data-close-sheet></div>
     <div class="ms-panel" role="dialog" aria-label="เมนูทั้งหมด">
@@ -445,6 +451,7 @@ const allMenuItems = [
     // { icon: 'layout-dashboard', label: 'หน้าหลัก', href: 'dashboard.php', perm: null },
     { icon: 'wrench', label: 'แจ้งซ่อม', href: 'maintenance_request.php', perm: 'repair_request' },
     { icon: 'list-checks', label: 'ติดตามงานแจ้งซ่อม', href: 'my_repairs.php', perm: 'repair_request' },   // งานที่แจ้งจากเครื่องนี้ (js/my_repairs.js)
+    { icon: 'messages-square', label: 'แชท', href: 'my_chats.php', perm: 'repair_request' },             // แชทกับช่าง (ตัวเลข = ข้อความที่ยังไม่อ่าน)
     // { icon: 'clipboard-list', label: 'ข้อมูลแจ้งซ่อม', href: 'maintenance_info.php', perm: 'repair_data' },
     // { icon: 'gauge', label: 'ข้อมูลมิเตอร์', href: 'meter_info.php', perm: 'meter_data' },
     // { icon: 'drill', label: 'ข้อมูลอุปกรณ์เครื่องจักร', href: 'machine_info.php', perm: 'machine_data' },
@@ -501,6 +508,28 @@ if (btnAddAgency) {
     });
 }
 
+// ===== ตัวเลขข้อความจากช่างที่ยังไม่อ่าน (เมนู "แชท" / แถบล่าง) — handle_chat_inbox.php?as=reporter · ทุก 30 วินาที =====
+let chatUnread = 0;
+function chatBadgeHtml(collapsed) {
+    if (!chatUnread) return '';
+    const n = chatUnread > 99 ? '99+' : chatUnread;
+    return collapsed
+        ? '<span class="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-4 text-center">' + n + '</span>'
+        : '<span class="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-bold leading-5 text-center">' + n + '</span>';
+}
+function currentHref() { const h = (window.location.hash || '').replace('#', '').split('?')[0]; return h || (menuItems[0] ? menuItems[0].href : ''); }
+window.refreshChatBadge = function () {
+    if (!menuItems.some(function (m) { return m.href === 'my_chats.php'; })) return;
+    fetch('handle_chat_inbox.php?action=unread_total&as=reporter', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.success || j.unread === chatUnread) return;
+        chatUnread = j.unread;
+        renderMenu(currentHref()); renderBottomNav(currentHref());
+    }).catch(function () {});
+};
+setTimeout(window.refreshChatBadge, 1500);
+setInterval(function () { if (!document.hidden) window.refreshChatBadge(); }, 30000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) window.refreshChatBadge(); });
+
 function renderMenu(activeHref) {
     const container = document.getElementById('menu-container');
     const isDesktop = window.innerWidth > 768;
@@ -534,7 +563,7 @@ function renderMenu(activeHref) {
         return '' +
         '<a href="#' + item.href + '" ' +
         'onclick="navigate(\'' + item.href + '\')" ' +
-        'class="menu-link flex items-center gap-3 p-2.5 rounded-lg transition-all group ' + 
+        'class="menu-link relative flex items-center gap-3 p-2.5 rounded-lg transition-all group ' + 
         (shouldCollapse ? 'justify-center' : 'justify-start') + ' ' + 
         (isActive ? 'bg-white/15 text-white shadow-sm ring-1 ring-white/20' : 'text-white/70 hover:bg-white/10 hover:text-white') + '">' +
             '<i data-lucide="' + item.icon + '" class="w-5 h-5 transition-all ' + 
@@ -544,6 +573,7 @@ function renderMenu(activeHref) {
             (shouldCollapse ? 'hidden' : 'block') + '">' + 
             item.label +
             '</span>' +
+            (item.href === 'my_chats.php' ? chatBadgeHtml(shouldCollapse) : '') +
         '</a>';
     }).join('');
 
@@ -552,7 +582,8 @@ function renderMenu(activeHref) {
     }
 }
 
-window.navigate = function(href) {
+// queryString (ไม่บังคับ) เช่น '?id=123' — หน้าแชทกด "ดูงาน" => my_repairs.php?id=
+window.navigate = function(href, queryString) {
     if (!href) return;
 
     // --- ส่วนที่เพิ่มใหม่: ป้องกันการแก้ URL ---
@@ -587,9 +618,9 @@ window.navigate = function(href) {
         }, 150);
     }
 
-    if (iframe.src.indexOf(href) === -1) {
+    if (queryString || iframe.src.indexOf(href) === -1) {
         loader.classList.remove('hidden');
-        iframe.src = href;
+        iframe.src = href + (queryString || '');
     }
     
     if (window.innerWidth <= 768) closeMobileSidebar();
@@ -598,10 +629,11 @@ window.navigate = function(href) {
 };
 
 // ===== มือถือ: แถบเมนูด้านล่าง (แบบเดียวกับ main.php) =====
-// ติดตามงาน + ปุ่มแจ้งซ่อมตรงกลาง + "เมนู" (เมนูที่เหลือ / ออกจากระบบ)
+// ติดตามงาน + ปุ่มแจ้งซ่อมตรงกลาง + แชท (ไม่มีปุ่ม "เมนู" — แตะชื่อผู้ใช้มุมขวาบนเพื่อเปิดแผ่นบัญชี)
 // ไม่มีปุ่มสแกน QR — หน้าประวัติเครื่องจักรไม่เปิดให้ผู้ใช้ main2
 const BN_MAIN = 'maintenance_request.php';
 const BN_PRIORITY = ['my_repairs.php'];
+const BN_AFTER = ['my_chats.php'];   // ช่องหลังปุ่มแจ้งซ่อม
 const BN_SHORT = { 'my_repairs.php': 'ติดตามงาน' };
 
 function bnEsc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -613,7 +645,8 @@ function renderBottomNav(activeHref) {
     const item = function (href) { return menuItems.find(function (m) { return m.href === href; }); };
     const side = BN_PRIORITY.filter(allowed).slice(0, 2).map(item);
     const main = allowed(BN_MAIN) ? item(BN_MAIN) : null;
-    const inBar = side.map(function (m) { return m.href; }).concat(main ? [main.href] : []);
+    const after = BN_AFTER.filter(allowed).map(item);
+    const inBar = side.map(function (m) { return m.href; }).concat(main ? [main.href] : [], after.map(function (m) { return m.href; }));
     const rest = menuItems.filter(function (m) { return inBar.indexOf(m.href) === -1; });
     const btn = function (m, extra) {
         return '<a href="#' + m.href + '" onclick="navigate(\'' + m.href + '\'); return false;" class="bn-item ' + (extra || '') + (m.href === activeHref ? ' active' : '') + '"' + (m.href === activeHref ? ' aria-current="page"' : '') + '>' +
@@ -621,11 +654,11 @@ function renderBottomNav(activeHref) {
     };
     const cells = side.map(function (m) { return btn(m); });
     if (main) cells.splice(Math.min(1, cells.length), 0, btn(main, 'bn-main'));   // แจ้งซ่อมไว้ตรงกลาง
-    const restActive = rest.some(function (m) { return m.href === activeHref; });
-    cells.push('<button type="button" id="bn-more" class="bn-item' + (restActive ? ' active' : '') + '" aria-haspopup="dialog">' +
-        '<span class="bn-ico"><i data-lucide="layout-grid"></i></span><span class="bn-label">เมนู</span></button>');
-    nav.innerHTML = cells.join('');
-    document.getElementById('bn-more').addEventListener('click', openMoreSheet);
+    after.forEach(function (m) {   // แชท + ตัวเลขข้อความที่ยังไม่อ่าน
+        const n = chatUnread > 99 ? '99+' : chatUnread;
+        cells.push(btn(m).replace('<span class="bn-ico">', '<span class="bn-ico relative">' + (m.href === 'my_chats.php' && chatUnread ? '<span class="bn-badge">' + n + '</span>' : '')));
+    });
+    nav.innerHTML = cells.join('');   // ไม่มีปุ่ม "เมนู" — บัญชี/ติดตั้งแอป/ออกจากระบบ เปิดจากชื่อผู้ใช้มุมขวาบน
 
     const grid = document.getElementById('more-grid');
     grid.innerHTML = rest.map(function (m) {
@@ -645,6 +678,9 @@ function closeMoreSheet() {
     sh.classList.remove('open'); sh.setAttribute('aria-hidden', 'true');
 }
 window.closeMoreSheet = closeMoreSheet;
+document.getElementById('user-chip').addEventListener('click', function () {
+    if (document.documentElement.classList.contains('bn-mode')) openMoreSheet();
+});
 document.querySelectorAll('[data-close-sheet]').forEach(function (el) { el.addEventListener('click', closeMoreSheet); });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMoreSheet(); });
 
