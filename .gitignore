@@ -28,3 +28,7 @@ desktop.ini
 .vscode/
 .idea/
 API_es/
+
+# ไฟล์ฉบับอัปโหลด (tools/build/build.js)
+/build/
+tools/build/node_modules/
