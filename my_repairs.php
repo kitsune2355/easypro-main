@@ -155,7 +155,7 @@ include "config_ctrl/checksession.php";
   let chat = null, chatFor = 0, chatEl = null;
   function dropChat() { if (chat) chat.destroy(); chat = null; chatFor = 0; chatEl = null; }
   function mountChat(id) {
-    const slot = $('chat-slot'); if (!slot || !window.RepairChat) return;
+    const slot = $('chat-slot'); if (!slot || !window.RepairChat) { dropChat(); return; }   // หน่วยงานปิดแชท => ไม่มีช่องแชท
     if (chat && chatFor === id && chatEl) { slot.appendChild(chatEl); return; }
     dropChat();
     chatEl = document.createElement('div');
@@ -265,7 +265,7 @@ include "config_ctrl/checksession.php";
         <div class="flex flex-col gap-3">
           <div class="card p-4"><div class="text-sm font-bold mb-2">ความคืบหน้า</div><ol>${steps}</ol>
             ${isOpen ? '<p class="mt-1 text-[11px] text-slate-400">สถานะอัปเดตทุกครั้งที่กลับมาเปิดหน้านี้ หรือกดปุ่ม ↻</p>' : ''}</div>
-          <div class="card p-3 flex flex-col h-[460px]"><div class="flex items-center gap-1.5 text-sm font-bold mb-2"><i data-lucide="messages-square" class="w-4 h-4 text-[#006B9F]"></i>แชทกับช่าง</div><div id="chat-slot" class="flex-1 min-h-0 flex flex-col"></div></div>
+          ${d.chat ? `<div class="card p-3 flex flex-col h-[460px]"><div class="flex items-center gap-1.5 text-sm font-bold mb-2"><i data-lucide="messages-square" class="w-4 h-4 text-[#006B9F]"></i>แชทกับช่าง</div><div id="chat-slot" class="flex-1 min-h-0 flex flex-col"></div></div>` : ''}
           ${d.link ? `<div class="flex gap-2">
             <button type="button" id="copy" class="flex-1 h-10 rounded-xl border border-slate-200 bg-white text-sm inline-flex items-center justify-center gap-1.5"><i data-lucide="link" class="w-4 h-4"></i>คัดลอกลิงก์</button>
             ${navigator.share ? '<button type="button" id="share" class="flex-1 h-10 rounded-xl bg-[#006B9F] text-white text-sm inline-flex items-center justify-center gap-1.5"><i data-lucide="share-2" class="w-4 h-4"></i>แชร์</button>' : ''}</div>` : ''}

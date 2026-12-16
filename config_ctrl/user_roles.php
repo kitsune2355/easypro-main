@@ -28,7 +28,9 @@ if (!function_exists('ur_roles')) {
         return ['employer', 'technician', 'technician_lead', 'admin'];
     }
 
-    // ระดับที่ตั้งเมนู main.php ได้ (หน้าหน่วยงาน) — employer ใช้ main2.php (ตั้งได้เฉพาะ "แจ้งซ่อม")
+    // ระดับที่ตั้งเมนู main.php ได้ (หน้าหน่วยงาน) — employer ใช้ main2.php (ตั้งได้เฉพาะ "แจ้งซ่อม" / "แชทงานซ่อม": ur_employer_perm_keys)
+    function ur_employer_perm_keys() { return ['repair_request', 'repair_chat']; }
+
     function ur_perm_roles() {
         return ['technician', 'technician_lead', 'admin', 'employer'];
     }
@@ -114,7 +116,7 @@ if (!function_exists('ur_roles')) {
         mysqli_stmt_store_result($st);
         $done = mysqli_stmt_num_rows($st) > 0;
         mysqli_stmt_close($st);
-        if ($done) return;
+        if ($done) { ur_migrate_chat($connect); return; }
 
         // กันหลายคำขอทำพร้อมกัน
         $r = mysqli_query($connect, "SELECT GET_LOCK('ur_migrate', 10) AS g");
@@ -142,5 +144,34 @@ if (!function_exists('ur_roles')) {
             if ($ok) mysqli_commit($connect); else mysqli_rollback($connect);
         }
         mysqli_query($connect, "SELECT RELEASE_LOCK('ur_migrate')");
+        ur_migrate_chat($connect);
+    }
+
+    // ===== แชทงานซ่อม (perm_key 'repair_chat') — เปิด/ปิดต่อหน่วยงาน ต่อระดับ ที่หน้าหน่วยงาน (agency.php) =====
+    //  ฝั่งผู้แจ้ง (main2 / my_repairs / track.php / QR) ใช้สิทธิ์ของระดับ employer · ฝั่งเจ้าหน้าที่ใช้สิทธิ์ของระดับตัวเอง
+    function ur_chat_on($connect, $agId, $role) {
+        return in_array('repair_chat', ur_perms($connect, $agId, (string)$role), true);
+    }
+
+    // ย้ายข้อมูลครั้งเดียว (repair_chat_v1): แชทเดิมเปิดให้ทุกหน่วยงาน => เปิด repair_chat ให้ระดับที่ใช้แชทอยู่แล้ว
+    //  เจ้าหน้าที่: ระดับที่มี "ข้อมูลแจ้งซ่อม" (เมนูแชทเดิมผูกกับ repair_data) · ผู้แจ้ง (employer): ระดับที่มี "แจ้งซ่อม"
+    //  ทำหลัง user_roles_v1 เสมอ (ขั้นนั้นลบสิทธิ์ employer อื่นนอกจาก repair_request)
+    function ur_migrate_chat($connect) {
+        $name = 'repair_chat_v1';
+        $r = mysqli_query($connect, "SELECT 1 FROM app_migrations WHERE name = '" . $name . "'");
+        if (!$r || mysqli_num_rows($r) > 0) return;
+        $r = mysqli_query($connect, "SELECT GET_LOCK('ur_migrate_chat', 10) AS g");
+        $g = $r ? mysqli_fetch_assoc($r) : null;
+        if (!$g || (int)$g['g'] !== 1) return;
+        $r = mysqli_query($connect, "SELECT 1 FROM app_migrations WHERE name = '" . $name . "'");
+        if ($r && mysqli_num_rows($r) === 0) {
+            mysqli_begin_transaction($connect);
+            $ok = mysqli_query($connect, "INSERT IGNORE INTO tb_agency_role_permission (ag_id, role, perm_key, can_view)
+                SELECT ag_id, role, 'repair_chat', 1 FROM tb_agency_role_permission
+                WHERE can_view = 1 AND ((role <> 'employer' AND perm_key = 'repair_data') OR (role = 'employer' AND perm_key = 'repair_request'))");
+            $ok = $ok && mysqli_query($connect, "INSERT INTO app_migrations (name, done_at) VALUES ('" . $name . "', NOW())");
+            if ($ok) mysqli_commit($connect); else mysqli_rollback($connect);
+        }
+        mysqli_query($connect, "SELECT RELEASE_LOCK('ur_migrate_chat')");
     }
 }

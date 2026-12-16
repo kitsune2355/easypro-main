@@ -21,11 +21,13 @@ const RC_MAX_LEN = 1000;
 
 $me = (string)($_SESSION['sess_user_id_es'] ?? '');
 $myAg = (string)($_SESSION['sess_user_agency'] ?? '');
+$myLevel = (string)($_SESSION['sess_user_level_es'] ?? '');
 $isQr = !empty($_SESSION['is_qr_user']) || (string)($_SESSION['sess_user_level_es'] ?? '') === 'employer';   // QR / ผู้ใช้งานทั่วไป = ฝั่งผู้แจ้งเท่านั้น
 session_write_close();
 
 include_once __DIR__ . '/config_ctrl/connect.php';
 require_once __DIR__ . '/config_ctrl/repair_track.php';
+require_once __DIR__ . '/config_ctrl/user_roles.php';    // ur_chat_on (เปิด/ปิดแชทต่อหน่วยงาน ต่อระดับ — agency.php)
 require_once __DIR__ . '/config_ctrl/repair_chat.php';   // ตาราง + rc_window / rc_thtime (ใช้ร่วมกับ handle_chat_inbox.php)
 if (empty($connect)) rc_fail('เชื่อมต่อฐานข้อมูลไม่ได้', 500);
 mysqli_set_charset($connect, 'utf8mb4');
@@ -60,6 +62,8 @@ if ($token !== '') {
     if ($as === 'reporter' && (string)$rp['created_by'] !== $me) rc_fail('ไม่พบใบงาน', 404);
     $senderId = $me;
 }
+// หน่วยงานเปิดแชทให้ฝั่งนี้หรือไม่ — ผู้แจ้ง: สิทธิ์ของระดับ employer · เจ้าหน้าที่: สิทธิ์ของระดับตัวเอง
+if (!ur_chat_on($connect, $rp['ag_id'], $as === 'reporter' ? 'employer' : $myLevel)) rc_fail('หน่วยงานนี้ปิดการใช้งานแชท', 403);
 
 // ===== เปิด/ปิดแชท: ยังไม่ปิดงาน หรือปิดงานไม่เกิน 3 วัน (config_ctrl/repair_chat.php) =====
 $win = rc_window($rp);

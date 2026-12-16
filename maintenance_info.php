@@ -2,6 +2,9 @@
 @session_start();
 include "config_ctrl/checksession.php";
 $ag_id = (int)($sess_user_agency_es ?? 0); // ✅ กันว่างแล้ว JS พัง
+// แชทงานซ่อม: หน่วยงานเปิดให้ระดับผู้ใช้นี้หรือไม่ (agency.php · perm_key repair_chat) — ปิด => ไม่มีปุ่มแชทในรายละเอียดงาน
+include_once __DIR__ . '/config_ctrl/connect.php';
+$udChatOn = !empty($connect) && ur_chat_on($connect, $ag_id, (string)($_SESSION['sess_user_level_es'] ?? ''));
 ?>
 <!DOCTYPE html>
 <html lang="th">
@@ -4483,7 +4486,7 @@ const MobileList = (() => {
     <div class="flex-none flex items-center gap-1.5 sm:gap-2">
     <!-- แชท (js/repair_chat.js · handle_repair_chat.php) — มือถือเป็นปุ่มไอคอนสี่เหลี่ยม -->
     <button type="button" id="ud_chat_btn" onclick="UDChat.toggle()" title="แชท" aria-label="แชท"
-      class="relative h-9 w-9 sm:w-auto sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 text-sky-700 text-sm font-semibold hover:bg-sky-100 transition">
+      class="<?php echo $udChatOn ? '' : 'hidden '; ?>relative h-9 w-9 sm:w-auto sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 text-sky-700 text-sm font-semibold hover:bg-sky-100 transition">
       <i data-lucide="messages-square" class="w-4 h-4"></i><span class="hidden sm:inline">แชท</span>
       <span id="ud_chat_badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-[18px] text-center"></span>
     </button>
@@ -6465,6 +6468,7 @@ window.RepairEvaluationCenter = {
 /* แชทในหน้ารายละเอียดงาน (drawer) — ข้อความอย่างเดียว · คุยต่อได้ 3 วันหลังปิดงาน
    ปุ่มมีตัวเลขข้อความที่ยังไม่อ่าน · เปิดจากแจ้งเตือน (…?id=X&chat=1) => เปิดแผงแชทให้เลย */
 window.UDChat = (function () {
+  const ON = <?php echo $udChatOn ? 'true' : 'false'; ?>;   // หน่วยงานปิดแชทของระดับนี้ => ไม่ทำอะไร
   let rp = null, chat = null, autoOpened = false;
   const $ = id => document.getElementById(id);
   function badge(n) {
@@ -6473,7 +6477,7 @@ window.UDChat = (function () {
     b.classList.toggle('hidden', !(n > 0));
   }
   async function refreshBadge() {
-    if (!rp) return;
+    if (!ON || !rp) return;
     const id = rp.id;
     try {
       const j = await fetch('handle_repair_chat.php?action=unread&as=staff&id=' + encodeURIComponent(id), { cache: 'no-store' }).then(r => r.json());
@@ -6481,7 +6485,7 @@ window.UDChat = (function () {
     } catch (e) {}
   }
   function open() {
-    if (!rp || !window.RepairChat) return;
+    if (!ON || !rp || !window.RepairChat) return;
     const p = $('ud_chat_panel');
     p.classList.remove('hidden'); p.classList.add('flex');
     $('ud_chat_sub').textContent = (rp.rp_format || '') + (rp.name ? ' · ผู้แจ้ง ' + rp.name : '');

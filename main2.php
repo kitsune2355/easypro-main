@@ -39,7 +39,7 @@ $rolePerms = array();
      $agId = (int)$sess_user_agency_es; 
 
     // สิทธิ์ "แจ้งซ่อม" ของผู้ใช้งานทั่วไป (role = employer · ตั้งที่หน้าหน่วยงาน agency.php)
-    $rolePerms = array_values(array_intersect(ur_perms($connect, $agId, 'employer'), ['repair_request']));
+    $rolePerms = array_values(array_intersect(ur_perms($connect, $agId, 'employer'), ur_employer_perm_keys()));   // แจ้งซ่อม / แชทงานซ่อม
 ?>
 <!DOCTYPE html>
 <html lang="th">
@@ -438,6 +438,7 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
         </div>
         <div id="more-grid" class="grid grid-cols-4 gap-1"></div>
         <div class="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-100">
+            <button type="button" onclick="window.easyTestPush && easyTestPush(this)" class="col-span-2 flex items-center justify-center gap-2 h-11 rounded-xl bg-sky-50 text-sky-700 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">notifications_active</span><span data-label>ทดสอบแจ้งเตือน</span></button>
             <a href="install.php" class="flex items-center justify-center gap-2 h-11 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">install_mobile</span>ติดตั้งแอป</a>
             <button type="button" onclick="window.location.href='config_ctrl/logout.php'" class="flex items-center justify-center gap-2 h-11 rounded-xl bg-red-50 text-red-600 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">logout</span>ออกจากระบบ</button>
         </div>
@@ -451,7 +452,7 @@ const allMenuItems = [
     // { icon: 'layout-dashboard', label: 'หน้าหลัก', href: 'dashboard.php', perm: null },
     { icon: 'wrench', label: 'แจ้งซ่อม', href: 'maintenance_request.php', perm: 'repair_request' },
     { icon: 'list-checks', label: 'ติดตามงานแจ้งซ่อม', href: 'my_repairs.php', perm: 'repair_request' },   // งานที่แจ้งจากเครื่องนี้ (js/my_repairs.js)
-    { icon: 'messages-square', label: 'แชท', href: 'my_chats.php', perm: 'repair_request' },             // แชทกับช่าง (ตัวเลข = ข้อความที่ยังไม่อ่าน)
+    { icon: 'messages-square', label: 'แชท', href: 'my_chats.php', perm: 'repair_chat' },             // แชทกับช่าง (ตัวเลข = ข้อความที่ยังไม่อ่าน)
     // { icon: 'clipboard-list', label: 'ข้อมูลแจ้งซ่อม', href: 'maintenance_info.php', perm: 'repair_data' },
     // { icon: 'gauge', label: 'ข้อมูลมิเตอร์', href: 'meter_info.php', perm: 'meter_data' },
     // { icon: 'drill', label: 'ข้อมูลอุปกรณ์เครื่องจักร', href: 'machine_info.php', perm: 'machine_data' },

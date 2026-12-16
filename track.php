@@ -149,10 +149,12 @@ $BADGE = ['pending' => 'bg-amber-100 text-amber-800', 'received' => 'bg-sky-100 
             <?php endif; ?>
         </div>
 
+        <?php if (!empty($d['chat'])): ?>
         <div id="chat" class="px-6 pb-5 scroll-mt-4">
             <h2 class="text-sm font-bold text-slate-700 mb-2">💬 แชทกับช่าง</h2>
             <div id="tk-chat" class="flex flex-col h-[380px] rounded-2xl bg-slate-50 border border-slate-100 p-2"></div>
         </div>
+        <?php endif; ?>
 
         <div class="px-6 pb-6 flex gap-2">
             <button type="button" id="tk-copy" class="flex-1 h-11 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50">คัดลอกลิงก์</button>
@@ -175,7 +177,7 @@ $BADGE = ['pending' => 'bg-amber-100 text-amber-800', 'received' => 'bg-sky-100 
             else prompt('คัดลอกลิงก์นี้', url);
         });
         // แชท (ข้อความอย่างเดียว · คุยต่อได้ 3 วันหลังปิดงาน) — ยืนยันตัวด้วยโทเคนในลิงก์
-        if (window.RepairChat) RepairChat.mount(document.getElementById('tk-chat'), { t: <?php echo json_encode((string)($_GET['t'] ?? '')); ?>, as: 'reporter' });
+        if (window.RepairChat && document.getElementById('tk-chat')) RepairChat.mount(document.getElementById('tk-chat'), { t: <?php echo json_encode((string)($_GET['t'] ?? '')); ?>, as: 'reporter' });
         // เตือนช่าง (งานพัก)
         const rb = document.getElementById('tk-remind');
         if (rb) rb.addEventListener('click', function () {

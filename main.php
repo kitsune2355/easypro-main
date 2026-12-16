@@ -430,6 +430,9 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
                   <a role="menuitem" href="install.php" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-sky-50 hover:text-sky-700 text-left">
                       <span class="material-symbols-rounded text-[18px]">install_mobile</span> ติดตั้งแอปบนมือถือ
                   </a>
+                  <button type="button" role="menuitem" onclick="window.easyTestPush && easyTestPush(this)" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-sky-50 hover:text-sky-700 text-left">
+                      <span class="material-symbols-rounded text-[18px]">notifications_active</span> <span data-label>ทดสอบแจ้งเตือน</span>
+                  </button>
                   <button type="button" role="menuitem" onclick="window.location.href='config_ctrl/logout.php'" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-red-500 hover:bg-red-50 text-left">
                       <span class="material-symbols-rounded text-[18px]">logout</span> ออกจากระบบ
                   </button>
@@ -509,6 +512,7 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
         </div>
         <div id="more-grid" class="grid grid-cols-4 gap-1"></div>
         <div class="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-100">
+            <button type="button" onclick="window.easyTestPush && easyTestPush(this)" class="col-span-2 flex items-center justify-center gap-2 h-11 rounded-xl bg-sky-50 text-sky-700 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">notifications_active</span><span data-label>ทดสอบแจ้งเตือน</span></button>
             <button type="button" id="ms-change-password" class="flex items-center justify-center gap-2 h-11 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">lock_reset</span>เปลี่ยนรหัสผ่าน</button>
             <button type="button" onclick="window.location.href='config_ctrl/logout.php'" class="flex items-center justify-center gap-2 h-11 rounded-xl bg-red-50 text-red-600 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">logout</span>ออกจากระบบ</button>
         </div>
@@ -522,7 +526,7 @@ const allMenuItems = [
     { icon: 'layout-dashboard', label: 'หน้าหลัก', href: 'dashboard.php', perm: null },
     { icon: 'wrench', label: 'แจ้งซ่อม', href: 'maintenance_request.php', perm: 'repair_request' },
     { icon: 'clipboard-list', label: 'ข้อมูลแจ้งซ่อม', href: 'maintenance_info.php', perm: 'repair_data' },
-    { icon: 'messages-square', label: 'แชท', href: 'chat.php', perm: 'repair_data' },   // แชท (ตัวเลข = ข้อความที่ยังไม่อ่าน)
+    { icon: 'messages-square', label: 'แชท', href: 'chat.php', perm: 'repair_chat' },   // แชท (ตัวเลข = ข้อความที่ยังไม่อ่าน)
     { icon: 'hard-hat', label: 'ประวัติงานช่าง', href: 'work_history.php', perm: 'work_history' },
     { icon: 'gauge', label: 'ข้อมูลมิเตอร์', href: 'meter_info.php', perm: 'meter_data' },
     { icon: 'drill', label: 'ข้อมูลอุปกรณ์เครื่องจักร', href: 'machine_info.php', perm: 'machine_data' },

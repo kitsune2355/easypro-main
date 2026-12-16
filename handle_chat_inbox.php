@@ -17,6 +17,7 @@ function ci_out($a) { echo json_encode($a, JSON_UNESCAPED_UNICODE); exit; }
 
 $me = (string)($_SESSION['sess_user_id_es'] ?? '');
 $ag = (string)($_SESSION['sess_user_agency'] ?? '');
+$myLevel = (string)($_SESSION['sess_user_level_es'] ?? '');
 $isQr = !empty($_SESSION['is_qr_user']) || (string)($_SESSION['sess_user_level_es'] ?? '') === 'employer';   // QR / ผู้ใช้งานทั่วไป = ฝั่งผู้แจ้งเท่านั้น
 session_write_close();
 if ($me === '' || $ag === '') { http_response_code(401); ci_out(['success' => false, 'error' => 'กรุณาเข้าสู่ระบบใหม่']); }
@@ -27,9 +28,12 @@ if ($isQr && $as === 'staff') { http_response_code(403); ci_out(['success' => fa
 include_once __DIR__ . '/config_ctrl/connect.php';
 require_once __DIR__ . '/config_ctrl/repair_track.php';   // tk_rows
 require_once __DIR__ . '/config_ctrl/repair_chat.php';
+require_once __DIR__ . '/config_ctrl/user_roles.php';   // ur_chat_on
 if (empty($connect)) ci_out(['success' => false, 'error' => 'เชื่อมต่อฐานข้อมูลไม่ได้']);
 mysqli_set_charset($connect, 'utf8mb4');
 rc_ensure($connect);
+// หน่วยงานปิดแชทของฝั่งนี้ (agency.php) => ไม่มีรายการ / ตัวเลข
+if (!ur_chat_on($connect, $ag, $as === 'reporter' ? 'employer' : $myLevel)) { http_response_code(403); ci_out(['success' => false, 'error' => 'หน่วยงานนี้ปิดการใช้งานแชท', 'unread' => 0]); }
 
 $action = (string)($_GET['action'] ?? '');
 

@@ -6,6 +6,7 @@
 
 require_once __DIR__ . '/repair_hold.php';   // rh_ensure / rh_reasons (ช่วงพักงาน)
 require_once __DIR__ . '/repair_remind.php'; // rr_state (ปุ่ม "เตือนช่าง" ตอนงานพัก)
+require_once __DIR__ . '/user_roles.php';    // ur_chat_on (หน่วยงานเปิดแชทให้ผู้แจ้งหรือไม่)
 
 if (!function_exists('rt_ensure')) {
 
@@ -245,6 +246,7 @@ if (!function_exists('rt_ensure')) {
             'solution' => $key === 'completed' ? ((string)$job['completed_solution'] ?: 'ซ่อมเสร็จเรียบร้อย') : '',
             'steps' => $steps,
             'remind' => $remind,
+            'chat' => ur_chat_on($connect, $job['ag_id'], 'employer'),   // แชทกับช่าง (ตั้งที่ agency.php · ระดับผู้ใช้งานทั่วไป)
             'eval' => $key === 'completed' ? tk_eval($connect, $rp_id, $job['ag_id']) : null,   // ประเมินความพึงพอใจ (งานเสร็จแล้ว)
             'updated' => tk_thdate(date('Y-m-d H:i:s')),
         ];

@@ -101,15 +101,15 @@ function sync_employers($connect, $agId, $employers){
   mysqli_stmt_close($stmt);
 }
 
-// สิทธิ์เมนูแยกตามระดับผู้ใช้: menus_by_role = {"technician":[...], "technician_lead":[...], "admin":[...], "employer":["repair_request"]}
-//  ไม่ส่งมา (ฟอร์มเดิม) => ใช้ menus ชุดเดียวกับทุกระดับ · employer (main2.php) ได้เฉพาะ "แจ้งซ่อม"
+// สิทธิ์เมนูแยกตามระดับผู้ใช้: menus_by_role = {"technician":[...], "technician_lead":[...], "admin":[...], "employer":["repair_request","repair_chat"]}
+//  ไม่ส่งมา (ฟอร์มเดิม) => ใช้ menus ชุดเดียวกับทุกระดับ · employer (main2.php) ได้เฉพาะ "แจ้งซ่อม" / "แชทงานซ่อม"
 function parse_menus_by_role($raw, $fallback){
   $in = json_decode(trim((string)$raw), true);
   $out = [];
   foreach (ur_perm_roles() as $role) {
     $list = (is_array($in) && isset($in[$role]) && is_array($in[$role])) ? $in[$role] : (is_array($in) ? [] : $fallback);
     $list = array_values(array_unique(array_filter(array_map('trim', array_map('strval', $list)), 'strlen')));
-    if ($role === 'employer') $list = array_values(array_intersect($list, ['repair_request']));
+    if ($role === 'employer') $list = array_values(array_intersect($list, ur_employer_perm_keys()));   // แจ้งซ่อม / แชทงานซ่อม
     $out[$role] = $list;
   }
   return $out;

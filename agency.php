@@ -781,7 +781,8 @@ group:"Repair System",
 menus:[
 {key:"repair_request",name:"แจ้งซ่อม",icon:"wrench"},
 {key:"repair_data",name:"ข้อมูลแจ้งซ่อม",icon:"clipboard-list"},
-{key:"work_history",name:"ประวัติงานช่าง",icon:"hard-hat"}
+{key:"work_history",name:"ประวัติงานช่าง",icon:"hard-hat"},
+{key:"repair_chat",name:"แชทงานซ่อม",icon:"messages-square"}
 ]
 },
 
@@ -814,11 +815,12 @@ const PERM_ROLES = [
   { k: 'technician', l: 'ช่าง', hint: 'เมนูใน main.php ของผู้ใช้ระดับช่าง' },
   { k: 'technician_lead', l: 'หัวหน้าช่าง', hint: 'เมนูใน main.php ของผู้ใช้ระดับหัวหน้าช่าง' },
   { k: 'admin', l: 'Admin', hint: 'เมนูใน main.php ของผู้ดูแลระบบหน่วยงาน (Super Admin เห็นทุกเมนูที่เปิดให้ระดับใดระดับหนึ่ง)' },
-  { k: 'employer', l: 'ผู้ใช้งานทั่วไป', hint: 'ผู้ใช้งานทั่วไปใช้หน้าแจ้งซ่อม (main2.php) — แจ้งซ่อม · ติดตามงาน · แชทกับช่าง' },
+  { k: 'employer', l: 'ผู้ใช้งานทั่วไป', hint: 'ผู้ใช้งานทั่วไปใช้หน้าแจ้งซ่อม (main2.php) · แชทงานซ่อมฝั่งผู้แจ้ง (รวมลิงก์ติดตามงาน / QR) ตั้งที่นี่' },
 ];
 let PERM_ROLE = 'technician';
+const EMPLOYER_KEYS = ['repair_request', 'repair_chat'];   // ผู้ใช้งานทั่วไป (main2.php) ตั้งได้เฉพาะ แจ้งซ่อม / แชทงานซ่อม — config_ctrl/user_roles.php ur_employer_perm_keys
 let permByRole = {};
-function permReset(keys) { permByRole = {}; PERM_ROLES.forEach(r => { permByRole[r.k] = (keys || []).filter(k => r.k !== 'employer' || k === 'repair_request'); }); }
+function permReset(keys) { permByRole = {}; PERM_ROLES.forEach(r => { permByRole[r.k] = (keys || []).filter(k => r.k !== 'employer' || EMPLOYER_KEYS.indexOf(k) !== -1); }); }
 permReset([]);
 
 // data: [] / [{sm_key, can_view}] (ทุกระดับเหมือนกัน — ล้างฟอร์ม) · ไม่ส่ง = วาดใหม่จาก permByRole
@@ -835,7 +837,7 @@ function renderPermissions(data) {
   document.getElementById('perm-role-hint').textContent = role.hint;
 
   const groups = role.k === 'employer'
-    ? [{ group: 'Repair System', menus: SYSTEM_MENU[0].menus.filter(m => m.key === 'repair_request') }]
+    ? [{ group: 'Repair System', menus: SYSTEM_MENU[0].menus.filter(m => EMPLOYER_KEYS.indexOf(m.key) !== -1) }]
     : SYSTEM_MENU;
   container.innerHTML = groups.map(group => {
     const menus = group.menus.map(menu => {
@@ -848,7 +850,7 @@ function renderPermissions(data) {
               <i data-lucide="${menu.icon}" class="w-4 h-4 text-slate-600"></i>
             </div>
             <div>
-              <div class="text-xs font-semibold text-slate-700">${menu.name}${role.k === 'employer' ? ' · ติดตามงาน · แชท' : ''}</div>
+              <div class="text-xs font-semibold text-slate-700">${role.k === 'employer' ? (menu.key === 'repair_chat' ? 'แชทกับช่าง' : menu.name + ' · ติดตามงาน') : menu.name}</div>
             </div>
           </div>
 
@@ -1048,6 +1050,7 @@ if (e.target.id === "perm-select-all" || e.target.classList.contains('perm-check
 		repair_request: 'แจ้งซ่อม',
 		repair_data: 'ข้อมูลแจ้งซ่อม',
 		work_history: 'ประวัติงานช่าง',
+		repair_chat: 'แชทงานซ่อม',
 		meter_data: 'ข้อมูลมิเตอร์',
 		machine_data: 'ข้อมูลเครื่องจักร',
 		stock_manage: 'จัดการสต็อก',
