@@ -49,6 +49,7 @@ if (!empty($_SESSION['login_error'])) {
             }
         }
     </script>
+<?php include __DIR__ . "/config_ctrl/pwa_head.php"; /* PWA: ติดตั้งเป็นแอป */ ?>
 </head>
 <body class="font-prompt min-h-[100dvh] h-full relative selection:bg-easy-primary selection:text-white overflow-x-hidden w-full touch-manipulation">
 
@@ -61,6 +62,15 @@ if (!empty($_SESSION['login_error'])) {
     ">
         <div class="absolute inset-0 opacity-10" style="background-image: radial-gradient(#fff 1px, transparent 1px); background-size: 32px 32px;"></div>
     </div>
+
+    <!-- ไอคอนติดตั้งแอป (มุมขวาบน) => install.php · ซ่อนเมื่อเปิดจากแอปที่ติดตั้งแล้ว -->
+    <style>@media (display-mode: standalone) { #install-app-icon { display: none !important; } }</style>
+    <a href="install.php" id="install-app-icon" title="ติดตั้งแอป EasyPro บนมือถือ" aria-label="ติดตั้งแอป EasyPro บนมือถือ"
+       class="fixed z-20 flex items-center gap-2 h-11 pl-3.5 pr-4 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 backdrop-blur-md border border-white/25 text-white shadow-lg transition-all"
+       style="top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));">
+        <i class="fas fa-mobile-alt text-lg"></i>
+        <span class="text-xs sm:text-sm font-medium">ติดตั้งแอป</span>
+    </a>
 
     <div class="relative z-10 min-h-[100dvh] w-full flex flex-col items-center justify-center p-4 sm:p-6 xl:p-12 overflow-x-hidden">
         <div class="w-full max-w-full xl:max-w-6xl grid grid-cols-1 xl:grid-cols-2 gap-6 xl:gap-20 items-center justify-center">
@@ -170,8 +180,9 @@ if (!empty($_SESSION['login_error'])) {
                         </div>
 
                     </form>
+                    <a href="install.php" class="mt-4 flex items-center justify-center gap-2 text-sm text-slate-500 hover:text-easy-primary"><i class="fas fa-mobile-alt"></i> ติดตั้งแอป EasyPro บนมือถือ</a>
                 </div>
-                
+
                 <div class="mt-6 sm:mt-10 flex flex-col items-center">
                     <a target="_blank" href="https://www.proactivemanagement.co.th/">
                         <div class="bg-white/10 hover:bg-white/20 transition-colors backdrop-blur-sm border border-white/10 rounded-xl px-4 py-2 flex items-center space-x-3 shadow-lg cursor-pointer">

@@ -62,8 +62,8 @@ function respond_and_exit(mysqli $connect, int $code, array $payload) {
 // -------------------------
 // ✅ include ฟังก์ชันเสริม (ใช้ path ให้ตรงกับ /public_html/es/...)
 // -------------------------
-$pushFile = __DIR__ . '/../API_es/send_push_notification.php';
-$fmtFile  = __DIR__ . '/../API_es/gen_agency_format.php';
+$pushFile = __DIR__ . '/send_push_notification.php';                 // เดิม ../API_es/ (โปรเจกต์ Expo) — ใช้สำเนาในโปรเจกต์
+$fmtFile  = __DIR__ . '/config_ctrl/gen_agency_format.php';         // เดิม ../API_es/gen_agency_format.php
 
 if (!file_exists($pushFile) || !file_exists($fmtFile)) {
     respond_and_exit($connect, 500, [

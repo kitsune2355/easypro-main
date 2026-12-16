@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#006B9F">
+  <title>ไม่มีการเชื่อมต่อ - EasyPro</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+           background: linear-gradient(160deg, #00324b, #001928); color: #fff; text-align: center; padding: 24px; box-sizing: border-box; }
+    .card { background: #fff; color: #0f172a; border-radius: 24px; padding: 32px 24px; max-width: 360px; width: 100%; box-shadow: 0 20px 50px rgba(0,0,0,.4); }
+    img { width: 72px; height: 72px; border-radius: 16px; }
+    h1 { font-size: 20px; margin: 16px 0 6px; }
+    p { color: #64748b; font-size: 14px; margin: 0 0 20px; line-height: 1.6; }
+    button { background: #006B9F; color: #fff; border: 0; border-radius: 12px; padding: 12px 24px; font-size: 15px; font-weight: 600; width: 100%; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img src="img/pwa/icon-192.png" alt="EasyPro">
+    <h1>ไม่มีการเชื่อมต่ออินเทอร์เน็ต</h1>
+    <p>ตรวจสอบ Wi-Fi หรือสัญญาณมือถือ แล้วลองใหม่อีกครั้ง</p>
+    <button type="button" onclick="location.reload()">ลองใหม่</button>
+  </div>
+  <script>window.addEventListener('online', () => location.reload());</script>
+</body>
+</html>

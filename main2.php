@@ -212,7 +212,7 @@ $rolePerms = array();
         .bn-main .bn-ico svg { width: 24px; height: 24px; }
         .bn-main.active .bn-ico { background: linear-gradient(135deg, #0284c7, #004a6f); }
         /* แผ่นเมนูเพิ่มเติม (bottom sheet) */
-        #more-sheet { position: fixed; inset: 0; z-index: 70; visibility: hidden; }
+        #more-sheet { position: fixed; inset: 0; z-index: 9999; visibility: hidden; }   /* เหนือแถบ "เปิดการแจ้งเตือน" (9995) */
         #more-sheet.open { visibility: visible; }
         #more-sheet .ms-backdrop { position: absolute; inset: 0; background: rgba(15, 23, 42, .45); opacity: 0; transition: opacity .25s; }
         #more-sheet.open .ms-backdrop { opacity: 1; }
@@ -230,6 +230,7 @@ $rolePerms = array();
         .ms-tile:active { background: #f8fafc; }
         #more-grid.hidden + div { border-top: 0; margin-top: 0; padding-top: 4px; }   /* ไม่มีเมนูเพิ่ม => ไม่ให้เส้นคั่นซ้อน 2 เส้น */
     </style>
+<?php $pwaPush = true; include __DIR__ . "/config_ctrl/pwa_head.php"; /* PWA: ติดตั้งเป็นแอป + แจ้งเตือน */ ?>
 </head>
 <body class="bg-overlay flex min-h-screen overflow-hidden">
 
@@ -350,6 +351,10 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
     </nav>
 
     <div id="mobile-logout-btn" class="p-3 border-t border-white/10 mt-auto">
+        <a href="install.php" id="install-app-link" class="w-full flex items-center gap-3 p-2.5 mb-1 rounded-lg text-white/80 hover:bg-white/10 hover:text-white transition-all text-sm">
+            <span class="material-symbols-rounded min-w-[24px] text-center">install_mobile</span>
+            <span class="sidebar-text whitespace-nowrap transition-all duration-300">ติดตั้งแอปบนมือถือ</span>
+        </a>
         <button id="logout-btn" onClick="window.location.href='config_ctrl/logout.php'" class="w-full flex items-center gap-3 p-2.5 rounded-lg text-red-300 hover:bg-red-500/70 hover:text-red-100 transition-all text-sm group">
             <span class="material-symbols-rounded min-w-[24px] text-center">logout</span>
             <span class="sidebar-text logout-label whitespace-nowrap transition-all duration-300">ออกจากระบบ</span>
@@ -426,7 +431,8 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
             <button type="button" class="p-2 rounded-full text-slate-400 hover:bg-slate-100" data-close-sheet aria-label="ปิด"><span class="material-symbols-rounded">close</span></button>
         </div>
         <div id="more-grid" class="grid grid-cols-4 gap-1"></div>
-        <div class="grid grid-cols-1 gap-2 mt-3 pt-3 border-t border-slate-100">
+        <div class="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-100">
+            <a href="install.php" class="flex items-center justify-center gap-2 h-11 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">install_mobile</span>ติดตั้งแอป</a>
             <button type="button" onclick="window.location.href='config_ctrl/logout.php'" class="flex items-center justify-center gap-2 h-11 rounded-xl bg-red-50 text-red-600 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">logout</span>ออกจากระบบ</button>
         </div>
     </div>

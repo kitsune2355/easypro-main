@@ -134,8 +134,8 @@ function respond_and_exit(mysqli $connect, int $code, array $payload) {
 // -------------------------
 // ✅ include ฟังก์ชันเสริม (ใช้ path ให้ตรงกับ /public_html/es/...)
 // -------------------------
-$pushFile = __DIR__ . '/../API_es/send_push_notification.php';
-$fmtFile  = __DIR__ . '/../API_es/gen_agency_format.php';
+$pushFile = __DIR__ . '/send_push_notification.php';                 // เดิม ../API_es/ (โปรเจกต์ Expo) — ใช้สำเนาในโปรเจกต์
+$fmtFile  = __DIR__ . '/config_ctrl/gen_agency_format.php';         // เดิม ../API_es/gen_agency_format.php
 
 if (!file_exists($pushFile) || !file_exists($fmtFile)) {
     respond_and_exit($connect, 500, [
@@ -733,7 +733,6 @@ try {
     require_once __DIR__ . '/config_ctrl/repair_track.php';
     $track_token = rt_token_for($connect, $last_inserted_repair_id);
 } catch (Throwable $e) { $track_token = ''; }
-$connect->close();
 echo json_encode([
     'status' => 'success',
     'message' => 'Repair request submitted successfully.',
@@ -745,6 +744,23 @@ echo json_encode([
     'rp_format' => $rp_format,
     'created_by' => $createdBy
 ], JSON_UNESCAPED_UNICODE);
+
+// -------------------------
+// ✅ Web Push (แอป EasyPro · PWA) — ส่งคำตอบให้ผู้แจ้งก่อน แล้วแจ้งเจ้าหน้าที่ของหน่วยงานที่เปิดแจ้งเตือนไว้
+// -------------------------
+try {
+    require_once __DIR__ . '/config_ctrl/web_push.php';
+    wp_finish_response();
+    $wpUrgency = ['critical' => ' 🔴 เร่งด่วนมาก', 'high' => ' 🟠 สูง', 'medium' => ' 🟡 ปานกลาง', 'low' => ' 🟢 ต่ำ'];
+    $wpLoc = trim($displayBuilding . ' ' . $displayFloor . ' ' . $displayRoom);
+    wp_notify_agency_staff($connect, $ag_id, [
+        'title' => '🔧 แจ้งซ่อมใหม่ ' . $rp_format . (isset($wpUrgency[strtolower($urgency)]) ? $wpUrgency[strtolower($urgency)] : ''),
+        'body'  => $problemDetail . ($wpLoc !== '' ? "\n📍 " . $wpLoc : '') . ($name !== '' ? "\n👤 " . $name : ''),
+        'url'   => 'main.php#maintenance_info.php?id=' . (int)$last_inserted_repair_id,
+        'tag'   => 'rp-' . (int)$last_inserted_repair_id,
+    ], $createdBy);
+} catch (Throwable $e) { /* แจ้งเตือนไม่สำเร็จไม่กระทบการบันทึก */ }
+$connect->close();
 
 
 

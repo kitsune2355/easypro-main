@@ -4324,6 +4324,9 @@ console.log('Compressed FormData images[] =', fd.getAll('images[]'));
     return;
   }
 
+  // เครื่องนี้ติดตามงานที่เพิ่งแจ้ง => รับแจ้งเตือนเมื่อช่างตอบแชท (ถ้าเปิดแจ้งเตือนไว้ · js/push.js อยู่ที่หน้าหลัก main/main2)
+  try { const EP = (window.top && window.top.EasyPush) || window.EasyPush; if (EP && json.repair_id) EP.watch(json.repair_id); } catch (e) {}
+
   // ลิงก์ติดตามงาน (track.php) — แสดง QR / คัดลอก / แชร์ (js/my_repairs.js)
   await Swal.fire({
     icon: 'success',

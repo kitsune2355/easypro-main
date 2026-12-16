@@ -260,6 +260,7 @@ $rolePerms = ur_perms($connect, (int)$sess_user_agency, (string)$_SESSION['sess_
         .ms-tile.active .ms-ico { background: #005a87; color: #fff; }
         .ms-tile:active { background: #f8fafc; }
     </style>
+<?php $pwaPush = true; include __DIR__ . "/config_ctrl/pwa_head.php"; /* PWA: ติดตั้งเป็นแอป + แจ้งเตือน */ ?>
 </head>
 <body class="bg-overlay flex min-h-screen overflow-hidden">
 
@@ -425,6 +426,9 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
                   <button type="button" role="menuitem" id="menu-change-password" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-sky-50 hover:text-sky-700 text-left">
                       <span class="material-symbols-rounded text-[18px]">lock_reset</span> เปลี่ยนรหัสผ่าน
                   </button>
+                  <a role="menuitem" href="install.php" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-sky-50 hover:text-sky-700 text-left">
+                      <span class="material-symbols-rounded text-[18px]">install_mobile</span> ติดตั้งแอปบนมือถือ
+                  </a>
                   <button type="button" role="menuitem" onclick="window.location.href='config_ctrl/logout.php'" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-red-500 hover:bg-red-50 text-left">
                       <span class="material-symbols-rounded text-[18px]">logout</span> ออกจากระบบ
                   </button>

@@ -123,6 +123,25 @@ if (!$manualVer) $manualVer = time();
         <h1 class="text-base sm:text-lg font-bold leading-tight truncate">คู่มือการใช้งาน</h1>
         <p class="text-[11px] sm:text-xs text-slate-500 truncate">เรียนรู้ทีละบท พร้อมภาพหน้าจอจริงของระบบ</p>
     </div>
+    <!-- ลิงก์ติดตั้งแอป EasyPro (install.php) — คัดลอกส่งต่อให้ผู้ใช้ / ดู QR -->
+    <div class="relative flex-none">
+        <button type="button" id="appLinkBtn" title="คัดลอกลิงก์ติดตั้งแอปบนมือถือ" aria-expanded="false" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 hover:bg-violet-50 hover:border-violet-300">
+            <i data-lucide="smartphone" class="w-4 h-4 text-violet-700"></i><span class="hidden md:inline">ลิงก์ติดตั้งแอป</span>
+        </button>
+        <div id="appLinkPop" class="hidden fixed left-3 right-3 top-[68px] sm:absolute sm:left-auto sm:right-0 sm:top-full mt-0 sm:mt-2 z-50 sm:w-[300px] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
+            <div class="flex items-center gap-2 text-sm font-bold text-slate-800"><i data-lucide="smartphone" class="w-4 h-4 text-violet-700"></i>ติดตั้งแอป EasyPro บนมือถือ</div>
+            <p class="mt-1 text-xs text-slate-500">ส่งลิงก์นี้ให้ผู้ใช้เปิดบนมือถือ หน้าจะบอกวิธีติดตั้งตามรุ่นเครื่อง (Android / iPhone)</p>
+            <div class="mt-3 flex gap-1.5">
+                <input id="appLinkUrl" type="text" readonly class="min-w-0 flex-1 h-9 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs text-slate-700" onclick="this.select()">
+                <button type="button" id="appLinkCopy" class="flex-none h-9 px-3 rounded-lg bg-[#006b9f] text-white text-xs font-semibold inline-flex items-center gap-1"><i data-lucide="copy" class="w-3.5 h-3.5"></i><span>คัดลอก</span></button>
+            </div>
+            <img id="appLinkQr" alt="QR ติดตั้งแอป" width="150" height="150" class="mx-auto mt-3 rounded-xl border border-slate-200 p-1.5">
+            <div class="mt-2 flex justify-center gap-3 text-xs">
+                <a id="appLinkQrBig" href="#" target="_blank" rel="noopener" class="text-[#006b9f] font-medium">เปิดรูป QR ขนาดใหญ่</a>
+                <a id="appLinkOpen" href="install.php" target="_blank" rel="noopener" class="text-slate-500">เปิดหน้าติดตั้ง ›</a>
+            </div>
+        </div>
+    </div>
     <button type="button" id="pdfBtn" title="ดาวน์โหลดคู่มือทั้งหมดเป็น PDF" class="flex-none inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:border-emerald-300">
         <i data-lucide="file-down" class="w-4 h-4 text-emerald-700"></i><span class="hidden md:inline">ดาวน์โหลด PDF</span>
     </button>
@@ -2223,6 +2242,31 @@ $('pdfGo').addEventListener('click', async () => {
         btn.disabled = false; btn.querySelector('span').textContent = 'ดาวน์โหลด PDF';
     }
 });
+
+// ลิงก์ติดตั้งแอป (install.php) — คัดลอกส่งต่อให้ผู้ใช้ + QR
+(function () {
+    const btn = document.getElementById('appLinkBtn'), pop = document.getElementById('appLinkPop');
+    const url = new URL('install.php', location.href).href;
+    const qr = s => 'https://api.qrserver.com/v1/create-qr-code/?size=' + s + '&margin=10&data=' + encodeURIComponent(url);
+    document.getElementById('appLinkUrl').value = url;
+    document.getElementById('appLinkQrBig').href = qr('600x600');
+    const toggle = show => {
+        pop.classList.toggle('hidden', !show);
+        btn.setAttribute('aria-expanded', show ? 'true' : 'false');
+        if (show && !document.getElementById('appLinkQr').src) document.getElementById('appLinkQr').src = qr('300x300');
+    };
+    btn.addEventListener('click', e => { e.stopPropagation(); toggle(pop.classList.contains('hidden')); });
+    pop.addEventListener('click', e => e.stopPropagation());
+    document.addEventListener('click', () => toggle(false));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') toggle(false); });
+    const copyBtn = document.getElementById('appLinkCopy');
+    copyBtn.addEventListener('click', () => {
+        const label = copyBtn.querySelector('span');
+        const done = () => { label.textContent = 'คัดลอกแล้ว ✓'; setTimeout(() => { label.textContent = 'คัดลอก'; }, 1800); };
+        const fallback = () => { const i = document.getElementById('appLinkUrl'); i.select(); try { document.execCommand('copy') ? done() : prompt('คัดลอกลิงก์นี้', url); } catch (e) { prompt('คัดลอกลิงก์นี้', url); } };
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done, fallback); else fallback();
+    });
+})();
 
 window.addEventListener('hashchange', route);
 new ResizeObserver(() => content.classList.toggle('wide', content.clientWidth >= 700)).observe(content);
