@@ -894,7 +894,7 @@ function repair_form_escape($value)
           <section class="rounded-3xl border border-slate-100 bg-white/70 shadow-sm p-5">
             <div class="flex items-center justify-between mb-3">
               <label  for="problem_detail" class="text-[12px] font-extrabold text-slate-700">
-                อาการเสีย/ปัญหาที่พบ <span class="text-red-500">*</span>
+                ปัญหาที่พบ <span class="text-red-500">*</span>
               </label>
               <span class="text-[10px] font-extrabold text-slate-300 uppercase tracking-widest">Description</span>
             </div>
@@ -4143,7 +4143,7 @@ function initSwalStepValidationNoAuto(){
 
   { id:'problem', el:()=>form.querySelector('textarea[name="problem_detail"]'),
   check:(el)=> (el?.value||'').trim() !== '',
-  msg:()=> 'กรุณากรอก: อาการเสีย/ปัญหาที่พบ' },
+  msg:()=> 'กรุณากรอก: ปัญหาที่พบ' },
   ];
 
   // ✅ กรอบแดงค้าง: พอกรอกผ่านค่อยเอาออก (แต่ไม่ auto ไปถัดไป)
