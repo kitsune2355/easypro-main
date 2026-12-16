@@ -341,7 +341,7 @@ switch ($action) {
                 'type'       => $row['type'],       
                 'related_id' => $row['related_id'], 
                 'title'      => $title_display,
-                'title_plain'=> strip_tags($urgency_plain),
+                'title_plain'=> mb_substr(trim(strtok(strip_tags($urgency_plain) . html_entity_decode(strip_tags($title_text), ENT_QUOTES, 'UTF-8') . (!empty($row['rp_format']) ? ' ' . $row['rp_format'] : ''), "\n")), 0, 80),   // หัวข้อแจ้งเตือน OS: บรรทัดแรก ไม่เกิน 80 ตัว
                 'detail'     => $detail_text, 
                 'urgency'    => $row['urgency'] ?? '',
                 'time'       => date('H:i', strtotime($row['created_at'])) . ' น.',

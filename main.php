@@ -1354,7 +1354,15 @@ let currentPage = 1;      // หน้าปัจจุบันที่โห
 let isLoading = false;     // สถานะกำลังโหลดข้อมูล (ป้องกันการส่งซ้ำ)
 let hasMore = true;        // เช็คว่ายังมีข้อมูลให้โหลดต่ออีกไหม
 let globalUnreadCount = 0;
-let notifiedIds = new Set();
+// แจ้งเตือนที่เด้งไปแล้ว — จำในเครื่อง (เปิดหน้า/แอปใหม่ไม่เด้งซ้ำ)
+const NOTIFIED_KEY = 'easypro_notified_ids';
+let notifiedIds = new Set((function () { try { return JSON.parse(localStorage.getItem(NOTIFIED_KEY) || '[]'); } catch (e) { return []; } })());
+function saveNotifiedIds() { try { localStorage.setItem(NOTIFIED_KEY, JSON.stringify(Array.from(notifiedIds).slice(-300))); } catch (e) {} }
+// ประเภทที่ Web Push (sw.js) ส่งให้อยู่แล้ว — เปิดแจ้งเตือนไว้ => ไม่เด้งซ้ำจากหน้านี้
+const WEB_PUSH_TYPES = ['repair_request', 'repair_remind'];
+let webPushOn = false;
+function checkWebPush() { if (window.EasyPush) EasyPush.state().then(function (s) { webPushOn = s === 'on'; }).catch(function () {}); }
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checkWebPush); else checkWebPush();   // js/push.js โหลดแบบ defer
 let isFirstLoad = true;
 let mainLastDateGroup = '';
 
@@ -1486,7 +1494,8 @@ async function fetchNotifications(isAppend = false) {
             if ("Notification" in window && Notification.permission === "granted") {
                 json.data.forEach(item => {
                     if (!item.isRead && typeof notifiedIds !== 'undefined' && !notifiedIds.has(item.id)) {
-                        notifiedIds.add(item.id); 
+                        notifiedIds.add(item.id); saveNotifiedIds();
+                        if (webPushOn && WEB_PUSH_TYPES.indexOf(item.type) !== -1) return;   // Web Push แจ้งแล้ว
                         
                         // ตรวจสอบว่าเป็นกลุ่มวันที่ "วันนี้" หรือไม่
                         const isToday = (item.date_group === 'วันนี้');

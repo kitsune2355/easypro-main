@@ -4,7 +4,7 @@
  *  - Web Push: push ไม่มีเนื้อหา (ไม่ต้องเข้ารหัส payload ฝั่ง PHP 7.x) => ดึงข้อความจาก push_pull.php แล้วแสดงแจ้งเตือน
  *  เปลี่ยน VERSION เมื่อแก้ไฟล์นี้หรือหน้า offline.html
  */
-const VERSION = 'easypro-sw-1';
+const VERSION = 'easypro-sw-2';
 const OFFLINE_URL = 'offline.html';
 const PRECACHE = [OFFLINE_URL, 'img/pwa/icon-192.png', 'img/pwa/icon-512.png'];
 
@@ -41,7 +41,19 @@ self.addEventListener('push', (e) => {
         items = (j && j.items) || [];
       }
     } catch (err) { items = []; }
-    if (!items.length) items = [{ title: 'EasyPro', body: 'มีการแจ้งเตือนใหม่', url: 'main.php', tag: 'easypro' }];
+    // ไม่มีข้อความรอ (แสดงไปแล้ว) — Chrome บังคับให้ทุก push ต้องแสดงแจ้งเตือน
+    //  => แสดงแจ้งเตือนล่าสุดที่ยังค้างอยู่ซ้ำแบบเงียบ (แทนที่ตัวเดิม ไม่เด้งเพิ่ม) · ไม่มีค้างเลยค่อยใช้ข้อความกลาง
+    if (!items.length) {
+      const shown = await self.registration.getNotifications().catch(() => []);
+      const last = shown[shown.length - 1];
+      if (last) {
+        return self.registration.showNotification(last.title, {
+          body: last.body, tag: last.tag || 'easypro', renotify: false, silent: true,
+          icon: 'img/pwa/icon-192.png', badge: 'img/pwa/icon-192.png', data: last.data,
+        });
+      }
+      items = [{ title: 'EasyPro', body: 'มีการแจ้งเตือนใหม่', url: 'main.php', tag: 'easypro' }];
+    }
     await Promise.all(items.slice(0, 3).map((it) => self.registration.showNotification(it.title || 'EasyPro', {
       body: it.body || '', tag: it.tag || undefined, renotify: !!it.tag,
       icon: 'img/pwa/icon-192.png', badge: 'img/pwa/icon-192.png', data: { url: it.url || 'main.php' },
