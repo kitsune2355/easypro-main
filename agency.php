@@ -315,7 +315,7 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // �
     </a>
   </div>
 
-  <div class="flex gap-2 w-full max-w-xl">
+  <div class="flex gap-2 w-full max-w-2xl">
     <?php if ($amIsSuper) { /* Monitor = แท็บแรกและเปิดเป็นค่าเริ่มต้น (super admin) */ ?>
     <button onClick="switchTab('monitor')" id="tab-monitor-btn" class="tab-btn active flex-1 py-2 px-2 sm:px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-2">
       <i data-lucide="activity" class="w-3.5 h-3.5 hidden sm:block"></i> <span class="whitespace-nowrap">Monitor</span>
@@ -326,6 +326,9 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // �
     </button>
     <button onClick="switchTab('users')" id="tab-users-btn" class="tab-btn flex-1 py-2 px-2 sm:px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-2">
       <i data-lucide="users" class="w-3.5 h-3.5 hidden sm:block"></i> <span class="whitespace-nowrap">ข้อมูลผู้ใช้</span>
+    </button>
+    <button onClick="switchTab('version')" id="tab-version-btn" class="tab-btn flex-1 py-2 px-2 sm:px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-2">
+      <i data-lucide="sparkles" class="w-3.5 h-3.5 hidden sm:block"></i> <span class="whitespace-nowrap">เวอร์ชัน</span>
     </button>
   </div>
 </div>
@@ -752,7 +755,109 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // �
     </div>
   </div>
   <?php } ?>
+
+  <!-- Tab: เวอร์ชัน — เวอร์ชันปัจจุบัน + บันทึกการปรับปรุง (config_ctrl/changelog.php) -->
+  <?php
+  require_once __DIR__ . '/config_ctrl/app_version.php';
+  $verLog = @include __DIR__ . '/config_ctrl/changelog.php';
+  if (!is_array($verLog)) $verLog = [];
+  $verTs = (int)app_version();
+  $verTh = function ($ymd, $withTime = false, $ts = 0) {
+      static $m = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      $p = explode('-', $ymd);
+      if (count($p) !== 3) return htmlspecialchars($ymd);
+      $s = (int)$p[2] . ' ' . $m[(int)$p[1]] . ' ' . ((int)$p[0] + 543);
+      if ($withTime && $ts) { $d = new DateTime('@' . $ts); $d->setTimezone(new DateTimeZone('Asia/Bangkok')); $s .= ' ' . $d->format('H:i') . ' น.'; }
+      return $s;
+  };
+  $verDate = '';
+  if ($verTs) { $d = new DateTime('@' . $verTs); $d->setTimezone(new DateTimeZone('Asia/Bangkok')); $verDate = $d->format('Y-m-d'); }
+  $verCode = $verTs ? $d->format('Y.m.d-Hi') : '-';
+  $verTag = ['new' => ['ใหม่', 'bg-emerald-50 text-emerald-700 border-emerald-200'], 'imp' => ['ปรับปรุง', 'bg-sky-50 text-sky-700 border-sky-200'], 'fix' => ['แก้ไข', 'bg-amber-50 text-amber-700 border-amber-200']];
+  $verCnt = ['new' => 0, 'imp' => 0, 'fix' => 0];
+  foreach ($verLog as $rel) foreach ($rel['items'] as $it) if (isset($verCnt[$it['t']])) $verCnt[$it['t']]++;
+  ?>
+  <div id="view-version" class="hidden opacity-0 flex-col gap-4 flex-1 lg:min-h-0 w-full transition-opacity duration-300">
+    <div class="app-card border border-slate-200 flex flex-col flex-1 lg:min-h-0 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-4">
+        <div class="flex items-center gap-3 mr-auto min-w-0">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-600 to-sky-800 text-white flex items-center justify-center shadow-md flex-none"><i data-lucide="sparkles" class="w-5 h-5"></i></div>
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">เวอร์ชันปัจจุบัน</p>
+            <h2 class="text-base font-bold text-slate-800 leading-tight">EasyPro <span class="font-mono text-sky-700"><?= htmlspecialchars($verCode) ?></span></h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">อัปเดตล่าสุด <?= $verTs ? $verTh($verDate, true, $verTs) : '-' ?></p>
+          </div>
+        </div>
+        <div class="relative w-full sm:w-auto">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="ver-q" type="search" placeholder="ค้นหา เช่น แชท, PM, มือถือ" class="input-clean !pl-9 !py-1.5 w-full sm:w-56">
+        </div>
+        <div class="flex gap-1.5 overflow-x-auto w-full sm:w-auto" id="ver-tags">
+          <button type="button" data-t="" class="ver-chip on">ทั้งหมด <b><?= array_sum($verCnt) ?></b></button>
+          <?php foreach ($verTag as $k => $t) { ?><button type="button" data-t="<?= $k ?>" class="ver-chip"><?= $t[0] ?> <b><?= $verCnt[$k] ?></b></button><?php } ?>
+        </div>
+      </div>
+      <div class="flex-1 overflow-auto lg:min-h-0 px-5 py-4" style="min-height: 320px">
+        <?php if (!$verLog) { ?>
+          <p class="text-sm text-slate-400 text-center py-10">ยังไม่มีบันทึกการปรับปรุง</p>
+        <?php } ?>
+        <ol class="relative border-l-2 border-slate-100 ml-2 space-y-6" id="ver-list">
+          <?php foreach ($verLog as $i => $rel) { ?>
+          <li class="ver-rel pl-5 relative">
+            <span class="absolute -left-[9px] top-1 w-4 h-4 rounded-full border-2 border-white shadow <?= $i === 0 ? 'bg-sky-600' : 'bg-slate-300' ?>"></span>
+            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <?= $verTh($rel['date']) ?>
+              <?php if ($i === 0) { ?><span class="text-[10px] font-bold text-white bg-sky-600 rounded-full px-2 py-0.5">ล่าสุด</span><?php } ?>
+              <span class="text-[11px] font-normal text-slate-400"><?= count($rel['items']) ?> รายการ</span>
+            </h3>
+            <ul class="mt-2 space-y-1.5">
+              <?php foreach ($rel['items'] as $it) { $tg = isset($verTag[$it['t']]) ? $verTag[$it['t']] : ['อื่น ๆ', 'bg-slate-50 text-slate-600 border-slate-200']; ?>
+              <li class="ver-it flex items-start gap-2 rounded-lg border border-slate-100 bg-white px-3 py-2 text-[13px] text-slate-700" data-t="<?= htmlspecialchars($it['t']) ?>">
+                <span class="flex-none mt-0.5 text-[10px] font-bold border rounded-full px-2 py-0.5 <?= $tg[1] ?>"><?= $tg[0] ?></span>
+                <span class="min-w-0"><b class="text-slate-800"><?= htmlspecialchars($it['a']) ?></b> — <?= $it['x'] ?></span>
+              </li>
+              <?php } ?>
+            </ul>
+          </li>
+          <?php } ?>
+        </ol>
+        <p id="ver-empty" class="hidden text-sm text-slate-400 text-center py-10">ไม่พบรายการที่ตรงกับการค้นหา</p>
+      </div>
+    </div>
+  </div>
 </div>
+<style>
+  .ver-chip { flex: none; white-space: nowrap; height: 2rem; padding: 0 .75rem; border-radius: .5rem; border: 1px solid #e2e8f0; background: #fff; font-size: 12px; font-weight: 600; color: #475569; }
+  .ver-chip b { margin-left: 2px; color: #94a3b8; }
+  .ver-chip.on { background: #005e8e; border-color: #005e8e; color: #fff; }
+  .ver-chip.on b { color: #bae6fd; }
+  #ver-tags { scrollbar-width: none; } #ver-tags::-webkit-scrollbar { display: none; }
+</style>
+<script>
+  // แท็บเวอร์ชัน: กรองตามประเภท (ใหม่ / ปรับปรุง / แก้ไข) + ค้นหาข้อความ
+  (function () {
+    const q = document.getElementById('ver-q'), tags = document.getElementById('ver-tags');
+    if (!q || !tags) return;
+    let tag = '';
+    function apply() {
+      const s = q.value.trim().toLowerCase(); let any = false;
+      document.querySelectorAll('#ver-list .ver-rel').forEach(rel => {
+        let n = 0;
+        rel.querySelectorAll('.ver-it').forEach(it => {
+          const ok = (!tag || it.dataset.t === tag) && (!s || it.textContent.toLowerCase().includes(s));
+          it.classList.toggle('hidden', !ok); if (ok) n++;
+        });
+        rel.classList.toggle('hidden', !n); if (n) any = true;
+      });
+      document.getElementById('ver-empty').classList.toggle('hidden', any || !document.querySelector('#ver-list .ver-rel'));
+    }
+    q.addEventListener('input', apply);
+    tags.addEventListener('click', e => {
+      const b = e.target.closest('[data-t]'); if (!b) return;
+      tag = b.dataset.t; tags.querySelectorAll('.ver-chip').forEach(x => x.classList.toggle('on', x === b)); apply();
+    });
+  })();
+</script>
 
 <!-- ========================================== -->
 <!-- Application Scripts (ONE BLOCK ONLY) -->
@@ -997,7 +1102,7 @@ if (e.target.id === "perm-select-all" || e.target.classList.contains('perm-check
   }));
 
   function switchTab(tabName) {
-    ['agency', 'users', 'monitor'].forEach(function (name) {
+    ['agency', 'users', 'monitor', 'version'].forEach(function (name) {
       const view = document.getElementById('view-' + name);
       const btn = document.getElementById('tab-' + name + '-btn');
       if (!view) return;
