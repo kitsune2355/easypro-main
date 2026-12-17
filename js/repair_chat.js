@@ -3,6 +3,9 @@
  *    id = repair_requests.id (ล็อกอิน) หรือ t = โทเคนติดตามงาน (track.php ไม่ต้องล็อกอิน)
  *    ดึงข้อความใหม่ทุก 5 วินาทีขณะหน้าจอเปิดอยู่ · chat.destroy() เมื่อปิด
  *  ผู้แจ้งส่งได้เฉพาะข้อความ (ไม่มีแนบรูป) · คุยต่อได้ 3 วันหลังปิดงาน (เซิร์ฟเวอร์ตัดสิน)
+ *  สถานะใต้ข้อความฝั่งเรา (แสดงเฉพาะข้อความล่าสุด + ที่กำลังส่ง/ส่งไม่สำเร็จ): 🕓 กำลังส่ง · ✓ ส่งแล้ว · ✓✓ อ่านแล้ว N (แตะ/ชี้ = ใครอ่านแล้ว — receipts จาก action=list)
+ *  ส่งไม่สำเร็จ => ข้อความค้างไว้ "ส่งไม่สำเร็จ · ส่งอีกครั้ง · ลบ" (เน็ตกลับมา => ส่งใหม่ให้เอง)
+ *    ทุกข้อความมีรหัส ck — ส่งซ้ำหลังเน็ตหลุดตอนรอคำตอบ เซิร์ฟเวอร์ไม่บันทึกซ้ำ
  */
 window.RepairChat = (function () {
   const API = (document.currentScript && document.currentScript.dataset.api) || 'handle_repair_chat.php';
@@ -42,6 +45,16 @@ window.RepairChat = (function () {
 .rc-send{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:#0284c7;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .rc-send:disabled{background:#cbd5e1;cursor:default}
 .rc-err{font-size:12px;color:#e11d48;margin-top:4px;min-height:0}
+.rc-rcpt{font-size:10.5px;line-height:14px;color:#94a3b8;margin:2px 6px 0;display:flex;align-items:center;gap:3px;flex-wrap:wrap;justify-content:flex-end;max-width:100%}
+.rc-rcpt:empty{display:none}
+.rc-row.me[data-id]:not(.rc-last) .rc-rcpt{display:none}
+.rc-rcpt svg{width:13px;height:13px;flex:none}
+.rc-rcpt.read{color:#0284c7;cursor:pointer}
+.rc-rcpt .rc-by{display:none;width:100%;text-align:right;color:#64748b}
+.rc-rcpt.open .rc-by{display:block}
+.rc-rcpt.fail{color:#e11d48}
+.rc-rcpt button{font:inherit;font-weight:600;color:#0369a1;background:none;border:0;padding:0 2px;cursor:pointer;text-decoration:underline}
+.rc-row.failed .rc-b{opacity:.75;outline:1.5px solid #fda4af;outline-offset:1px}
 @media (max-height:480px){.rc-note{display:none}.rc-list{min-height:60px}.rc-form{margin-top:6px}.rc-form textarea{max-height:84px}}`;
     document.head.appendChild(st);
   }
@@ -91,6 +104,35 @@ window.RepairChat = (function () {
       return D + ' ' + TH_M[M - 1] + (Y === now.getFullYear() ? '' : ' ' + String(Y + 543).slice(-2));
     }
     const hhmm = m => { const t = String(m.at || '').match(/\d{2}:\d{2}/); return t ? t[0] + ' น.' : (m.time || ''); };
+    // สถานะใต้ข้อความฝั่งเรา
+    const SV = p => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+    const IC = {
+      wait: SV('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+      sent: SV('<path d="M4.5 12.5 9.5 17.5 19.5 7"/>'),
+      read: SV('<path d="M1.5 12.5 6 17 16 7"/><path d="M11 16 12 17 22.5 6.5"/>'),
+    };
+    function setRcpt(row, st) {
+      const r = row && row.querySelector('.rc-rcpt'); if (!r) return;
+      const key = JSON.stringify(st); if (r.dataset.k === key) return; r.dataset.k = key;
+      r.className = 'rc-rcpt' + (st.k === 'read' ? ' read' : '') + (st.k === 'fail' ? ' fail' : '') + (r.classList.contains('open') && st.k === 'read' ? ' open' : '');
+      if (st.k === 'wait') { r.innerHTML = IC.wait + 'กำลังส่ง…'; r.title = ''; }
+      else if (st.k === 'sent') { r.innerHTML = IC.sent + 'ส่งแล้ว'; r.title = 'ส่งแล้ว — ยังไม่มีใครเปิดอ่าน'; }
+      else if (st.k === 'read') {
+        const by = (st.by || []).join(', ');
+        r.innerHTML = IC.read + 'อ่านแล้ว ' + st.n + '<span class="rc-by">' + esc(by) + '</span>';
+        r.title = 'อ่านโดย: ' + by;
+      } else if (st.k === 'fail') {
+        r.innerHTML = '⚠ ส่งไม่สำเร็จ' + (st.err ? ' — ' + esc(st.err) : '') + ' · <button type="button" data-rc="retry">ส่งอีกครั้ง</button> · <button type="button" data-rc="del">ลบ</button>';
+        r.title = '';
+      }
+    }
+    const rcptOf = x => x && x.n > 0 ? { k: 'read', n: x.n, by: x.by || [] } : { k: 'sent' };
+    let receipts = {};
+    // สถานะ ส่งแล้ว/อ่านแล้ว แสดงเฉพาะข้อความล่าสุดของฝั่งเรา
+    function markLast() {
+      const rows = list.querySelectorAll('.rc-row.me[data-id]');
+      rows.forEach((r, i) => r.classList.toggle('rc-last', i === rows.length - 1));
+    }
     function bubble(m, pending) {
       const d = document.createElement('div');
       const side = m.side || as;
@@ -100,10 +142,12 @@ window.RepairChat = (function () {
       const cont = !pending && prev && prev.key === key && ts - prev.ts < 5 * 60000;
       if (!pending) prev = { key, ts };
       d.className = 'rc-row ' + (m.mine ? 'me' : 'them') + (pending ? ' pending' : '') + (cont ? ' cont' : '');
+      if (m.id) d.dataset.id = m.id;
       const tag = `<span class="rc-tag ${side}">${side === 'staff' ? 'ช่าง' : 'ผู้แจ้ง'}</span>`;
-      const meta = m.mine ? `${esc(hhmm(m))} · <b>${esc(name)}</b>${tag}` : `<b>${esc(name)}</b>${tag} · ${esc(hhmm(m))}`;
+      const meta = m.mine ? `${hhmm(m) ? esc(hhmm(m)) + ' · ' : ''}<b>${esc(name)}</b>${tag}` : `<b>${esc(name)}</b>${tag} · ${esc(hhmm(m))}`;
       d.innerHTML = (m.mine ? '' : `<div class="rc-av ${side}">${esc((name.trim().replace(/^[เแโใไ]/, '') || '?').charAt(0))}</div>`)
-        + `<div class="rc-col"><div class="rc-meta">${meta}</div><div class="rc-b">${linkify(m.body)}</div></div>`;
+        + `<div class="rc-col"><div class="rc-meta">${meta}</div><div class="rc-b">${linkify(m.body)}</div>${m.mine ? '<div class="rc-rcpt"></div>' : ''}</div>`;
+      if (m.mine) setRcpt(d, pending ? { k: 'wait' } : rcptOf(receipts[m.id]));
       return d;
     }
     function add(msgs) {
@@ -113,6 +157,8 @@ window.RepairChat = (function () {
       msgs.forEach(m => {
         if (seen.has(m.id)) return;
         seen.add(m.id); last = Math.max(last, m.id);
+        // ข้อความที่ค้าง "กำลังส่ง/ส่งไม่สำเร็จ" แต่จริงๆ ถึงเซิร์ฟเวอร์แล้ว (คำตอบหาย) => เอากล่องค้างออก
+        if (m.ck) list.querySelectorAll('.rc-row.pending, .rc-row.failed').forEach(x => { if (x._ck === m.ck) x.remove(); });
         const k = dayKey(m);
         if (k && k !== lastDay) {   // วันใหม่ => ตัวคั่นวัน (และเริ่มนับกลุ่มชื่อใหม่)
           lastDay = k; prev = null;
@@ -122,6 +168,9 @@ window.RepairChat = (function () {
         }
         list.appendChild(bubble(m));
       });
+      // ข้อความที่กำลังส่ง/ส่งไม่สำเร็จ อยู่ท้ายสุดเสมอ
+      list.querySelectorAll('.rc-row.pending, .rc-row.failed').forEach(x => list.appendChild(x));
+      markLast();
       if (stick) toBottom();
       if (opt.onCount) opt.onCount(seen.size);
     }
@@ -149,6 +198,10 @@ window.RepairChat = (function () {
         if (!j.success) throw new Error(j.error || 'โหลดแชทไม่สำเร็จ');
         if (!loaded && !j.messages.length) list.innerHTML = `<div class="rc-empty">ยังไม่มีข้อความ<br>${as === 'staff' ? 'เริ่มคุยกับผู้แจ้งได้เลย' : 'มีคำถามหรือข้อมูลเพิ่มเติม พิมพ์ถึงช่างได้เลย'}</div>`;
         add(j.messages);
+        if (j.receipts) {   // อ่านแล้ว/ส่งแล้ว ของข้อความฝั่งเรา (อัปเดตทุกครั้งที่ดึง)
+          receipts = j.receipts;
+          list.querySelectorAll('.rc-row.me[data-id]').forEach(row => setRcpt(row, rcptOf(receipts[row.dataset.id])));
+        }
         setOpen(j);
         if (opt.onLoad && (!loaded || j.messages.length)) opt.onLoad(j);   // โหลดครั้งแรก / มีข้อความใหม่ (ถูกทำเครื่องหมายอ่านแล้ว)
         loaded = true; err.textContent = '';
@@ -157,20 +210,20 @@ window.RepairChat = (function () {
       } finally { busy = false; }
     }
 
-    async function send(e) {
-      e.preventDefault();
-      const body = ta.value.trim();
-      if (!body || !open) return;
-      btn.disabled = true; err.textContent = '';
-      const empty = list.querySelector('.rc-empty'); if (empty) empty.remove();
-      const tmp = bubble({ mine: true, side: as, name: 'ฉัน', body, time: 'กำลังส่ง...' }, true);
-      list.appendChild(tmp); toBottom();
-      ta.value = ''; fit();
+    const newCk = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    // ส่ง 1 ข้อความ (tmp = กล่องข้อความที่แสดงไว้แล้ว) — ไม่สำเร็จ => ค้างไว้พร้อม "ส่งอีกครั้ง / ลบ"
+    async function deliver(tmp) {
+      const body = tmp._body, ck = tmp._ck;
+      tmp.classList.remove('failed'); tmp.classList.add('pending'); tmp._net = false;
+      setRcpt(tmp, { k: 'wait' });
       try {
-        const payload = { action: 'send', as, body };
+        const payload = { action: 'send', as, body, ck };
         if (opt.t) payload.t = opt.t; else payload.id = opt.id;
-        const r = await fetch(API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        const j = await r.json();
+        let r;
+        try { r = await fetch(API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); }
+        catch (x) { tmp._net = true; throw new Error('เชื่อมต่อไม่ได้'); }
+        let j = null; try { j = await r.json(); } catch (x) {}
+        if (!j) { tmp._net = r.status >= 500 || r.status === 0; throw new Error('เซิร์ฟเวอร์ไม่ตอบ (' + r.status + ')'); }
         if (!j.success) throw new Error(j.error || 'ส่งไม่สำเร็จ');
         tmp.remove();
         add([j.message]);
@@ -178,10 +231,35 @@ window.RepairChat = (function () {
         // ผู้แจ้งที่ล็อกอิน: เครื่องนี้ติดตามงาน => ได้แจ้งเตือนเมื่อช่างตอบ (ถ้าเปิดแจ้งเตือนไว้)
         if (as === 'reporter' && opt.id) { try { const EP = (window.top && window.top.EasyPush) || window.EasyPush; if (EP) EP.watch(opt.id); } catch (x) {} }
       } catch (x) {
-        tmp.remove(); ta.value = body; fit();
-        err.textContent = x.message;
-      } finally { sync(); }
+        if (!document.body.contains(tmp)) return;
+        tmp.classList.remove('pending'); tmp.classList.add('failed');
+        const bot = atBottom();
+        setRcpt(tmp, { k: 'fail', err: x.message });
+        if (bot) toBottom();
+      }
     }
+    async function send(e) {
+      e.preventDefault();
+      const body = ta.value.trim();
+      if (!body || !open) return;
+      err.textContent = '';
+      const empty = list.querySelector('.rc-empty'); if (empty) empty.remove();
+      const tmp = bubble({ mine: true, side: as, name: 'ฉัน', body, time: '' }, true);
+      tmp._body = body; tmp._ck = newCk();
+      list.appendChild(tmp); toBottom();
+      ta.value = ''; fit(); sync();
+      await deliver(tmp);
+      sync();
+    }
+    // ส่งอีกครั้ง / ลบ ข้อความที่ส่งไม่สำเร็จ · แตะ "อ่านแล้ว N" => ดูชื่อคนที่อ่าน
+    list.addEventListener('click', e => {
+      const b = e.target.closest('[data-rc]');
+      if (b) { const row = b.closest('.rc-row'); if (b.dataset.rc === 'retry') deliver(row); else row.remove(); return; }
+      const rr = e.target.closest('.rc-rcpt.read'); if (rr) rr.classList.toggle('open');
+    });
+    // เน็ตกลับมา => ส่งข้อความที่ค้างเพราะเชื่อมต่อไม่ได้ให้เอง
+    const onOnline = () => list.querySelectorAll('.rc-row.failed').forEach(row => { if (row._net) deliver(row); });
+    window.addEventListener('online', onOnline);
 
     ta.addEventListener('input', () => { fit(); sync(); });
     ta.addEventListener('keydown', e => {
@@ -198,6 +276,7 @@ window.RepairChat = (function () {
     function destroy() {
       dead = true; clearInterval(timer);
       document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('online', onOnline);
     }
     return { destroy, refresh: poll, focus: () => ta.focus() };
   }

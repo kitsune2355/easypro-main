@@ -4,8 +4,9 @@
 //  as=reporter            my_chats.php ใน main2.php — เฉพาะใบงานที่แจ้งด้วยบัญชีนี้ (created_by) · บัญชี QR ใช้ได้
 //  GET ?action=threads&q=&filter=all|unread|open&offset=   รายการแชท ทีละ 20 + จำนวนตามตัวกรอง
 //        q ค้นหา: เลขที่ใบงาน / ชื่อผู้แจ้ง / ปัญหาที่พบ / ข้อความในแชท (ผลค้นข้อความแสดงข้อความที่ตรงล่าสุด)
-//  GET ?action=unread_total   จำนวนข้อความจากผู้แจ้งที่ยังไม่อ่าน (ตัวเลขที่เมนูแชท)
-//  ยังไม่อ่าน = ข้อความจากอีกฝ่ายที่ใหม่กว่าที่ฝั่งนี้อ่านล่าสุด (repair_chat_reads) · PHP 7.1+
+//  GET ?action=unread_total   จำนวนข้อความที่ยังไม่อ่าน (ตัวเลขที่เมนูแชท)
+//  ยังไม่อ่าน — ผู้แจ้ง: ข้อความจากช่างที่ใหม่กว่าที่อ่านล่าสุด (repair_chat_reads)
+//             เจ้าหน้าที่: รายคน (rc_staff_unread_parts — ช่างผู้รับผิดชอบนับข้อความผู้แจ้ง + ช่างคนอื่น · คนอื่นนับเฉพาะข้อความผู้แจ้งแบบกล่องรวมของทีม) · PHP 7.1+
 @session_start();
 error_reporting(E_ALL ^ E_NOTICE ^ E_WARNING);
 ini_set('display_errors', '0');
@@ -39,14 +40,24 @@ $action = (string)($_GET['action'] ?? '');
 
 // สรุปต่อใบงาน: ข้อความล่าสุด / จำนวน / ยังไม่อ่าน (ข้อความของอีกฝ่ายที่ใหม่กว่าที่ฝั่งนี้อ่านล่าสุด)
 //  ผู้แจ้ง: เฉพาะใบงานที่ created_by = บัญชีนี้
-$THREADS = "SELECT m.rp_id, MAX(m.id) AS last_id, COUNT(*) AS cnt,
-        SUM(CASE WHEN m.sender_type = '$other' AND m.id > COALESCE(rd.last_id, 0) THEN 1 ELSE 0 END) AS unread
-    FROM repair_chat_messages m
-    LEFT JOIN repair_chat_reads rd ON rd.rp_id = m.rp_id AND rd.side = '$as'"
-    . ($as === 'reporter' ? " JOIN repair_requests ro ON ro.id = m.rp_id AND ro.created_by = ?" : "") . "
-    WHERE m.ag_id = ?
-    GROUP BY m.rp_id";
-$TP = $as === 'reporter' ? [$me, $ag] : [$ag];   // พารามิเตอร์ของ $THREADS
+if ($as === 'reporter') {
+    $THREADS = "SELECT m.rp_id, MAX(m.id) AS last_id, COUNT(*) AS cnt,
+            SUM(CASE WHEN m.sender_type = 'staff' AND m.id > COALESCE(rd.last_id, 0) THEN 1 ELSE 0 END) AS unread
+        FROM repair_chat_messages m
+        LEFT JOIN repair_chat_reads rd ON rd.rp_id = m.rp_id AND rd.side = 'reporter'
+        JOIN repair_requests ro ON ro.id = m.rp_id AND ro.created_by = ?
+        WHERE m.ag_id = ?
+        GROUP BY m.rp_id";
+    $TP = [$me, $ag];   // พารามิเตอร์ของ $THREADS (ตามลำดับใน SQL)
+} else {
+    $U = rc_staff_unread_parts($connect, $me);
+    $THREADS = "SELECT m.rp_id, MAX(m.id) AS last_id, COUNT(*) AS cnt,
+            SUM(CASE WHEN {$U['cond']} THEN 1 ELSE 0 END) AS unread
+        FROM repair_chat_messages m {$U['join']}
+        WHERE m.ag_id = ?
+        GROUP BY m.rp_id";
+    $TP = array_merge($U['cond_p'], $U['join_p'], [$ag]);
+}
 $TT = str_repeat('s', count($TP));
 
 if ($action === 'unread_total') {

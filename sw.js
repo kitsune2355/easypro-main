@@ -4,7 +4,7 @@
  *  - Web Push: push ไม่มีเนื้อหา (ไม่ต้องเข้ารหัส payload ฝั่ง PHP 7.x) => ดึงข้อความจาก push_pull.php แล้วแสดงแจ้งเตือน
  *  เปลี่ยน VERSION เมื่อแก้ไฟล์นี้หรือหน้า offline.html
  */
-const VERSION = 'easypro-sw-3';
+const VERSION = 'easypro-sw-4';
 const OFFLINE_URL = 'offline.html';
 const PRECACHE = [OFFLINE_URL, 'img/pwa/icon-192.png', 'img/pwa/icon-512.png'];
 
@@ -54,15 +54,20 @@ self.addEventListener('push', (e) => {
       }
       items = [{ title: 'EasyPro', body: 'มีการแจ้งเตือนใหม่', url: 'main.php', tag: 'easypro' }];
     }
-    await Promise.all(items.slice(0, 3).map((it) => self.registration.showNotification(it.title || 'EasyPro', {
-      body: it.body || '', tag: it.tag || undefined, renotify: !!it.tag,
-      icon: 'img/pwa/icon-192.png', badge: 'img/pwa/icon-192.png', data: { url: it.url || 'main.php' },
-    })));
+    // tag ขึ้นต้น "!" = แทนที่แจ้งเตือนเดิมของ tag นั้นแบบเงียบ (ไม่มีเสียง/สั่น) — เช่น "ช่างอีกคนตอบแล้ว" (handle_repair_chat.php)
+    const tagOf = (it) => String(it.tag || '').replace(/^!/, '');
+    await Promise.all(items.slice(0, 3).map((it) => {
+      const quiet = String(it.tag || '').charAt(0) === '!', tag = tagOf(it);
+      return self.registration.showNotification(it.title || 'EasyPro', {
+        body: it.body || '', tag: tag || undefined, renotify: !!tag && !quiet, silent: quiet,
+        icon: 'img/pwa/icon-192.png', badge: 'img/pwa/icon-192.png', data: { url: it.url || 'main.php' },
+      });
+    }));
     // แอปเปิดอยู่ => บอกหน้าเว็บให้อัปเดตกระดิ่ง / แชท / ตารางงานทันที (js/push.js ส่งต่อให้หน้าใน iframe)
     //  หน้าเว็บจึงไม่ต้องถาม server ถี่ๆ
     {
       const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => []);
-      const tags = items.map((it) => it.tag || '');
+      const tags = items.map(tagOf);
       wins.forEach((w) => { if (w.frameType !== 'nested') w.postMessage({ type: 'easypro-push', tags }); });
     }
   })());

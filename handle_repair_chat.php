@@ -7,6 +7,7 @@
 //  GET  ?action=list&id=|t=&as=&after=   ข้อความใหม่กว่า after (ครั้งแรก 100 ข้อความล่าสุด) + สถานะเปิด/ปิดแชท · อ่านแล้ว
 //  POST {action:'send', id|t, as, body}  ส่งข้อความ (≤ 1000 ตัวอักษร) + Web Push ถึงอีกฝ่าย
 //  GET  ?action=unread&id=&as=            จำนวนข้อความที่ยังไม่อ่าน 1 ใบงาน · ?action=unread_many&as=staff&ids=1,2  หลายใบงาน
+//  ยังไม่อ่านฝั่งเจ้าหน้าที่ = รายคน (rc_staff_unread_parts): ช่างผู้รับผิดชอบนับข้อความผู้แจ้ง + ช่างคนอื่น · คนอื่นนับเฉพาะข้อความผู้แจ้ง (กล่องรวมของทีม)
 //  PHP 7.1+
 @session_start();
 error_reporting(E_ALL ^ E_NOTICE ^ E_WARNING);
@@ -42,7 +43,7 @@ $action = (string)($P['action'] ?? '');
 $as = ((string)($P['as'] ?? '')) === 'staff' ? 'staff' : 'reporter';
 $token = (string)($P['t'] ?? '');
 
-// ===== unread_many: ข้อความจากผู้แจ้งที่ยังไม่อ่าน หลายใบงานในคำขอเดียว (แท็บในกล่องแชท maintenance_info.php) =====
+// ===== unread_many: ข้อความที่ยังไม่อ่าน (ของผู้ใช้นี้) หลายใบงานในคำขอเดียว (แท็บในกล่องแชท maintenance_info.php) =====
 //  GET ?action=unread_many&as=staff&ids=1,2,3  (≤ 100 ใบ) => {success, unread:{id:n}} · ไม่ทำเครื่องหมายอ่าน · เฉพาะใบงานในหน่วยงานตัวเอง
 if ($action === 'unread_many') {
     if ($me === '') rc_fail('กรุณาเข้าสู่ระบบใหม่', 401);
@@ -54,11 +55,12 @@ if ($action === 'unread_many') {
     foreach ($ids as $id) $out[(string)$id] = 0;
     if ($ids) {
         $ph = implode(',', array_fill(0, count($ids), '?'));
+        $U = rc_staff_unread_parts($connect, $me);
         $rows = tk_rows($connect, "SELECT m.rp_id, COUNT(*) c FROM repair_chat_messages m
             JOIN repair_requests r ON r.id = m.rp_id AND r.ag_id = ?
-            LEFT JOIN repair_chat_reads rd ON rd.rp_id = m.rp_id AND rd.side = 'staff'
-            WHERE m.rp_id IN ($ph) AND m.sender_type = 'reporter' AND m.id > COALESCE(rd.last_id, 0)
-            GROUP BY m.rp_id", 's' . str_repeat('i', count($ids)), array_merge([$myAg], $ids));
+            {$U['join']}
+            WHERE m.rp_id IN ($ph) AND {$U['cond']}
+            GROUP BY m.rp_id", 's' . $U['join_t'] . str_repeat('i', count($ids)) . $U['cond_t'], array_merge([$myAg], $U['join_p'], $ids, $U['cond_p']));
         foreach ($rows as $r) $out[(string)$r['rp_id']] = (int)$r['c'];
     }
     rc_out(['success' => true, 'unread' => (object)$out]);
@@ -91,23 +93,14 @@ if (!ur_chat_on($connect, $rp['ag_id'], $as === 'reporter' ? 'employer' : $myLev
 // ===== เปิด/ปิดแชท: ยังไม่ปิดงาน หรือปิดงานไม่เกิน 3 วัน (config_ctrl/repair_chat.php) =====
 $win = rc_window($rp);
 
-function rc_mark_read($connect, $rpId, $side, $lastId) {
-    if ($lastId <= 0) return;
-    $st = mysqli_prepare($connect, "INSERT INTO repair_chat_reads (rp_id, side, last_id, updated_at) VALUES (?, ?, ?, NOW())
-        ON DUPLICATE KEY UPDATE last_id = GREATEST(last_id, VALUES(last_id)), updated_at = NOW()");
-    mysqli_stmt_bind_param($st, 'isi', $rpId, $side, $lastId);
-    mysqli_stmt_execute($st);
-    mysqli_stmt_close($st);
-}
-
 // ===== list =====
 if ($action === 'list') {
     $after = (int)($P['after'] ?? 0);
     if ($after > 0) {
-        $msgs = tk_rows($connect, "SELECT id, sender_type, sender_id, sender_name, body, created_at FROM repair_chat_messages
+        $msgs = tk_rows($connect, "SELECT id, sender_type, sender_id, sender_name, body, created_at, client_key FROM repair_chat_messages
             WHERE rp_id = ? AND id > ? ORDER BY id ASC LIMIT 200", 'ii', [$rpId, $after]);
     } else {
-        $msgs = array_reverse(tk_rows($connect, "SELECT id, sender_type, sender_id, sender_name, body, created_at FROM repair_chat_messages
+        $msgs = array_reverse(tk_rows($connect, "SELECT id, sender_type, sender_id, sender_name, body, created_at, client_key FROM repair_chat_messages
             WHERE rp_id = ? ORDER BY id DESC LIMIT 100", 'i', [$rpId]));
     }
     $out = [];
@@ -123,9 +116,12 @@ if ($action === 'list') {
             'body' => $m['body'],
             'at' => $m['created_at'],
             'time' => rc_thtime($m['created_at']),
+            // รหัสจากเครื่องที่ส่ง (เฉพาะฝั่งเดียวกัน) — ให้เครื่องที่ค้าง "ส่งไม่สำเร็จ" รู้ว่าจริงๆ ส่งถึงแล้ว
+            'ck' => ($m['sender_type'] === $as && $m['client_key'] !== null) ? $m['client_key'] : null,
         ];
     }
-    rc_mark_read($connect, $rpId, $as, $last);
+    // Super Admin เปิดดู (ตรวจระบบ) => ไม่นับว่าอ่านแล้ว — ไม่ให้ช่าง/ผู้แจ้งเข้าใจผิดว่ามีคนดูแลแล้ว
+    if ($myLevel !== 'super_admin') rc_mark_read($connect, $rpId, $as, $last, $as === 'staff' ? $me : '');
     rc_out([
         'success' => true,
         'messages' => $out,
@@ -134,17 +130,61 @@ if ($action === 'list') {
         'closed' => $win['closed_at'] !== null,
         'rp_format' => $rp['rp_format'],
         'reporter' => $rp['name'],
+        // สถานะส่งแล้ว/อ่านแล้ว ของข้อความฝั่งเดียวกับคนที่เปิดดู (อัปเดตทุกครั้งที่ดึง)
+        'receipts' => (object)rc_receipts($connect, $rpId, $as, (string)$rp['name']),
     ]);
 }
 
 // ===== unread: ข้อความจากอีกฝ่ายที่ฝั่งนี้ยังไม่อ่าน (ไม่ทำเครื่องหมายอ่าน) =====
 if ($action === 'unread') {
-    $other = $as === 'staff' ? 'reporter' : 'staff';
-    $r = tk_rows($connect, "SELECT COUNT(*) c, MAX(m.id) mx FROM repair_chat_messages m
-        LEFT JOIN repair_chat_reads rd ON rd.rp_id = m.rp_id AND rd.side = ?
-        WHERE m.rp_id = ? AND m.sender_type = ? AND m.id > COALESCE(rd.last_id, 0)", 'sis', [$as, $rpId, $other]);
+    if ($as === 'staff') {
+        $U = rc_staff_unread_parts($connect, $me);
+        $r = tk_rows($connect, "SELECT COUNT(*) c FROM repair_chat_messages m {$U['join']}
+            WHERE m.rp_id = ? AND {$U['cond']}", $U['join_t'] . 'i' . $U['cond_t'], array_merge($U['join_p'], [$rpId], $U['cond_p']));
+    } else {
+        $r = tk_rows($connect, "SELECT COUNT(*) c FROM repair_chat_messages m
+            LEFT JOIN repair_chat_reads rd ON rd.rp_id = m.rp_id AND rd.side = 'reporter'
+            WHERE m.rp_id = ? AND m.sender_type = 'staff' AND m.id > COALESCE(rd.last_id, 0)", 'i', [$rpId]);
+    }
     $all = tk_rows($connect, "SELECT COUNT(*) c FROM repair_chat_messages WHERE rp_id = ?", 'i', [$rpId]);
     rc_out(['success' => true, 'unread' => $r ? (int)$r[0]['c'] : 0, 'total' => $all ? (int)$all[0]['c'] : 0, 'open' => $win['open']]);
+}
+
+// ===== ช่างตอบข้อความของผู้แจ้งแล้ว (คนแรกที่ตอบหลังผู้แจ้งส่งมา) => ช่างคนอื่นรู้ ไม่ตอบซ้ำ — ไม่เด้งเพิ่ม =====
+//  กระดิ่ง: รายการข้อความจากผู้แจ้งของงานนี้ ต่อท้าย "✓ ตอบแล้วโดย ชื่อ"
+//  Web Push แบบเงียบ (tag ขึ้นต้น ! — sw.js แทนที่แจ้งเตือนเดิมของงานนี้ ไม่มีเสียง/สั่น):
+//    มีผู้รับผิดชอบ => เฉพาะผู้รับผิดชอบคนอื่นที่ยังไม่ได้อ่านข้อความนั้น (แจ้งเตือนเดิมยังค้างอยู่ในเครื่อง)
+//    ยังไม่มอบหมาย => เจ้าหน้าที่ของหน่วยงาน (ได้แจ้งเตือนข้อความผู้แจ้งทุกคน)
+function rc_answered($connect, $rpId, $rp, $newId, $me, $name, $short) {
+    $r = tk_rows($connect, "SELECT
+            (SELECT MAX(id) FROM repair_chat_messages WHERE rp_id = ? AND id < ? AND sender_type = 'reporter') rep,
+            (SELECT MAX(id) FROM repair_chat_messages WHERE rp_id = ? AND id < ? AND sender_type = 'staff') stf", 'iiii', [$rpId, $newId, $rpId, $newId]);
+    $lastRep = $r ? (int)$r[0]['rep'] : 0;
+    if ($lastRep <= 0 || ($r && (int)$r[0]['stf'] > $lastRep)) return;   // ไม่มีข้อความผู้แจ้งค้างตอบ / มีคนตอบไปแล้ว
+    // กระดิ่ง
+    $n = tk_rows($connect, "SELECT id, rp_format FROM notifications WHERE type = 'repair_chat' AND related_id = ? ORDER BY id DESC LIMIT 1", 'i', [$rpId]);
+    if ($n) {
+        $txt = preg_replace('/ · ✓ ตอบแล้วโดย .*$/su', '', (string)$n[0]['rp_format']) . ' · ✓ ตอบแล้วโดย ' . $name;
+        $nid = (int)$n[0]['id'];
+        $st = mysqli_prepare($connect, "UPDATE notifications SET rp_format = ? WHERE id = ?");
+        if ($st) { mysqli_stmt_bind_param($st, 'si', $txt, $nid); mysqli_stmt_execute($st); mysqli_stmt_close($st); }
+    }
+    // Web Push แบบเงียบ
+    $msg = ['title' => '💬 ' . $name . ' ตอบแล้ว · ' . $rp['rp_format'], 'body' => $name . ': ' . $short,
+        'url' => 'main.php#chat.php?id=' . $rpId, 'tag' => '!chat-' . $rpId];
+    $resp = tk_rows($connect, "SELECT DISTINCT user_id FROM repair_request_responsible WHERE repair_request_id = ?", 'i', [$rpId]);
+    if (!$resp) { wp_notify_agency_staff($connect, (string)$rp['ag_id'], $msg, $me); return; }
+    $cut = rc_cut($connect);
+    $reads = [];
+    foreach (tk_rows($connect, "SELECT user_id, last_id FROM repair_chat_user_reads WHERE rp_id = ?", 'i', [$rpId]) as $x) $reads[(string)$x['user_id']] = (int)$x['last_id'];
+    $targets = [];
+    foreach ($resp as $x) {
+        $u = (string)$x['user_id'];
+        if ($u === (string)$me) continue;
+        $base = isset($reads[$u]) ? $reads[$u] : $cut;   // ยังไม่เคยเปิดงานนี้ = นับจากตอนเริ่มนับรายคน
+        if ($base < $lastRep) $targets[] = $u;
+    }
+    if ($targets) wp_notify_users($connect, $targets, $msg, $me);
 }
 
 // ===== send =====
@@ -155,6 +195,17 @@ if ($action === 'send') {
     $body = preg_replace("/\n{3,}/", "\n\n", $body);
     if ($body === '') rc_fail('พิมพ์ข้อความก่อนส่ง');
     if (mb_strlen($body) > RC_MAX_LEN) rc_fail('ข้อความยาวเกิน ' . RC_MAX_LEN . ' ตัวอักษร');
+
+    // ส่งซ้ำด้วยรหัสเดิม (คำตอบครั้งก่อนไม่ถึงเครื่อง) => ตอบข้อความที่บันทึกไว้แล้ว ไม่บันทึก/แจ้งเตือนซ้ำ
+    $ck = substr(preg_replace('/[^A-Za-z0-9_-]/', '', (string)($P['ck'] ?? '')), 0, 40);
+    $dupOf = function () use ($connect, $rpId, $ck, $as) {
+        if ($ck === '') return null;
+        $d = tk_rows($connect, "SELECT id, sender_type, sender_name, body, created_at FROM repair_chat_messages WHERE rp_id = ? AND client_key = ? LIMIT 1", 'is', [$rpId, $ck]);
+        return $d && $d[0]['sender_type'] === $as ? $d[0] : null;
+    };
+    $dup = $dupOf();
+    if ($dup) rc_out(['success' => true, 'dup' => true, 'message' => ['id' => (int)$dup['id'], 'mine' => true, 'side' => $as, 'name' => $dup['sender_name'],
+        'body' => $dup['body'], 'at' => $dup['created_at'], 'time' => rc_thtime($dup['created_at'])]]);
 
     // กันส่งรัว: ไม่เกิน 15 ข้อความ/นาที ต่อฝั่งต่อใบงาน
     $cnt = tk_rows($connect, "SELECT COUNT(*) c FROM repair_chat_messages WHERE rp_id = ? AND sender_type = ? AND created_at > NOW() - INTERVAL 1 MINUTE", 'is', [$rpId, $as]);
@@ -170,12 +221,18 @@ if ($action === 'send') {
     $name = mb_substr($name, 0, 100);
     $ag = (string)$rp['ag_id'];
 
-    $st = mysqli_prepare($connect, "INSERT INTO repair_chat_messages (rp_id, ag_id, sender_type, sender_id, sender_name, body, created_at) VALUES (?, ?, ?, ?, ?, ?, NOW())");
-    mysqli_stmt_bind_param($st, 'isssss', $rpId, $ag, $as, $senderId, $name, $body);
-    if (!mysqli_stmt_execute($st)) rc_fail('ส่งข้อความไม่สำเร็จ', 500);
+    $ckv = $ck !== '' ? $ck : null;
+    $st = mysqli_prepare($connect, "INSERT INTO repair_chat_messages (rp_id, ag_id, sender_type, sender_id, sender_name, body, created_at, client_key) VALUES (?, ?, ?, ?, ?, ?, NOW(), ?)");
+    mysqli_stmt_bind_param($st, 'issssss', $rpId, $ag, $as, $senderId, $name, $body, $ckv);
+    if (!mysqli_stmt_execute($st)) {
+        $dup = $dupOf();   // ส่งซ้ำพร้อมกัน 2 คำขอ — อีกคำขอบันทึกไปแล้ว
+        if ($dup) rc_out(['success' => true, 'dup' => true, 'message' => ['id' => (int)$dup['id'], 'mine' => true, 'side' => $as, 'name' => $dup['sender_name'],
+            'body' => $dup['body'], 'at' => $dup['created_at'], 'time' => rc_thtime($dup['created_at'])]]);
+        rc_fail('ส่งข้อความไม่สำเร็จ', 500);
+    }
     $newId = (int)mysqli_insert_id($connect);
     mysqli_stmt_close($st);
-    rc_mark_read($connect, $rpId, $as, $newId);
+    if ($myLevel !== 'super_admin') rc_mark_read($connect, $rpId, $as, $newId, $as === 'staff' ? $me : '');
 
     $now = date('Y-m-d H:i:s');
     echo json_encode(['success' => true, 'message' => [
@@ -220,6 +277,7 @@ if ($action === 'send') {
                 'title' => '💬 ข้อความจากช่าง · ' . $rp['rp_format'], 'body' => $name . ': ' . $short,
                 'url' => 'track.php?t=' . $tk . '#chat', 'tag' => 'chat-' . $rpId,
             ]);
+            rc_answered($connect, $rpId, $rp, $newId, $me, $name, $short);
         }
     } catch (Throwable $e) { /* แจ้งเตือนไม่สำเร็จไม่กระทบการส่งข้อความ */ }
     exit;
