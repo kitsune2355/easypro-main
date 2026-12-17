@@ -1035,6 +1035,10 @@ window.openNotification = function(item) {
             sessionStorage.setItem('_edit_id', item.related_id);
             navigate('maintenance_info.php', '?id=' + id);
             break;
+        case 'sla_overdue_summary':    // งานค้างรับเกิน SLA — งานเดียว => เปิดงานนั้น · หลายงาน => รายการแจ้งซ่อม
+            if (String(item.url || '').indexOf('?id=') !== -1) { sessionStorage.setItem('_edit_id', item.related_id); navigate('maintenance_info.php', '?id=' + id); }
+            else navigate('maintenance_info.php');
+            break;
         case 'repair_chat':            // ข้อความแชทจากผู้แจ้ง => หน้าแชทของงานนั้น
             navigate('chat.php', '?id=' + id);
             break;
@@ -1367,7 +1371,7 @@ const NOTIFIED_KEY = 'easypro_notified_ids';
 let notifiedIds = new Set((function () { try { return JSON.parse(localStorage.getItem(NOTIFIED_KEY) || '[]'); } catch (e) { return []; } })());
 function saveNotifiedIds() { try { localStorage.setItem(NOTIFIED_KEY, JSON.stringify(Array.from(notifiedIds).slice(-300))); } catch (e) {} }
 // ประเภทที่ Web Push (sw.js) ส่งให้อยู่แล้ว — เปิดแจ้งเตือนไว้ => ไม่เด้งซ้ำจากหน้านี้
-const WEB_PUSH_TYPES = ['repair_request', 'repair_remind', 'repair_chat', 'repair_sla_overdue'];
+const WEB_PUSH_TYPES = ['repair_request', 'repair_remind', 'repair_chat', 'repair_sla_overdue', 'sla_overdue_summary'];
 let webPushOn = false;
 function checkWebPush() { if (window.EasyPush) EasyPush.state().then(function (s) { webPushOn = s === 'on'; }).catch(function () {}); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checkWebPush); else checkWebPush();   // js/push.js โหลดแบบ defer
@@ -1427,8 +1431,8 @@ function renderNotifications(data, isAppend) {
                 }
             </div>
             <div class="flex-1 min-w-0">
-                <p class="text-sm font-medium text-gray-800 truncate">${item.title}</p>
-                <p class="text-xs text-gray-500 truncate mt-0.5 whitespace-pre-line">${item.detail}</p>
+                <p class="text-sm font-medium text-gray-800 line-clamp-2 break-words">${item.title}</p>
+                <p class="text-xs text-gray-500 line-clamp-2 break-words mt-0.5 whitespace-pre-line">${item.detail}</p>
                 <span class="text-[10px] text-gray-400 block mt-1">${item.time}</span>
             </div>
         `;

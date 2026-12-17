@@ -177,7 +177,7 @@ switch ($action) {
         // ---------------------------------------------------------
         $sql_count = "SELECT COUNT(n.id) as total_unread
                       FROM notifications n 
-                      LEFT JOIN repair_requests rep ON n.related_id = rep.id AND n.type IN ('repair_request', 'repair_completed', 'repair_hold', 'repair_parts_arrived', 'repair_remind', 'repair_chat', 'repair_sla_overdue')
+                      LEFT JOIN repair_requests rep ON n.related_id = rep.id AND n.type IN ('repair_request', 'repair_completed', 'repair_hold', 'repair_parts_arrived', 'repair_remind', 'repair_chat', 'repair_sla_overdue', 'sla_overdue_summary')
                       LEFT JOIN tb_meter tm ON n.related_id = tm.mt_id AND n.type = 'meter_exceeded'
                       LEFT JOIN tb_repair_product trp ON n.related_id = trp.pd_id AND n.type = 'low_stock'
                       LEFT JOIN pm_plan_events pe ON n.related_id = pe.id AND n.type IN ('pm_advance_alert', 'pm_today_alert')
@@ -206,7 +206,7 @@ switch ($action) {
                        tar.ar_name AS room_name,
                        tm.mt_name, pe.event_date AS pm_event_date
                 FROM notifications n
-                LEFT JOIN repair_requests rep ON n.related_id = rep.id AND n.type IN ('repair_request', 'repair_completed', 'repair_hold', 'repair_parts_arrived', 'repair_remind', 'repair_chat', 'repair_sla_overdue')
+                LEFT JOIN repair_requests rep ON n.related_id = rep.id AND n.type IN ('repair_request', 'repair_completed', 'repair_hold', 'repair_parts_arrived', 'repair_remind', 'repair_chat', 'repair_sla_overdue', 'sla_overdue_summary')
                 LEFT JOIN tb_meter tm ON n.related_id = tm.mt_id AND n.type = 'meter_exceeded'
                 LEFT JOIN tb_repair_product trp ON n.related_id = trp.pd_id AND n.type = 'low_stock'
                 LEFT JOIN pm_plan_events pe ON n.related_id = pe.id AND n.type IN ('pm_advance_alert', 'pm_today_alert')
@@ -276,6 +276,12 @@ switch ($action) {
                 $title_text = '🔔 ผู้แจ้งเตือนงานที่พักไว้';
                 $title_display = '🔔 ' . $row['rp_format'];
                 $link_url = "maintenance_info.php?id=" . $row['related_id'];
+            } elseif ($row['type'] === 'sla_overdue_summary') {   // สรุปงานค้างรับเกิน SLA ของหน่วยงาน (config_ctrl/sla_alert.php) — บรรทัดแรก = หัวข้อ
+                $slaLines = explode("\n", (string)$row['rp_format'], 2);
+                $title_text = '⏰ ' . $slaLines[0];
+                $title_display = $title_text;
+                $slaMulti = (bool)preg_match('/^ค้างรับงานเกิน SLA \d+ งาน/u', $slaLines[0]);
+                $link_url = $slaMulti ? 'maintenance_info.php' : "maintenance_info.php?id=" . $row['related_id'];
             } elseif ($row['type'] === 'repair_sla_overdue') {   // เกิน SLA รับงานแล้วยังไม่มีผู้รับ (config_ctrl/sla_alert.php)
                 $title_text = '⏰ เกิน SLA ยังไม่รับงาน';
                 $title_display = '⏰ ' . $row['rp_format'];
@@ -328,6 +334,9 @@ switch ($action) {
                 } else {
                     $detail_text .= " กรุณาตรวจสอบ";
                 }
+            } elseif ($row['type'] === 'sla_overdue_summary') {
+                $slaLines = explode("\n", (string)$row['rp_format'], 2);
+                $detail_text = isset($slaLines[1]) ? $slaLines[1] : '';
             } elseif ($row['type'] === 'low_stock') { 
                 $detail_text = $row['rp_format'] ?: 'มีสินค้าจำนวนเหลือน้อยกว่าหรือเท่ากับจุดสั่งซื้อ';
             } elseif ($row['type'] === 'pm_advance_alert') {
