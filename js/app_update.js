@@ -3,6 +3,7 @@
  *  - กลับเข้าแอปหลังพับไว้ >= 3 นาที (มือถือ / แอปที่ติดตั้ง) และไม่ได้พิมพ์ / แนบไฟล์ค้างในหน้านั้น => แถบ "มีเวอร์ชันใหม่" นับถอยหลัง 5 วิ แล้วโหลดหน้าใหม่ (กลับมาหน้าเดิม — #hash)
  *  - เช็คเมื่อ: กลับเข้าแอป / หน้าต่างได้โฟกัส (แอปบนคอม) / เปลี่ยนเมนู (ทุก 2 นาที) / เปิดค้างไว้ทุก 10 นาที
  *  - กำลังใช้งาน / กรอกข้อมูลค้าง / คอมพิวเตอร์ => แถบ "มีเวอร์ชันใหม่" ให้กดอัปเดตเอง (ไม่ทำให้ข้อมูลที่กรอกหาย)
+ *  - แถบบอกเลขเวอร์ชัน (config_ctrl/changelog.php) + ปุ่ม มีอะไรใหม่ แสดงรายการปรับปรุง (กดดู => หยุดนับถอยหลัง)
  *  - หลังโหลดเป็นเวอร์ชันใหม่แล้ว แสดงแถบสั้นๆ "อัปเดตเป็นเวอร์ชันล่าสุดแล้ว" ให้รู้ว่าแอปอัปเดตแล้ว (ทั้งอัปเดตเอง และกดปุ่มอัปเดต)
  */
 (function () {
@@ -11,6 +12,7 @@
   const CHECK_EVERY_MS = 10 * 60000;   // เปิดค้างไว้ต่อเนื่อง (แอปบนคอมไม่ได้ "ซ่อน" ตอนสลับไปหน้าต่างอื่น) — คำขอเล็กมาก
   const AUTO_SEC = 5;                   // กลับเข้าแอปหลังพับนาน => แสดงแถบ + นับถอยหลังแล้วอัปเดตเอง
   const RELOAD_KEY = 'easypro_appver_reload';
+  const VER_KEY = 'easypro_appver_label';   // เลขเวอร์ชันที่อัปเดตไป (แสดงในแถบ อัปเดตแล้ว)
   const ua = navigator.userAgent || '';
   const mobileApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
     || /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -64,9 +66,27 @@
     } catch (e) { return true; }
   }
 
-  function reload(v) {
-    try { sessionStorage.setItem(RELOAD_KEY, v); } catch (e) {}
+  function reload(v, ver) {
+    try { sessionStorage.setItem(RELOAD_KEY, v); if (ver) sessionStorage.setItem(VER_KEY, ver); else sessionStorage.removeItem(VER_KEY); } catch (e) {}
     location.reload();
+  }
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const TAG = { new: ['ใหม่', '#34d399'], imp: ['ปรับปรุง', '#7dd3fc'], fix: ['แก้ไข', '#fbbf24'] };
+  // รายการปรับปรุง (ข้อความ x มาจาก config_ctrl/changelog.php ของระบบเอง — ใส่ <b> ได้)
+  function notesHtml(notes) {
+    return notes.map(function (r) {
+      return '<div style="margin:2px 0 4px;font-weight:700;color:#e2e8f0">' + (r.ver ? 'v' + esc(r.ver) + ' · ' : '') + esc(thDate(r.date)) + '</div>'
+        + (r.items || []).map(function (it) {
+          const t = TAG[it.t] || ['', '#cbd5e1'];
+          return '<div style="display:flex;gap:6px;margin:0 0 5px;color:#cbd5e1"><span style="flex:none;color:' + t[1] + ';font-weight:700">' + t[0] + '</span><span><b style="color:#fff">' + esc(it.a) + '</b> — ' + String(it.x || '') + '</span></div>';
+        }).join('');
+    }).join('');
+  }
+  function thDate(ymd) {
+    const m = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const p = String(ymd || '').split('-'); if (p.length !== 3) return ymd || '';
+    return (+p[2]) + ' ' + m[+p[1]] + ' ' + ((+p[0]) + 543);
   }
 
   // แถบลอยด้านล่าง (เหนือแถบเมนูล่างถ้ามี)
@@ -82,17 +102,27 @@
   }
 
   // auto = นับถอยหลัง AUTO_SEC วินาทีแล้วอัปเดตเอง (กด "ไว้ทีหลัง" / เริ่มพิมพ์ => ยกเลิกการนับ) — ผู้ใช้เห็นทุกครั้งว่ามีอัปเดต
-  function banner(v, auto) {
+  function banner(v, auto, info) {
     if (dismissed === v || document.getElementById('app-update-bar')) return;
+    const ver = info && info.ver ? String(info.ver) : '';
+    const notes = info && Array.isArray(info.notes) ? info.notes : [];
     const el = bar('app-update-bar');
-    el.innerHTML = '<span style="font-size:20px">🔄</span><div style="flex:1;line-height:1.35"><b>มีเวอร์ชันใหม่ของแอป</b><div class="au-sub" style="font-size:12px;color:#94a3b8">บันทึกงานที่ทำค้างไว้ก่อน แล้วกดอัปเดต</div></div>'
+    el.style.flexWrap = 'wrap';
+    el.innerHTML = '<span style="font-size:20px">🔄</span><div style="flex:1;min-width:0;line-height:1.35"><b>มีเวอร์ชันใหม่ของแอป</b>' + (ver ? ' <span style="font-size:12px;color:#7dd3fc;font-weight:600">v' + esc(ver) + '</span>' : '')
+      + '<div class="au-sub" style="font-size:12px;color:#94a3b8">บันทึกงานที่ทำค้างไว้ก่อน แล้วกดอัปเดต</div>'
+      + (notes.length ? '<button type="button" data-a="notes" style="background:none;border:0;padding:2px 0 0;color:#7dd3fc;font-size:12px;font-weight:600;text-decoration:underline">มีอะไรใหม่ ▾</button>' : '') + '</div>'
       + '<button type="button" data-a="later" aria-label="ปิด" style="background:none;border:0;color:#94a3b8;font-size:13px;padding:6px">ไว้ทีหลัง</button>'
-      + '<button type="button" data-a="go" style="background:#0ea5e9;border:0;color:#fff;font-weight:600;font-size:13px;padding:8px 12px;border-radius:10px">อัปเดต</button>';
+      + '<button type="button" data-a="go" style="background:#0ea5e9;border:0;color:#fff;font-weight:600;font-size:13px;padding:8px 12px;border-radius:10px">อัปเดต</button>'
+      + (notes.length ? '<div class="au-notes" hidden style="flex-basis:100%;max-height:min(45vh,320px);overflow:auto;border-top:1px solid #1e293b;padding-top:8px;font-size:12.5px;line-height:1.45">' + notesHtml(notes) + '</div>' : '');
     let timer = null;
     const stop = function () { if (timer) { clearInterval(timer); timer = null; el.querySelector('.au-sub').textContent = 'บันทึกงานที่ทำค้างไว้ก่อน แล้วกดอัปเดต'; } };
     el.addEventListener('click', function (e) {
       const b = e.target.closest('[data-a]'); if (!b) return;
-      if (b.dataset.a === 'go') { reload(v); return; }
+      if (b.dataset.a === 'go') { reload(v, ver); return; }
+      if (b.dataset.a === 'notes') {   // อ่านรายการปรับปรุง => หยุดนับถอยหลัง
+        stop(); const box = el.querySelector('.au-notes'); box.hidden = !box.hidden;
+        b.textContent = box.hidden ? 'มีอะไรใหม่ ▾' : 'ซ่อนรายการ ▴'; return;
+      }
       stop(); dismissed = v; el.remove();
     });
     document.body.appendChild(el);
@@ -101,7 +131,7 @@
       const sub = el.querySelector('.au-sub');
       const tick = function () {
         if (busy()) { stop(); return; }
-        if (n <= 0) { clearInterval(timer); reload(v); return; }
+        if (n <= 0) { clearInterval(timer); reload(v, ver); return; }
         sub.textContent = 'อัปเดตอัตโนมัติใน ' + n + ' วินาที';
         n--;
       };
@@ -114,10 +144,10 @@
   function doneToast() {
     let tried = ''; try { tried = sessionStorage.getItem(RELOAD_KEY) || ''; } catch (e) {}
     if (!tried || tried !== String(window.APP_VER)) return;
-    try { sessionStorage.removeItem(RELOAD_KEY); } catch (e) {}
+    let ver = ''; try { ver = sessionStorage.getItem(VER_KEY) || ''; sessionStorage.removeItem(RELOAD_KEY); sessionStorage.removeItem(VER_KEY); } catch (e) {}
     const show = function () {
       const el = bar('app-updated-bar');
-      el.innerHTML = '<span style="font-size:18px">✅</span><div style="flex:1;line-height:1.35"><b>อัปเดตเป็นเวอร์ชันล่าสุดแล้ว</b></div>';
+      el.innerHTML = '<span style="font-size:18px">✅</span><div style="flex:1;line-height:1.35"><b>อัปเดตเป็นเวอร์ชันล่าสุดแล้ว</b>' + (ver ? ' <span style="font-size:12px;color:#7dd3fc;font-weight:600">v' + esc(ver) + '</span>' : '') + '</div>';
       el.addEventListener('click', function () { el.remove(); });
       document.body.appendChild(el);
       setTimeout(function () { el.style.opacity = '0'; setTimeout(function () { el.remove(); }, 400); }, 4000);
@@ -136,7 +166,9 @@
       if (!v || v === String(window.APP_VER)) return;
       let tried = ''; try { tried = sessionStorage.getItem(RELOAD_KEY) || ''; } catch (e) {}
       if (tried === v) return;   // โหลดใหม่ไปแล้วแต่หน้ายังเป็นของเก่า (cache ระหว่างทาง) => ไม่วนโหลด
-      banner(v, resumed && mobileApp && !busy());
+      let info = null;
+      try { info = await (await fetch('app_version.php?notes=1&since=' + encodeURIComponent(String(window.APP_VER)), { cache: 'no-store', credentials: 'same-origin' })).json(); } catch (e) {}
+      banner(v, resumed && mobileApp && !busy(), info);
     } catch (e) { /* ออฟไลน์ / server ไม่ตอบ => ไว้รอบหน้า */ }
     finally { checking = false; }
   }
