@@ -1554,140 +1554,109 @@ const uiColumns = [
       {
   headerName:"จัดการ",
   field:"actions",
-  width:195,
+  width:150,
   pinned:"right",
+  sortable:false,
+  // ใช้บ่อย: แก้ไขใบงาน · แชท — พิมพ์ / แบบประเมิน / ยกเลิก อยู่ในเมนู ⋯ (RowMenu)
   cellRenderer:(params)=>{
     const wrap = document.createElement('div');
     wrap.className = "flex items-center justify-center gap-2 h-full";
-
-    // mkBtn ใหม่: มี title เพิ่มเข้ามา
+    const row = params.data || {};
     const mkBtn = (cls, icon, title, handler) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = cls;
       b.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4"></i>`;
-      if (title) b.title = title;
-      if (typeof handler === 'function') {
-        b.addEventListener('click', handler);
-      }
+      if (title) { b.title = title; b.setAttribute('aria-label', title); }
+      b.addEventListener('click', e => { e.stopPropagation(); handler(b); });
       return b;
     };
-
-    const row = params.data || {};
-
-    const btnEdit = mkBtn(
+    wrap.append(mkBtn(
       "w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center",
-      "panel-right-open",
-      "แก้ไขใบงาน",
-      () => openDrawer('edit', row)
-    );
-
-    const btnPrint = mkBtn(
-      "w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-indigo-600 flex items-center justify-center",
-      "printer",
-      "พิมพ์ใบงาน",
-      () => {
-        const rpId = row.id || row.rp_id;   // ใช้ id จริงจากแถว
-        if (!rpId) return;
-
-        const url = 'print_ver2.php?rp_id=' + encodeURIComponent(rpId);
-        const width  = 1000;
-        const height = 700;
-        const left = (window.screen.width  - width)  / 2;
-        const top  = (window.screen.height - height) / 2;
-
-        window.open(
-          url,
-          '_blank',
-          `width=${width},height=${height},top=${top},left=${left},scrollbars=yes,resizable=yes`
-        );
-      }
-    );
-
-    const currentStatus = normalizeStatus(row.status);
-
-/*
- * ประเมินแล้ว เมื่อ:
- * 1. repair_requests.has_feedback = 1
- * 2. รองรับข้อมูลเก่าที่สถานะเป็น feedback
- * 3. รองรับกรณี API ส่ง evaluation_status กลับมาด้วย
- */
-const hasEvaluated =
-  Number(row.has_feedback || 0) === 1 ||
-  currentStatus === 'feedback' ||
-  String(row.evaluation_status || '').toLowerCase() === 'completed';
-
-const evalButtonClass = hasEvaluated
-  ? `relative w-9 h-9 rounded-xl
-     border border-emerald-600
-     bg-emerald-600 text-white
-     hover:bg-emerald-700 hover:border-emerald-700
-     shadow-sm shadow-emerald-200
-     ring-2 ring-emerald-100
-     flex items-center justify-center
-     transition-all duration-200`
-  : `relative w-9 h-9 rounded-xl
-     border border-sky-200
-     bg-sky-50 text-sky-700
-     hover:bg-sky-100 hover:border-sky-300
-     flex items-center justify-center
-     transition-all duration-200`;
-
-const btnEval = mkBtn(
-  evalButtonClass,
-  hasEvaluated ? "badge-check" : "mail-check",
-  hasEvaluated
-    ? "ประเมินแล้ว • คลิกเพื่อดูผลหรือส่งประเมินรอบใหม่"
-    : "ตรวจสอบ / ส่งแบบประเมิน",
-  () => {
-    if (window.RepairEvaluationCenter?.open) {
-      window.RepairEvaluationCenter.open(row);
-    } else {
-      Swal.fire(
-        'ผิดพลาด',
-        'ไม่พบโมดูลส่งแบบประเมิน กรุณารีเฟรชหน้า',
-        'error'
-      );
+      "panel-right-open", "แก้ไขใบงาน", () => openDrawer('edit', row)));
+    if (MI_CHAT_ON) wrap.append(mkBtn(
+      "w-9 h-9 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 flex items-center justify-center",
+      "messages-square", "แชทกับผู้แจ้ง", () => miOpenChat(row)));
+    const more = mkBtn(
+      "relative w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center",
+      "more-horizontal", "เพิ่มเติม (พิมพ์ / แบบประเมิน / ยกเลิก)", b => RowMenu.open(b, row));
+    more.setAttribute('aria-haspopup', 'menu');
+    if (miHasEvaluated(row)) {   // ประเมินแล้ว — จุดเขียวที่ปุ่ม ⋯ (เดิมปุ่มแบบประเมินเป็นสีเขียว)
+      more.insertAdjacentHTML('beforeend', '<span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" title="ประเมินแล้ว"></span>');
+      more.title = 'ประเมินแล้ว · เพิ่มเติม (พิมพ์ / แบบประเมิน / ยกเลิก)';
     }
-  }
-);
-
-/* จุดสถานะมุมขวาบนแบบ Enterprise */
-if (hasEvaluated) {
-  btnEval.insertAdjacentHTML(
-    'beforeend',
-    `
-      <span
-        class="absolute -top-1 -right-1
-               w-3.5 h-3.5 rounded-full
-               bg-emerald-400 border-2 border-white
-               shadow-sm"
-        title="ประเมินแล้ว">
-      </span>
-    `
-  );
-
-  btnEval.setAttribute('aria-label', 'ประเมินแล้ว');
-}
-    const canCancel = !['cancel', 'completed', 'feedback'].includes(currentStatus);
-
-    wrap.append(btnEdit, btnPrint, btnEval);
-
-    if (canCancel) {
-      const btnCancel = mkBtn(
-        "w-9 h-9 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center",
-        "x-circle",
-        "ยกเลิกใบงาน",
-        () => cancelRepair(row)
-      );
-      wrap.append(btnCancel);
-    }
-
+    wrap.append(more);
     setTimeout(safeIcons, 0); // ให้ lucide สร้าง icon ใหม่
     return wrap;
   }
 }
     ];
+
+// ===== ปุ่มจัดการของแต่ละใบงาน (ตาราง / การ์ดมือถือ): ใช้บ่อย = แก้ไขใบงาน · แชท — ที่เหลืออยู่ในเมนู ⋯ =====
+const MI_CHAT_ON = <?php echo $udChatOn ? 'true' : 'false'; ?>;   // หน่วยงานเปิดแชทให้ระดับนี้ (เหมือนปุ่มแชทในรายละเอียดงาน)
+function miHasEvaluated(row) {
+  const st = normalizeStatus(row.status);
+  return Number(row.has_feedback || 0) === 1 || st === 'feedback' || String(row.evaluation_status || '').toLowerCase() === 'completed';
+}
+function miCanCancel(row) { return !['cancel', 'completed', 'feedback'].includes(normalizeStatus(row.status)); }
+function miPrintRow(row) {
+  const rpId = row.id || row.rp_id;
+  if (!rpId) return;
+  const w = 1000, h = 700, l = (window.screen.width - w) / 2, t = (window.screen.height - h) / 2;
+  window.open('print_ver2.php?rp_id=' + encodeURIComponent(rpId), '_blank', `width=${w},height=${h},top=${t},left=${l},scrollbars=yes,resizable=yes`);
+}
+function miOpenEval(row) {
+  if (window.RepairEvaluationCenter?.open) window.RepairEvaluationCenter.open(row);
+  else Swal.fire('ผิดพลาด', 'ไม่พบโมดูลส่งแบบประเมิน กรุณารีเฟรชหน้า', 'error');
+}
+// แชท => เปิดรายละเอียดงาน + แผงแชททันที
+async function miOpenChat(row) {
+  try { await openDrawer('edit', row); } catch (e) {}   // openDrawer โหลดข้อมูลงานก่อน แล้วค่อย UDChat.reset — เปิดแชทหลังจากนั้น
+  if (window.UDChat) UDChat.open();
+}
+// เมนู ⋯ (ลอยบนหน้า — ไม่โดนเซลล์ตารางตัดขอบ)
+const RowMenu = (() => {
+  let el = null, anchor = null;
+  function close() { if (el) { el.remove(); el = null; } if (anchor) { anchor.setAttribute('aria-expanded', 'false'); anchor = null; } }
+  function open(btn, row) {
+    if (anchor === btn) { close(); return; }
+    close();
+    const ev = miHasEvaluated(row);
+    const items = [
+      { act: 'print', icon: 'printer', label: 'พิมพ์ใบงาน', cls: 'text-slate-700' },
+      { act: 'eval', icon: ev ? 'badge-check' : 'mail-check', label: ev ? 'ประเมินแล้ว · ดูผล / ส่งรอบใหม่' : 'ตรวจสอบ / ส่งแบบประเมิน', cls: ev ? 'text-emerald-700' : 'text-slate-700' },
+    ];
+    if (miCanCancel(row)) items.push({ sep: true }, { act: 'cancel', icon: 'x-circle', label: 'ยกเลิกใบงาน', cls: 'text-rose-600' });
+    el = document.createElement('div');
+    el.setAttribute('role', 'menu');
+    el.className = 'fixed rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl';
+    // ขนาดใช้ inline style — คลาสใหม่ของ Tailwind CDN สร้าง CSS หลังใส่ลงหน้า ทำให้วัดความกว้างผิด
+    el.style.cssText = 'z-index:9990;min-width:220px;max-width:calc(100vw - 16px);white-space:nowrap;font-size:13px';
+    el.innerHTML = items.map(it => it.sep ? '<div class="my-1 border-t border-slate-100"></div>'
+      : `<button type="button" role="menuitem" data-act="${it.act}" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-left hover:bg-slate-50 ${it.cls}"><i data-lucide="${it.icon}" class="w-4 h-4 flex-none"></i><span>${it.label}</span></button>`).join('');
+    document.body.appendChild(el);
+    if (window.lucide) lucide.createIcons();
+    // วางใต้ปุ่ม ชิดขวา · ล้นจอล่าง => เปิดขึ้นด้านบน (วัดขนาดที่มุมซ้ายบนก่อน — วัดก่อนกำหนดตำแหน่งได้ความกว้างผิด)
+    el.style.left = '0px'; el.style.top = '0px';
+    const r = btn.getBoundingClientRect(), mr = el.getBoundingClientRect(), mw = mr.width, mh = mr.height;
+    let left = Math.min(Math.max(8, r.right - mw), window.innerWidth - mw - 8);
+    let top = r.bottom + 6; if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 6);
+    el.style.left = left + 'px'; el.style.top = top + 'px';
+    anchor = btn; btn.setAttribute('aria-expanded', 'true');
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-act]'); if (!b) return;
+      const act = b.dataset.act; close();
+      if (act === 'print') miPrintRow(row);
+      else if (act === 'eval') miOpenEval(row);
+      else if (act === 'cancel') cancelRepair(row);
+    });
+  }
+  document.addEventListener('click', e => { if (el && !el.contains(e.target) && !(anchor && anchor.contains(e.target))) close(); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  window.addEventListener('resize', close);
+  document.addEventListener('scroll', close, true);
+  return { open, close };
+})();
 
 async function cancelRepair(row) {
   const rpId = row?.id || row?.rp_id;
@@ -4341,9 +4310,8 @@ const MobileList = (() => {
         </div>
         <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center gap-2">
           <button type="button" data-act="open" data-i="${idx}" class="flex-1 h-10 rounded-xl bg-[#006b9f] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"><i data-lucide="panel-right-open" class="w-4 h-4"></i>เปิดใบงาน</button>
-          <button type="button" data-act="print" data-i="${idx}" class="m-act border border-slate-200 bg-white text-indigo-600" aria-label="พิมพ์ใบงาน" title="พิมพ์ใบงาน"><i data-lucide="printer" class="w-4 h-4"></i></button>
-          <button type="button" data-act="eval" data-i="${idx}" class="m-act relative ${evaluated ? 'bg-emerald-600 text-white' : 'border border-sky-200 bg-sky-50 text-sky-700'}" aria-label="แบบประเมิน" title="${evaluated ? 'ประเมินแล้ว' : 'ส่งแบบประเมิน'}"><i data-lucide="${evaluated ? 'badge-check' : 'mail-check'}" class="w-4 h-4"></i></button>
-          ${canCancel ? `<button type="button" data-act="cancel" data-i="${idx}" class="m-act border border-rose-200 bg-rose-50 text-rose-600" aria-label="ยกเลิกใบงาน" title="ยกเลิกใบงาน"><i data-lucide="x-circle" class="w-4 h-4"></i></button>` : ''}
+          ${MI_CHAT_ON ? `<button type="button" data-act="chat" data-i="${idx}" class="m-act border border-sky-200 bg-sky-50 text-sky-700" aria-label="แชทกับผู้แจ้ง" title="แชทกับผู้แจ้ง"><i data-lucide="messages-square" class="w-4 h-4"></i></button>` : ''}
+          <button type="button" data-act="menu" data-i="${idx}" class="m-act relative border border-slate-200 bg-white text-slate-600" aria-label="เพิ่มเติม" aria-haspopup="menu" title="${evaluated ? 'ประเมินแล้ว · ' : ''}เพิ่มเติม (พิมพ์ / แบบประเมิน / ยกเลิก)"><i data-lucide="more-horizontal" class="w-4 h-4"></i>${evaluated ? '<span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white"></span>' : ''}</button>
         </div>
       </article>`;
   }
@@ -4401,6 +4369,8 @@ const MobileList = (() => {
     if (!row) return;
     e.preventDefault();
     if (act === 'open') openDrawer('edit', row);
+    else if (act === 'chat') miOpenChat(row);
+    else if (act === 'menu') RowMenu.open(el, row);
     else if (act === 'print') printRow(row);
     else if (act === 'eval') window.RepairEvaluationCenter?.open ? window.RepairEvaluationCenter.open(row) : Swal.fire('ผิดพลาด', 'ไม่พบโมดูลส่งแบบประเมิน กรุณารีเฟรชหน้า', 'error');
     else if (act === 'cancel') cancelRepair(row);
