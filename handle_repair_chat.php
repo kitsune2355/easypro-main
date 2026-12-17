@@ -126,6 +126,7 @@ if ($action === 'list') {
         'success' => true,
         'messages' => $out,
         'open' => $win['open'],
+        'wait' => !empty($win['wait']),   // ยังไม่มีช่างรับงาน
         'until' => $win['until'] ? rc_thtime($win['until']) : null,
         'closed' => $win['closed_at'] !== null,
         'rp_format' => $rp['rp_format'],
@@ -190,6 +191,7 @@ function rc_answered($connect, $rpId, $rp, $newId, $me, $name, $short) {
 // ===== send =====
 if ($action === 'send') {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') rc_fail('method');
+    if (!empty($win['wait'])) rc_fail('ยังแชทไม่ได้ — รอช่างกดรับงานก่อน', 403);
     if (!$win['open']) rc_fail('แชทของงานนี้ปิดแล้ว (คุยต่อได้ ' . RC_OPEN_DAYS . ' วันหลังปิดงาน)', 403);
     $body = trim(preg_replace("/\r\n?/", "\n", (string)($P['body'] ?? '')));
     $body = preg_replace("/\n{3,}/", "\n\n", $body);

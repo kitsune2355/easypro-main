@@ -154,6 +154,8 @@ if (!function_exists('rc_ensure')) {
     // เวลาปิดงาน (สำหรับนับ 3 วัน) — ซ่อมเสร็จใช้วันเวลาปิดงาน · ยกเลิก/ไม่มีวันปิดใช้ updated_at · สุดท้าย created_at
     function rc_window($rp) {
         $s = strtolower((string)$rp['status']);
+        // ยังไม่มีช่างกดรับงาน => ยังแชทไม่ได้ (ทั้งสองฝั่ง) · ข้อความเก่า (ถ้ามี) ยังเปิดอ่านได้
+        if ($s === 'pending') return ['open' => false, 'closed_at' => null, 'until' => null, 'wait' => true];
         $closed = in_array($s, ['completed', 'feedback', 'cancel', 'canceled'], true);
         if (!$closed) return ['open' => true, 'closed_at' => null, 'until' => null];
         $at = '';
@@ -170,7 +172,7 @@ if (!function_exists('rc_ensure')) {
         $closedAt = "CASE WHEN LOWER($a.status) IN ('completed','feedback') AND $a.completed_date IS NOT NULL
                           THEN TIMESTAMP($a.completed_date, COALESCE($a.completed_time, '00:00:00'))
                           ELSE COALESCE($a.updated_at, TIMESTAMP($a.completed_date), $a.created_at) END";
-        return "(LOWER($a.status) NOT IN ('completed','feedback','cancel','canceled') OR ($closedAt) > NOW() - INTERVAL " . (int)RC_OPEN_DAYS . " DAY)";
+        return "(LOWER($a.status) <> 'pending' AND (LOWER($a.status) NOT IN ('completed','feedback','cancel','canceled') OR ($closedAt) > NOW() - INTERVAL " . (int)RC_OPEN_DAYS . " DAY))";   // pending = ยังไม่มีช่างรับงาน => ยังคุยไม่ได้
     }
 
     function rc_thtime($dt) {

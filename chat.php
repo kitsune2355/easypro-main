@@ -138,7 +138,7 @@ $isRep = $chatAs === 'reporter';
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2"><b class="text-[14px] truncate">${hl(it.rp, f.q)}</b><span class="text-sm text-slate-600 truncate flex-1">${hl(it.name || '-', f.q)}</span><span class="text-[11px] ${it.unread ? 'text-rose-600 font-semibold' : 'text-slate-400'} whitespace-nowrap">${esc(it.last_time)}</span></div>
           <div class="flex items-center gap-2 mt-0.5"><div class="t-last text-[13px] text-slate-500 truncate flex-1">${preview}</div>${it.unread ? `<span class="un">${it.unread > 99 ? '99+' : it.unread}</span>` : ''}</div>
-          <div class="flex items-center gap-1.5 mt-1">${pill(it.status, it.label)}${it.open ? '' : '<span class="pill" style="background:#f1f5f9;color:#64748b">ปิดแชทแล้ว</span>'}<span class="text-[11px] text-slate-400 truncate">${hl(it.problem, f.q)}</span></div>
+          <div class="flex items-center gap-1.5 mt-1">${pill(it.status, it.label)}${it.open ? '' : '<span class="pill" style="background:#f1f5f9;color:#64748b">' + (it.wait ? 'รอรับงาน' : 'ปิดแชทแล้ว') + '</span>'}<span class="text-[11px] text-slate-400 truncate">${hl(it.problem, f.q)}</span></div>
         </div></div>`;
     }).join('') + (more ? '<button type="button" id="more" class="w-full py-3 text-sm text-slate-400">กำลังโหลดเพิ่ม...</button>'
       : `<div class="py-3 text-center text-xs text-slate-300">แสดงครบ ${items.length} แชท</div>`);
@@ -192,7 +192,7 @@ $isRep = $chatAs === 'reporter';
     $('d-rp').textContent = it.rp || '';
     $('d-av').innerHTML = initial(it.name);
     $('d-sub').textContent = (it.name ? 'ผู้แจ้ง ' + it.name : '') + (it.problem ? ' · ' + it.problem : '');
-    if (it.status) $('d-pill').innerHTML = pill(it.status, it.label) + (it.open === false ? ' <span class="pill" style="background:#f1f5f9;color:#64748b">ปิดแชทแล้ว</span>' : '');
+    if (it.status) $('d-pill').innerHTML = pill(it.status, it.label) + (it.open === false ? ' <span class="pill" style="background:#f1f5f9;color:#64748b">' + (it.wait ? 'รอรับงาน' : 'ปิดแชทแล้ว') + '</span>' : '');
   }
   function select(id) {
     sel = id;

@@ -118,6 +118,7 @@ if ($action === 'threads') {
             'status' => $st['key'],
             'label' => $st['label'],
             'open' => $win['open'],
+            'wait' => !empty($win['wait']),
             'cnt' => (int)$r['cnt'],
             'unread' => (int)$r['unread'],
             'last' => mb_substr((string)$r['last_body'], 0, 160),

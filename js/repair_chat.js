@@ -180,6 +180,9 @@ window.RepairChat = (function () {
       if (open) {
         note.className = 'rc-note ok';
         note.textContent = j.closed ? `งานปิดแล้ว — คุยต่อได้ถึง ${j.until}` : (as === 'staff' ? 'คุยกับผู้แจ้งเรื่องงานนี้ — ผู้แจ้งได้รับแจ้งเตือนถ้าเปิดไว้' : 'สอบถาม/แจ้งข้อมูลเพิ่มเติมกับช่างได้ที่นี่');
+      } else if (j.wait) {   // ยังไม่มีช่างกดรับงาน
+        note.className = 'rc-note closed';
+        note.textContent = as === 'staff' ? '🔒 งานนี้ยังไม่มีช่างรับงาน — กดรับงานก่อนจึงแชทกับผู้แจ้งได้' : '🔒 รอช่างรับงาน — เมื่อช่างกดรับงานแล้วจะแชทกับช่างได้ที่นี่';
       } else {
         note.className = 'rc-note closed';
         note.textContent = `🔒 แชทปิดแล้วเมื่อ ${j.until || "-"} (คุยได้ 3 วันหลังปิดงาน) — ดูประวัติการคุยได้ แต่ส่งข้อความใหม่ไม่ได้`;
@@ -196,7 +199,7 @@ window.RepairChat = (function () {
         const r = await fetch(`${API}?action=list&as=${as}&${q}&after=${last}`, { credentials: 'same-origin', cache: 'no-store' });
         const j = await r.json();
         if (!j.success) throw new Error(j.error || 'โหลดแชทไม่สำเร็จ');
-        if (!loaded && !j.messages.length) list.innerHTML = `<div class="rc-empty">ยังไม่มีข้อความ<br>${as === 'staff' ? 'เริ่มคุยกับผู้แจ้งได้เลย' : 'มีคำถามหรือข้อมูลเพิ่มเติม พิมพ์ถึงช่างได้เลย'}</div>`;
+        if (!loaded && !j.messages.length && !j.wait) list.innerHTML = `<div class="rc-empty">ยังไม่มีข้อความ<br>${as === 'staff' ? 'เริ่มคุยกับผู้แจ้งได้เลย' : 'มีคำถามหรือข้อมูลเพิ่มเติม พิมพ์ถึงช่างได้เลย'}</div>`;
         add(j.messages);
         if (j.receipts) {   // อ่านแล้ว/ส่งแล้ว ของข้อความฝั่งเรา (อัปเดตทุกครั้งที่ดึง)
           receipts = j.receipts;
