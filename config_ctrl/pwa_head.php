@@ -20,13 +20,30 @@ $pwaV = @filemtime(dirname(__DIR__) . '/sw.js');
     <style id="easypro-noscroll-x">
       html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
       html, body { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
+      /* หน้าโครงที่มีแถบเมนูล่าง (main / main2): สูงเท่าพื้นที่ที่มองเห็นจริง — --app-h = innerHeight (สำรองให้เบราว์เซอร์ที่ไม่รู้จัก 100dvh:
+         iOS ก่อน 15.4 / Chrome Android ก่อน 108 ใช้ 100vh ที่รวมแถบเครื่องมือ ทำให้แถบล่างโดนบังหรือไม่ชิดขอบล่าง) */
+      @media (max-width: 1024px) {
+        html.bn-mode body, html.bn-mode main, html.bn-mode #sidebar { height: var(--app-h, 100dvh) !important; min-height: 0 !important; }
+      }
+      /* เปิดเป็นแอป (iPhone: แถบสถานะโปร่ง) — เว้นขอบบนไม่ให้หัวหน้าจอทับนาฬิกา · ขอบล่างของแถบเมนูใช้ env(safe-area-inset-bottom) อยู่แล้ว */
+      @media (display-mode: standalone) {
+        html.bn-mode main > header { padding-top: calc(.75rem + env(safe-area-inset-top)); }
+      }
     </style>
     <script>
       (function () {
-        var VP = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
+        // viewport-fit=cover: ให้ env(safe-area-inset-*) มีค่าจริงบน iPhone (ขีดปุ่มโฮม/รอยบาก) — แถบเมนูล่างชิดขอบล่างพอดี
+        var VP = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
         var m = document.querySelector('meta[name="viewport"]');
-        if (m) { if (!/maximum-scale/.test(m.content)) m.content = m.content.replace(/\s*$/, '') + ', maximum-scale=1.0, user-scalable=no'; }
-        else { m = document.createElement('meta'); m.name = 'viewport'; m.content = VP; document.head.appendChild(m); }
+        if (m) {
+          if (!/maximum-scale/.test(m.content)) m.content = m.content.replace(/\s*$/, '') + ', maximum-scale=1.0, user-scalable=no';
+          if (!/viewport-fit/.test(m.content)) m.content += ', viewport-fit=cover';
+        } else { m = document.createElement('meta'); m.name = 'viewport'; m.content = VP; document.head.appendChild(m); }
+        // ความสูงที่มองเห็นจริง (px) => --app-h — อัปเดตเมื่อหมุนจอ / แถบเครื่องมือเบราว์เซอร์ยืดหด
+        function setAppH() { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); }
+        setAppH();
+        window.addEventListener('resize', setAppH);
+        window.addEventListener('orientationchange', function () { setTimeout(setAppH, 300); });
         // iOS ไม่สน user-scalable=no => ยกเลิกท่าทางซูมเอง (หน้านี้ + หน้าในกรอบ)
         function blockZoom(doc) {
           ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { doc.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
