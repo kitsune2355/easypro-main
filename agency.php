@@ -1443,6 +1443,42 @@ if (e.target.id === "perm-select-all" || e.target.classList.contains('perm-check
     return;
   }
 
+  // แชทงานซ่อมต้องเปิดทั้งสองฝั่ง: ผู้แจ้งเปิดแต่ไม่มีเจ้าหน้าที่เปิด (ข้อความไม่มีใครเห็น) หรือกลับกัน => ถาม
+  permCollect();
+  const STAFF_ROLES = ['technician', 'technician_lead', 'admin'];
+  const staffChat = STAFF_ROLES.some(r => (permByRole[r] || []).includes('repair_chat'));
+  const reporterChat = (permByRole.employer || []).includes('repair_chat');
+  if (staffChat !== reporterChat) {
+    const c = await Swal.fire({
+      icon: 'warning',
+      title: 'แชทงานซ่อมเปิดอยู่ฝั่งเดียว',
+      html: reporterChat
+        ? 'ผู้ใช้งานทั่วไป<b>ยังส่งแชทได้</b> แต่<b>ไม่มีเจ้าหน้าที่ระดับใด</b>เห็นแชท — ข้อความจะไม่มีใครตอบ'
+        : 'เจ้าหน้าที่ใช้แชทได้ แต่<b>ผู้ใช้งานทั่วไปปิดแชทกับช่าง</b>อยู่ — ผู้แจ้งจะไม่เห็นข้อความของช่าง',
+      showDenyButton: true, showCancelButton: true,
+      confirmButtonText: reporterChat ? 'ปิดแชทของผู้ใช้งานทั่วไปด้วย' : 'เปิดแชทให้ผู้ใช้งานทั่วไปด้วย',
+      denyButtonText: 'บันทึกตามนี้', cancelButtonText: 'กลับไปแก้',
+      confirmButtonColor: '#005e8e', denyButtonColor: '#64748b'
+    });
+    if (c.isDismissed) return;
+    if (c.isConfirmed) {
+      const emp = (permByRole.employer || []).filter(k => k !== 'repair_chat');
+      if (!reporterChat) emp.push('repair_chat');
+      permByRole.employer = emp;
+      if (PERM_ROLE === 'employer') renderPermissions();
+    }
+  }
+
+  // ปุ่มบันทึก: สถานะกำลังบันทึก + กดซ้ำไม่ได้ (เดิมไม่มีอะไรบอกระหว่างรอ)
+  const submitBtn = document.getElementById('submit-btn');
+  const submitHtml = submitBtn ? submitBtn.innerHTML : '';
+  if (submitBtn) {
+    if (submitBtn.disabled) return;
+    submitBtn.disabled = true;
+    submitBtn.classList.add('opacity-70', 'cursor-wait');
+    submitBtn.innerHTML = '<span class="w-4 h-4 rounded-full border-2 border-white/60 border-t-transparent animate-spin"></span> กำลังบันทึก...';
+  }
+
   try {
     const payload = {
       action: editId ? 'update' : 'create',
@@ -1477,6 +1513,13 @@ if (e.target.id === "perm-select-all" || e.target.classList.contains('perm-check
       text: err.message || 'เกิดข้อผิดพลาด',
       confirmButtonColor:'#005e8e'
     });
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.classList.remove('opacity-70', 'cursor-wait');
+      submitBtn.innerHTML = submitHtml;
+      if (window.lucide) lucide.createIcons();
+    }
   }
 }
 

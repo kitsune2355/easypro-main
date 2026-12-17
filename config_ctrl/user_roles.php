@@ -82,6 +82,19 @@ if (!function_exists('ur_roles')) {
         mysqli_stmt_bind_result($st, $k);
         while (mysqli_stmt_fetch($st)) $out[] = (string)$k;
         mysqli_stmt_close($st);
+        // Super Admin: แชทงานซ่อมนับเฉพาะเมื่อ "ระดับเจ้าหน้าที่" เปิดไว้ — ผู้แจ้ง (employer) เปิด "แชทกับช่าง" อย่างเดียวไม่ทำให้เห็นเมนูแชท
+        //  (เดิมรวมทุกระดับ: ปิดแชทของเจ้าหน้าที่ครบแล้ว Super Admin ยังเห็นแชทเพราะผู้แจ้งยังเปิดอยู่)
+        if ($role === 'super_admin' && in_array('repair_chat', $out, true)) {
+            $st = mysqli_prepare($connect, "SELECT 1 FROM tb_agency_role_permission WHERE ag_id = ? AND perm_key = 'repair_chat' AND can_view = 1 AND role <> 'employer' LIMIT 1");
+            if ($st) {
+                mysqli_stmt_bind_param($st, 'i', $agId);
+                mysqli_stmt_execute($st);
+                mysqli_stmt_store_result($st);
+                $staffChat = mysqli_stmt_num_rows($st) > 0;
+                mysqli_stmt_close($st);
+                if (!$staffChat) $out = array_values(array_diff($out, ['repair_chat']));
+            }
+        }
         return array_values(array_unique($out));
     }
 

@@ -379,8 +379,11 @@ if ($action === 'create') {
     jexit(['success' => false, 'message' => 'insert failed']);
   }
 
+  // ผู้ดูแล + สิทธิ์ทุกระดับ: transaction เดียว (เร็วกว่า commit ทีละแถว และไม่บันทึกครึ่ง ๆ กลาง ๆ)
+  mysqli_begin_transaction($connect);
   sync_employers($connect, (int)$newId, $employers);
   foreach ($menusByRole as $role => $list) sync_permissions($connect, (int)$newId, $role, $list);
+  mysqli_commit($connect);
   ach_ensure_first_round($connect, (int)$newId, $ME);   // วันเริ่ม/สิ้นสุดที่กรอก => รอบสัญญาที่ 1
 
   jexit([
@@ -486,8 +489,11 @@ if ($action === 'update') {
 
   mysqli_stmt_close($stmt);
 
+  // ผู้ดูแล + สิทธิ์ทุกระดับ: transaction เดียว (เร็วกว่า commit ทีละแถว และไม่บันทึกครึ่ง ๆ กลาง ๆ)
+  mysqli_begin_transaction($connect);
   sync_employers($connect, $ag_id, $employers);
   foreach ($menusByRole as $role => $list) sync_permissions($connect, $ag_id, $role, $list);
+  mysqli_commit($connect);
   if (!$contractRows) ach_ensure_first_round($connect, $ag_id, $ME);   // เพิ่งใส่วันสัญญาครั้งแรก => รอบที่ 1
 
   jexit(['success' => true, 'message' => 'update ok']);
