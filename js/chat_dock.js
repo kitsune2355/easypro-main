@@ -9,7 +9,7 @@
  *   - เปลี่ยนหน้า => คอม: ย่อเหลือแถบหัว วางในช่องที่เว้นไว้ใต้กรอบเนื้อหา (กรอบหดลง ไม่ทับอะไร) · มือถือ: ซ่อน (จำแท็บไว้)
  *   - หน้าที่บอกระยะด้านล่าง (ChatHost.bottomInset เช่น แถบปุ่มบันทึกของใบงาน) => กล่องอยู่เหนือแถบนั้น
  *   - หน้าต่างยืนยัน (SweetAlert) ในหน้าเนื้อหาเปิด => กล่องหลบชั่วคราว
- *   - หน้าแชท / คู่มือ / การแสดงผล => ไม่แสดงกล่อง (แท็บยังอยู่)
+ *   - หน้าแชท => ไม่แสดงกล่อง (แท็บยังอยู่)
  *   - ต่ำกว่าเมนูด้านบน (แจ้งเตือน / ผู้ใช้) — เมนูเปิดทับกล่องได้
  *   - กด F5 => แท็บเดิมกลับมาเป็นแถบย่อ (sessionStorage แยกตามผู้ใช้/หน่วยงาน)
  *
@@ -17,7 +17,8 @@
  *   jobOpen(id)   => true เมื่อใบงานนี้เปิดอยู่ (ซ่อนปุ่ม "เปิดใบงาน")
  *   openJob(row)  => เปิดใบงานในหน้านั้นเลย (ไม่มี => ไปหน้าข้อมูลแจ้งซ่อม ?id=)
  *   bottomInset() => ความสูงแถบด้านล่างที่ห้ามบัง (px ของหน้านั้น)
- *   onSync()      => กล่องเปลี่ยนสถานะ (เช่น อัปเดตตัวเลขบนปุ่มแชท) }
+ *   onSync()      => กล่องเปลี่ยนสถานะ (เช่น อัปเดตตัวเลขบนปุ่มแชท)
+ *   followJob(prevId, row) => ผู้ใช้สลับแท็บขณะเปิดดูใบงานของแท็บเดิม — เปลี่ยนใบงานตาม (ถามก่อนถ้ายังไม่บันทึก) }
  *
  * หลายงานพร้อมกัน = แท็บ (ไม่จำกัด · เลื่อนซ้าย-ขวา) — แท็บที่ไม่ได้ดูอยู่ดึงจำนวนข้อความใหม่ทุก 10 วินาที ในคำขอเดียว (unread_many · ไม่นับว่าอ่านแล้ว)
  * ✕ ที่หัวกล่อง = ปิดทุกแท็บ · ✕ บนแท็บ = ปิดเฉพาะงานนั้น · Esc ขณะพิมพ์ = ปิดงานที่ดูอยู่ · "แชททั้งหมด" => หน้าเมนูแชท
@@ -30,7 +31,7 @@
   const CFG = window.CHAT_DOCK_CFG || {};
   const ON = !!CFG.on;
   const frame = CFG.frame ? document.getElementById(CFG.frame) : null;   // มี = กล่องอยู่ที่ main.php
-  const AWAY = ['chat.php', 'tutorial.php', 'display_settings.php'];      // หน้าที่ไม่แสดงกล่อง
+  const AWAY = ['chat.php'];   // หน้าที่ไม่แสดงกล่อง — หน้าแชทมีกล่องคุยของตัวเองอยู่แล้ว (คู่มือ / การแสดงผล ยังค้างแชทไว้ได้)
   const SK = frame && CFG.key ? 'chatDock:' + CFG.key : '';
   const isMob = () => matchMedia('(max-width: 767px)').matches;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -157,7 +158,7 @@ html.fs-scaled #chat_dock > *{zoom:var(--fs)}
       const x = e.target.closest('.cd-tx');
       if (x) { e.stopPropagation(); closeTab(x.closest('.cd-tab').dataset.id); return; }
       const t = e.target.closest('.cd-tab');
-      if (t) { activate(t.dataset.id); return; }
+      if (t) { switchTab(t.dataset.id); return; }
       const b = e.target.closest('[data-a]'); if (!b) return;
       const a = b.dataset.a;
       if (a === 'head') { if (minimized) restore(); return; }
@@ -303,6 +304,16 @@ html.fs-scaled #chat_dock > *{zoom:var(--fs)}
     renderTabs(); sync(); startPoll(); save();
     if (!minimized && matchMedia('(pointer:fine)').matches) setTimeout(() => chat && chat.focus(), 150);
   }
+  // ผู้ใช้กดสลับแท็บ — เปิดดูใบงานของแท็บเดิมอยู่ => ใบงานเปลี่ยนตามแท็บใหม่ (หน้าเป็นคนถามถ้ามีข้อมูลที่ยังไม่บันทึก)
+  //  ปิดแท็บแล้วสลับไปแท็บข้าง ๆ เอง => ใบงานไม่เปลี่ยน
+  function switchTab(id) {
+    const prev = act, h = host();
+    let follow = false;
+    try { follow = prev != null && !same(id, prev) && !!(h && h.followJob && h.jobOpen && h.jobOpen(prev)); } catch (e) {}
+    activate(id);
+    const c = cur();
+    if (follow && c) { try { h.followJob(prev, { id: c.id, rp_format: c.rp_format, name: c.name }); } catch (e) {} }
+  }
   function show() {
     const was = isOpen();
     el.classList.remove('hidden');
@@ -381,7 +392,7 @@ html.fs-scaled #chat_dock > *{zoom:var(--fs)}
   }
 
   // ===== หน้าในกรอบเปลี่ยน (main.php) =====
-  //  หน้าใหม่ => คอม: ย่อ (เว้นเปิดใบงานจากกล่อง) · มือถือ: ซ่อน · หน้าแชท/คู่มือ/การแสดงผล => ไม่แสดงกล่อง
+  //  หน้าใหม่ => คอม: ย่อ (เว้นเปิดใบงานจากกล่อง) · มือถือ: ซ่อน · หน้าแชท => ไม่แสดงกล่อง
   function onPage() {
     const f = hostFile(), changed = pageFile !== null && f !== pageFile;
     pageFile = f;
@@ -419,7 +430,15 @@ html.fs-scaled #chat_dock > *{zoom:var(--fs)}
       setIcons(); renderTabs(); sync(); apply(); startPoll();
     };
     if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
-    frame.addEventListener('load', onPage);
+    // หน้าใหม่พร้อมใช้ (DOM โหลดเสร็จ) => จัดกล่องทันที ไม่รอรูปในหน้าโหลดครบ (load ของหน้าที่มีรูปมาก เช่น คู่มือ มาช้าหลายวินาที)
+    let lastDoc = null;
+    const check = () => {
+      let d; try { d = frame.contentDocument; } catch (e) { return; }
+      if (!d || d === lastDoc || d.readyState === 'loading' || !d.body || d.location.href === 'about:blank') return;
+      lastDoc = d; onPage();
+    };
+    frame.addEventListener('load', check);
+    setInterval(check, 300);
   } else if (!frame) {
     if (document.body) watchDialogs(); else document.addEventListener('DOMContentLoaded', watchDialogs);
   }

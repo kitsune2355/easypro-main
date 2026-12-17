@@ -2271,6 +2271,9 @@ let CL = { keepUrls: [], newFiles: [] };
       document.getElementById('ud_subtitle').innerText = `เลขที่เอกสาร: ${row?.rp_format || '-'}`;
 
       fillFormFromRow(row);
+      // เพิ่งเติมข้อมูลจากใบงาน — ยังไม่นับว่าผู้ใช้แก้ (ดู UD.dirty ท้ายไฟล์)
+      if (UD._partsObs) UD._partsObs.takeRecords();
+      UD.dirty = false;
       switchDrawerTab(UD.mode);
       if (window.UDChat) UDChat.reset(row);
 
@@ -6502,8 +6505,33 @@ window.ChatHost = {
     const d = document.getElementById('ud_drawer'); if (!d || d.classList.contains('translate-x-full')) return 0;
     const ft = document.getElementById('ud_footer'); return ft ? ft.getBoundingClientRect().height : 0;
   },
-  onSync: () => { if (window.UDChat) UDChat.refreshBadge(); }
+  onSync: () => { if (window.UDChat) UDChat.refreshBadge(); },
+  // สลับแท็บแชทขณะเปิดดูใบงานของแท็บเดิม => ใบงานเปลี่ยนตาม · มีข้อมูลที่ยังไม่บันทึก => ถามก่อน (ค่าเริ่มต้น = อยู่ใบงานเดิม)
+  followJob: async (prevId, r) => {
+    if (!window.ChatHost.jobOpen(prevId)) return;
+    if (UD.dirty) {
+      const h = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+      const res = await Swal.fire({
+        icon: 'warning', title: 'ใบงานนี้ยังไม่ได้บันทึก',
+        html: 'ข้อมูลที่แก้ไว้ในใบงาน <b>' + h(UD.row.rp_format) + '</b> จะหาย<br>ถ้าเปลี่ยนไปดูใบงาน <b>' + h(r.rp_format) + '</b>',
+        showCancelButton: true, reverseButtons: true, focusCancel: true,
+        confirmButtonText: 'เปลี่ยนใบงาน (ไม่บันทึก)', cancelButtonText: 'อยู่ใบงานเดิม', confirmButtonColor: '#e11d48'
+      });
+      if (!res.isConfirmed) return;
+    }
+    openDrawer('edit', r);
+  }
 };
+// ใบงานมีข้อมูลที่ผู้ใช้กรอก/แก้แล้วยังไม่บันทึก (UD.dirty) — นับเฉพาะที่ผู้ใช้ทำเอง: พิมพ์ / เลือก / แนบไฟล์ / เพิ่ม-ลบอะไหล่
+(function () {
+  const dr = document.getElementById('ud_drawer'); if (!dr) return;
+  const mark = e => { if (e.isTrusted && UD.row) UD.dirty = true; };
+  dr.addEventListener('input', mark, true);
+  dr.addEventListener('change', mark, true);
+  if (window.jQuery) jQuery(dr).on('select2:select select2:unselect select2:clear', () => { if (UD.row) UD.dirty = true; });
+  const pw = document.getElementById('parts_wrap');
+  if (pw) { UD._partsObs = new MutationObserver(() => { if (UD.row) UD.dirty = true; }); UD._partsObs.observe(pw, { childList: true }); }
+})();
 </script>
 <script src="js/chat_dock.js?v=<?php echo @filemtime(__DIR__ . '/js/chat_dock.js') ?: time(); ?>"></script>
 <script>
