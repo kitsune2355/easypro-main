@@ -6419,11 +6419,13 @@ window.RepairEvaluationCenter = {
       const result = json.data || {};
       const failedCount =
         Number(result.failed_count || 0);
+      const sentCount =
+        Number(result.sent_count || 0);
 
       await Swal.fire({
-        icon: failedCount > 0 ? 'warning' : 'success',
+        icon: failedCount > 0 ? (sentCount > 0 ? 'warning' : 'error') : 'success',
         title: failedCount > 0
-          ? 'ส่งอีเมลสำเร็จบางส่วน'
+          ? (sentCount > 0 ? 'ส่งอีเมลสำเร็จบางส่วน' : 'ส่งอีเมลไม่สำเร็จ')
           : 'ส่งอีเมลเรียบร้อย',
         html: `
           <div class="text-sm">

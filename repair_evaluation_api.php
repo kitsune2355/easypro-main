@@ -1010,22 +1010,31 @@ function eval_send_mail(
         return false;
     }
 
+    // ตั้งค่า SMTP: หน้า ตั้งค่าข้อมูล → ตั้งค่าอีเมล (config_ctrl/mail_settings.php) — ยังไม่บันทึก => ค่าเดิมด้านบนของไฟล์นี้
+    require_once __DIR__ . '/config_ctrl/mail_settings.php';
+    $smtp = ms_get(isset($GLOBALS['connect']) ? $GLOBALS['connect'] : null, [
+        'host' => ZOHO_SMTP_HOST, 'port' => ZOHO_SMTP_PORT, 'secure' => 'tls',
+        'username' => ZOHO_SMTP_USER, 'password' => ZOHO_SMTP_PASS,
+        'from_email' => SENDER_EMAIL, 'from_name' => REPAIR_EVAL_FROM_NAME,
+    ]);
+    $smtpSecure = in_array($smtp['secure'], ['tls', 'ssl'], true) ? $smtp['secure'] : '';
+
     try {
         if ($mailerMode === 'namespaced') {
             $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
 
             $mail->CharSet = 'UTF-8';
             $mail->isSMTP();
-            $mail->SMTPAuth = true;
-            $mail->SMTPSecure = 'tls';
-            $mail->Host = ZOHO_SMTP_HOST;
-            $mail->Port = ZOHO_SMTP_PORT;
-            $mail->Username = ZOHO_SMTP_USER;
-            $mail->Password = ZOHO_SMTP_PASS;
+            $mail->SMTPAuth = $smtp['username'] !== '';
+            $mail->SMTPSecure = $smtpSecure;
+            $mail->Host = $smtp['host'];
+            $mail->Port = (int)$smtp['port'];
+            $mail->Username = $smtp['username'];
+            $mail->Password = $smtp['password'];
             $mail->Timeout = 30;
             $mail->SMTPKeepAlive = false;
 
-            $mail->setFrom(SENDER_EMAIL, REPAIR_EVAL_FROM_NAME);
+            $mail->setFrom($smtp['from_email'], $smtp['from_name']);
             $mail->addAddress($to);
             $mail->isHTML(true);
             $mail->Subject = $subject;
@@ -1049,17 +1058,17 @@ function eval_send_mail(
         $mail = new PHPMailer();
         $mail->IsSMTP();
         $mail->CharSet = 'utf-8';
-        $mail->SMTPAuth = true;
-        $mail->SMTPSecure = 'tls';
-        $mail->Host = ZOHO_SMTP_HOST;
-        $mail->Port = ZOHO_SMTP_PORT;
-        $mail->Username = ZOHO_SMTP_USER;
-        $mail->Password = ZOHO_SMTP_PASS;
+        $mail->SMTPAuth = $smtp['username'] !== '';
+        $mail->SMTPSecure = $smtpSecure;
+        $mail->Host = $smtp['host'];
+        $mail->Port = (int)$smtp['port'];
+        $mail->Username = $smtp['username'];
+        $mail->Password = $smtp['password'];
         $mail->Timeout = 30;
         $mail->SMTPKeepAlive = false;
 
-        $mail->From = SENDER_EMAIL;
-        $mail->FromName = REPAIR_EVAL_FROM_NAME;
+        $mail->From = $smtp['from_email'];
+        $mail->FromName = $smtp['from_name'];
         $mail->AddAddress($to);
         $mail->IsHTML(true);
         $mail->Subject = $subject;
@@ -1070,7 +1079,15 @@ function eval_send_mail(
             'UTF-8'
         ));
 
-        if ($mail->Send()) {
+        // PHPMailer รุ่นเก่า echo ข้อความ error ออกหน้าจอเอง (เช่น "SMTP Error: Could not authenticate.")
+        //  => ไปปนหน้า JSON ของ API ทำให้หน้าเว็บอ่านผลไม่ได้ · เก็บ output ทิ้ง (ข้อความ error ยังได้จาก ErrorInfo)
+        ob_start();
+        try {
+            $sent = $mail->Send();
+        } finally {
+            ob_end_clean();
+        }
+        if ($sent) {
             return true;
         }
 

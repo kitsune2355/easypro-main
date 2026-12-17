@@ -286,6 +286,8 @@ $systemLink =
 |
 */
 
+// ตั้งค่า SMTP: หน้า ตั้งค่าข้อมูล → ตั้งค่าอีเมล (config_ctrl/mail_settings.php) — ยังไม่บันทึก => ค่าเดิมด้านล่าง
+require_once __DIR__ . '/config_ctrl/mail_settings.php';
 $smtpUsername = defined('SMTP_USERNAME')
     ? SMTP_USERNAME
     : 'no-reply@proactivemanagement.co.th';
@@ -293,6 +295,14 @@ $smtpUsername = defined('SMTP_USERNAME')
 $smtpPassword = defined('SMTP_PASSWORD')
     ? SMTP_PASSWORD
     : 'Pass@x1pro';
+
+$smtp = ms_get(isset($connect) ? $connect : null, [
+    'host' => 'smtp.zoho.com', 'port' => 587, 'secure' => 'tls',
+    'username' => $smtpUsername, 'password' => $smtpPassword,
+    'from_email' => $smtpUsername, 'from_name' => 'Maintenance System',
+]);
+$smtpUsername = $smtp['username'];
+$smtpPassword = $smtp['password'];
 
 if ($smtpPassword === '') {
     respondJson($connect, 500, [
@@ -311,9 +321,9 @@ try {
     $mail->IsSMTP();
     $mail->SMTPAuth = true;
 
-    $mail->Host = 'smtp.zoho.com';
-    $mail->Port = 587;
-    $mail->SMTPSecure = 'tls';
+    $mail->Host = $smtp['host'];
+    $mail->Port = (int)$smtp['port'];
+    $mail->SMTPSecure = in_array($smtp['secure'], ['tls', 'ssl'], true) ? $smtp['secure'] : '';
 
     $mail->SMTPKeepAlive = true;
     $mail->Timeout = 30;
@@ -322,8 +332,8 @@ try {
     $mail->Password = $smtpPassword;
 
     $mail->SetFrom(
-        $smtpUsername,
-        'Maintenance System'
+        $smtp['from_email'],
+        $smtp['from_name']
     );
 
     foreach ($recipients as $recipient) {

@@ -1,3 +1,8 @@
+<?php
+@session_start();
+// ตั้งค่าระบบส่วนกลาง (เช่น อีเมล SMTP) แสดงเฉพาะ Super Admin
+$setIsSuper = (($_SESSION['sess_user_level_es'] ?? '') === 'super_admin') && empty($_SESSION['is_qr_user']);
+?>
 <!DOCTYPE html>
 <html lang="th">
 <head>
@@ -238,7 +243,17 @@
                     { label: "ผู้ประเมิน PM", href: "settings_pm_evaluators.php", id: "pm_evaluators" },
                     { label: "ผู้ตรวจรับ PM", href: "settings_pm_approvers.php", id: "pm_approvers" },
                 ]
+            },
+            <?php if ($setIsSuper) { ?>
+            {
+                category: "ระบบ (Super Admin)",
+                id: "system_setup",
+                icon: "mail",
+                items: [
+                    { label: "ตั้งค่าอีเมล (SMTP)", href: "settings_mail.php", id: "mail" },
+                ]
             }
+            <?php } ?>
         ];
 
         // --- 2. Element References ---
