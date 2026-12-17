@@ -44,7 +44,7 @@ include_once "config_ctrl/checksession.php";
 
     <!-- สูงพอดีจอ: กล่องตัวอย่างยืดเต็มที่ว่าง ข้อความตัวอย่างอยู่กลาง (จอเตี้ย => เลื่อนหน้าแทน) -->
     <main class="p-4 flex-1 flex flex-col">
-        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex-1 flex flex-col">
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex-1 flex flex-col">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 class="font-semibold text-slate-800 flex items-center gap-2"><i data-lucide="a-large-small" class="w-5 h-5 text-sky-700"></i>ขนาดตัวอักษร</h2>
@@ -55,14 +55,15 @@ include_once "config_ctrl/checksession.php";
                 </button>
             </div>
 
-            <div class="mt-6 flex items-center gap-3 sm:gap-4">
-                <button type="button" id="fsMinus" title="เล็กลง" class="w-10 h-10 flex-none rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center"><span class="text-[13px] font-semibold">ก-</span></button>
-                <div class="flex-1 min-w-0">
+            <!-- จอแคบ: 2 แถว [ก-] [ค่า] [ก+] / แถบเลื่อนเต็มความกว้าง · จอกว้าง: แถวเดียว [ก-] [แถบเลื่อน] [ก+] [ค่า] -->
+            <div class="mt-6 flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4">
+                <button type="button" id="fsMinus" title="เล็กลง" class="order-1 w-10 h-10 flex-none rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center"><span class="text-[13px] font-semibold">ก-</span></button>
+                <div class="order-4 w-full px-1 sm:px-0 sm:order-2 sm:w-auto sm:flex-1 min-w-0">
                     <input id="fsRange" type="range" min="80" max="150" step="5" value="100" aria-label="ขนาดตัวอักษร (เปอร์เซ็นต์)">
-                    <div class="relative mt-1.5 h-4 text-[11px] text-slate-400"><span class="absolute left-0">80%</span><span class="absolute -translate-x-1/2" style="left:28.57%">100%</span><span class="absolute -translate-x-1/2" style="left:64.29%">125%</span><span class="absolute right-0">150%</span></div>
+                    <div id="fsTicks" class="relative mt-1.5 h-4 text-[11px] text-slate-400"></div>
                 </div>
-                <button type="button" id="fsPlus" title="ใหญ่ขึ้น" class="w-10 h-10 flex-none rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center"><span class="text-[17px] font-semibold">ก+</span></button>
-                <div class="w-20 flex-none text-center rounded-xl bg-sky-50 border border-sky-200 py-1.5">
+                <button type="button" id="fsPlus" title="ใหญ่ขึ้น" class="order-3 w-10 h-10 flex-none rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center"><span class="text-[17px] font-semibold">ก+</span></button>
+                <div class="order-2 flex-1 sm:order-4 sm:flex-none sm:w-20 text-center rounded-xl bg-sky-50 border border-sky-200 py-1.5">
                     <div id="fsValue" class="text-lg font-bold text-sky-700 leading-tight">100%</div>
                     <div id="fsName" class="text-[11px] text-sky-700/80">ปกติ</div>
                 </div>
@@ -71,11 +72,12 @@ include_once "config_ctrl/checksession.php";
                 <span class="text-[12px] text-slate-400 mr-1">ขนาดที่ใช้บ่อย:</span>
             </div>
 
-            <div class="mt-6 rounded-xl bg-slate-50 border border-slate-200 p-4 flex-1 flex flex-col min-h-[8rem]">
+            <div class="mt-6 rounded-xl bg-slate-50 border border-slate-200 p-2.5 sm:p-4 sm:flex-1 flex flex-col sm:min-h-[8rem]">
                 <div class="text-[12px] font-semibold uppercase tracking-wide text-slate-400 mb-2">ตัวอย่าง</div>
                 <!-- หน้าจอจำลองแบบหน้า งาน PM ที่ต้องทำ — ทั้งกล่องขยายตามขนาดที่เลือก (zoom) -->
-                <!-- ชั้น absolute: หน้าจอจำลองไม่ดันความสูงหน้า => หน้าพอดีจอ ส่วนที่เกินกล่องถูกตัด -->
-                <div class="relative flex-1 min-h-0"><div class="absolute inset-0 overflow-hidden flex justify-center items-start pt-1">
+                <!-- จอกว้าง: ชั้น absolute — หน้าจอจำลองไม่ดันความสูงหน้า => หน้าพอดีจอ ส่วนที่เกินกล่องถูกตัด
+                     จอแคบ (มือถือ): สูงตามเนื้อหา แล้วเลื่อนหน้าแทน (เดิมเหลือที่ว่างน้อย ตัวอย่างโดนตัดจนอ่านไม่ได้) -->
+                <div class="relative sm:flex-1 sm:min-h-0"><div class="sm:absolute sm:inset-0 overflow-hidden flex justify-center items-start pt-1">
                 <div id="fsPreview" class="w-full max-w-3xl rounded-xl border border-slate-200 bg-[#f0f4f8] shadow-sm overflow-hidden pointer-events-none select-none" aria-hidden="true">
                     <div class="flex items-center gap-3 bg-white px-4 py-3 border-b border-slate-200">
                         <div class="p-2 bg-[#006b9f] rounded-lg text-white"><i data-lucide="notebook-pen" class="w-5 h-5"></i></div>
@@ -95,15 +97,15 @@ include_once "config_ctrl/checksession.php";
                             <div class="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-[13px] text-slate-400"><i data-lucide="search" class="w-4 h-4"></i>ค้นหาเครื่อง / รหัส / สถานที่ / เช็คชีต</div>
                         </div>
                         <div class="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100">
-                            <div class="flex items-center gap-3 px-4 py-2.5">
-                                <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 sm:px-4 py-2.5">
+                                <div class="min-w-[11rem] flex-1">
                                     <div class="flex flex-wrap items-center gap-2"><b class="text-[14px] text-slate-800">เครื่องปรับอากาศ ห้องประชุม</b><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 text-red-600 text-[11px] font-semibold"><i data-lucide="triangle-alert" class="w-3 h-3"></i>เลยกำหนด · อ. 8 ต.ค.</span></div>
                                     <div class="text-[12px] text-slate-500 flex flex-wrap items-center gap-x-1.5"><span>AC-301</span>·<span>เครื่องปรับอากาศ</span>·<i data-lucide="map-pin" class="w-3 h-3"></i><span>อาคาร A / ชั้น 3</span></div>
                                 </div>
                                 <span class="flex-none inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200 text-[#006b9f] text-[13px] font-semibold"><i data-lucide="external-link" class="w-4 h-4"></i>เปิดใบงาน</span>
                             </div>
-                            <div class="flex items-center gap-3 px-4 py-2.5">
-                                <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 sm:px-4 py-2.5">
+                                <div class="min-w-[11rem] flex-1">
                                     <div class="flex flex-wrap items-center gap-2"><b class="text-[14px] text-slate-800">ปั๊มน้ำดี No.1</b><span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold">ทำแล้ว 10:30 น.</span></div>
                                     <div class="text-[12px] text-slate-500 flex flex-wrap items-center gap-x-1.5"><span>PU-B101</span>·<span>ปั๊มน้ำ</span>·<i data-lucide="map-pin" class="w-3 h-3"></i><span>อาคาร B / ห้องปั๊ม</span></div>
                                 </div>
@@ -129,9 +131,11 @@ include_once "config_ctrl/checksession.php";
 <script>
 const KEY = 'easypro_font_scale';
 const PRESETS = [{ z: 0.9, label: 'เล็ก' }, { z: 1, label: 'ปกติ' }, { z: 1.15, label: 'ใหญ่' }, { z: 1.3, label: 'ใหญ่มาก' }];
-const MIN = 0.8, MAX = 1.5, STEP = 0.05;
+const MIN = 0.8, STEP = 0.05;
 const $ = id => document.getElementById(id);
 const host = (window.parent && window.parent !== window && typeof window.parent.applyFontScale === 'function') ? window.parent : null;
+// เพดานตามความกว้างจอของเครื่องนี้ (main.php / main2.php: fontScaleCap) — จอแคบซูมมากจะล้นจอ
+const MAX = host && typeof host.fontScaleCap === 'function' ? host.fontScaleCap() : 1.5;
 const round = z => Math.round(Math.min(MAX, Math.max(MIN, z)) * 100) / 100;
 
 function current() {
@@ -162,8 +166,20 @@ function apply(z) {
     show(z, z);
 }
 
-$('fsPresets').insertAdjacentHTML('beforeend', PRESETS.map(p =>
-    `<button type="button" data-z="${p.z}" class="fs-chip rounded-full border border-slate-200 bg-white hover:border-sky-300 px-3 py-1 text-[13px] text-slate-600">${p.label} ${Math.round(p.z * 100)}%</button>`).join(''));
+$('fsRange').max = Math.round(MAX * 100);
+// ป้ายตัวเลขใต้แถบเลื่อน ตามช่วงของเครื่องนี้ (80% → เพดาน)
+(function () {
+    const hi = Math.round(MAX * 100), vals = [80, 100].concat(hi >= 140 ? [125] : []).concat(hi > 105 ? [hi] : []);
+    $('fsTicks').innerHTML = vals.map((v, i) => i === 0 ? '<span class="absolute left-0">80%</span>'
+        : v === hi ? '<span class="absolute right-0">' + hi + '%</span>'
+        : '<span class="absolute -translate-x-1/2" style="left:' + ((v - 80) / (hi - 80) * 100) + '%">' + v + '%</span>').join('');
+})();
+$('fsPresets').insertAdjacentHTML('beforeend', PRESETS.map(p => p.z > MAX + 0.001
+    ? `<button type="button" disabled title="จอของเครื่องนี้แคบเกินไปสำหรับขนาดนี้" class="rounded-full border border-slate-100 bg-slate-50 px-3 py-1 text-[13px] text-slate-300 cursor-not-allowed">${p.label} ${Math.round(p.z * 100)}%</button>`
+    : `<button type="button" data-z="${p.z}" class="fs-chip rounded-full border border-slate-200 bg-white hover:border-sky-300 px-3 py-1 text-[13px] text-slate-600">${p.label} ${Math.round(p.z * 100)}%</button>`).join(''));
+if (MAX < 1.5) {
+    $('fsPresets').insertAdjacentHTML('afterend', `<p class="mt-2 text-[12px] text-amber-700 flex items-start gap-1.5"><i data-lucide="smartphone" class="w-3.5 h-3.5 mt-0.5 flex-none"></i><span>จอของเครื่องนี้ปรับได้สูงสุด <b>${Math.round(MAX * 100)}%</b> — ใหญ่กว่านี้หน้าจะล้นจอ (แท็บเล็ต/คอมพิวเตอร์ปรับได้ถึง 150%)</span></p>`);
+}
 $('fsPresets').addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (b) apply(parseFloat(b.dataset.z)); });
 $('fsRange').addEventListener('input', e => show(e.target.value / 100));
 $('fsRange').addEventListener('change', e => apply(e.target.value / 100));
