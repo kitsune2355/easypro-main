@@ -87,20 +87,22 @@ $e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
       </div>
       <div>
         <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="f-username">ชื่อผู้ใช้ (ใช้เข้าสู่ระบบ)</label>
-        <input id="f-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required placeholder="a-z, 0-9, จุด, ขีด · 4–20 ตัว"
+        <input id="f-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required placeholder="เช่น somchai.j" aria-describedby="h-username"
           class="w-full h-12 px-4 rounded-xl bg-slate-50 border border-slate-200 text-base focus:outline-none focus:ring-2 focus:ring-[#006B9F]/20 focus:border-[#006B9F] focus:bg-white">
+        <p id="h-username" class="mt-1 text-xs text-slate-500">ภาษาอังกฤษหรือตัวเลข 4–20 ตัว ไม่เว้นวรรค (ใช้ . - _ ได้)</p>
         <p class="err hidden mt-1 text-xs text-rose-600" data-for="username"></p>
       </div>
       <div>
         <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="f-password">รหัสผ่าน</label>
         <div class="relative">
-          <input id="f-password" name="password" type="password" autocomplete="new-password" maxlength="72" required placeholder="อย่างน้อย 6 ตัวอักษร"
+          <input id="f-password" name="password" type="password" autocomplete="new-password" maxlength="72" required aria-describedby="h-password"
             class="w-full h-12 pl-4 pr-16 rounded-xl bg-slate-50 border border-slate-200 text-base focus:outline-none focus:ring-2 focus:ring-[#006B9F]/20 focus:border-[#006B9F] focus:bg-white">
           <button type="button" data-pw="f-password" class="pw-toggle absolute inset-y-0 right-0 px-4 text-slate-400 hover:text-slate-600" aria-label="แสดงรหัสผ่าน" title="แสดงรหัสผ่าน">
             <svg class="eye-on" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
             <svg class="eye-off hidden" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
           </button>
         </div>
+        <p id="h-password" class="mt-1 text-xs text-slate-500">อย่างน้อย 6 ตัวอักษร</p>
         <p class="err hidden mt-1 text-xs text-rose-600" data-for="password"></p>
       </div>
       <div>
@@ -177,7 +179,7 @@ $e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
     if (!d.fname.trim()) return ['กรุณากรอกชื่อ', 'fname'];
     if (!d.lname.trim()) return ['กรุณากรอกนามสกุล', 'lname'];
     if (!/^0\d{8,9}$/.test(d.tel)) return ['เบอร์โทรไม่ถูกต้อง (ตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0)', 'tel'];
-    if (!/^[A-Za-z0-9._-]{4,20}$/.test(d.username)) return ['ชื่อผู้ใช้ใช้ได้เฉพาะ a-z, 0-9, จุด, ขีด ยาว 4–20 ตัว', 'username'];
+    if (!/^[A-Za-z0-9._-]{4,20}$/.test(d.username)) return ['ชื่อผู้ใช้ใช้ได้เฉพาะภาษาอังกฤษ ตัวเลข และ . - _ ยาว 4–20 ตัว ไม่เว้นวรรค', 'username'];
     if (d.password.length < 6) return ['รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร', 'password'];
     if (d.password !== d.password2) return ['ยืนยันรหัสผ่านไม่ตรงกัน', 'password2'];
     return null;

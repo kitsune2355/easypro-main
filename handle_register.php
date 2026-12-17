@@ -50,7 +50,7 @@ if (mb_strlen($fname) > 100) rg_fail('ชื่อยาวเกินไป (�
 if ($lname === '') rg_fail('กรุณากรอกนามสกุล', 'lname');
 if (mb_strlen($lname) > 100) rg_fail('นามสกุลยาวเกินไป (ไม่เกิน 100 ตัวอักษร)', 'lname');
 if (!preg_match('/^0\d{8,9}$/', $tel)) rg_fail('เบอร์โทรไม่ถูกต้อง (ตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0)', 'tel');
-if (!preg_match('/^[A-Za-z0-9._-]{4,20}$/', $username)) rg_fail('ชื่อผู้ใช้ใช้ได้เฉพาะ a-z, 0-9, จุด, ขีด ยาว 4–20 ตัว', 'username');
+if (!preg_match('/^[A-Za-z0-9._-]{4,20}$/', $username)) rg_fail('ชื่อผู้ใช้ใช้ได้เฉพาะภาษาอังกฤษ ตัวเลข และ . - _ ยาว 4–20 ตัว ไม่เว้นวรรค', 'username');
 if (strlen($password) < 6) rg_fail('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร', 'password');
 if (strlen($password) > 72) rg_fail('รหัสผ่านยาวเกินไป (ไม่เกิน 72 ตัวอักษร)', 'password');
 if ($password !== $password2) rg_fail('ยืนยันรหัสผ่านไม่ตรงกัน', 'password2');
