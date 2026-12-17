@@ -533,6 +533,14 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
     </div>
 </div>
 
+<?php
+// กล่องแชทงานซ่อม (js/chat_dock.js) — อยู่ที่กรอบนอกนี้ ค้างข้ามหน้า · หน่วยงานเปิดแชทให้ระดับผู้ใช้นี้ (เหมือนปุ่มแชทในหน้าข้อมูลแจ้งซ่อม)
+$cdOn = !empty($connect) && function_exists('ur_chat_on') && ur_chat_on($connect, (int)($sess_user_agency_es ?? 0), (string)($_SESSION['sess_user_level_es'] ?? ''));
+$cdKey = (string)($_SESSION['sess_user_id_es'] ?? '') . ':' . (int)($sess_user_agency_es ?? 0);
+?>
+<script>window.CHAT_DOCK_CFG = { on: <?php echo $cdOn ? 'true' : 'false'; ?>, key: <?php echo json_encode($cdKey); ?>, frame: 'content-iframe' };</script>
+<script src="js/repair_chat.js?v=<?php echo @filemtime(__DIR__ . '/js/repair_chat.js') ?: time(); ?>"></script>
+<script src="js/chat_dock.js?v=<?php echo @filemtime(__DIR__ . '/js/chat_dock.js') ?: time(); ?>"></script>
 <script>
 const rolePerms = <?php echo json_encode($rolePerms); ?>;
 const currentUserRole = '<?php echo $_SESSION['sess_user_level_es']; ?>';

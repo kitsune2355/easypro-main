@@ -5593,8 +5593,8 @@ window.addEventListener('easypro-push', (e) => {
 
 
 
-  <!-- FOOTER (ปุ่ม Save ย้ายมาด้านล่างแล้ว + อยู่ตลอด) -->
-  <div class="px-6 py-3 bg-white border-t border-slate-200 flex items-center justify-between">
+  <!-- FOOTER (ปุ่ม Save ย้ายมาด้านล่างแล้ว + อยู่ตลอด) · กล่องแชทอยู่เหนือแถบนี้ (ChatHost.bottomInset) -->
+  <div id="ud_footer" class="px-6 py-3 bg-white border-t border-slate-200 flex items-center justify-between">
     <button type="button" onClick="closeDrawer()"
       class="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 transition">
       ปิด
@@ -6491,275 +6491,22 @@ window.RepairEvaluationCenter = {
 <script src="js/repair_chat.js?v=<?php echo @filemtime(__DIR__ . '/js/repair_chat.js') ?: time(); ?>"></script>
 <script>
 /* แชทงานซ่อม — กล่องเดียวใช้ทุกจุด: ปุ่มแชทในรายการงาน · ปุ่มแชทในใบงาน · แจ้งเตือน (…?id=X&chat=1)
-   คอม (≥768px): กล่องลอยมุมขวาล่างแบบ Messenger — ทำงานในใบงานต่อได้ขณะเปิดแชท · ย่อเหลือแถบหัว / ขยาย
-   มือถือ: เต็มจอ · ปุ่ม ‹ หรือปัดกลับของเครื่อง = ซ่อนแชทกลับหน้าเดิม (แท็บยังอยู่)
-   หลายงานพร้อมกัน = แท็บ (ไม่จำกัด · แถบแท็บเลื่อนซ้าย-ขวา) — แท็บที่ไม่ได้ดูอยู่ดึงจำนวนข้อความใหม่ทุก 10 วินาที ในคำขอเดียว (unread_many · ไม่นับว่าอ่านแล้ว)
-   ✕ ที่หัวกล่อง = ปิดกล่องแชท (ทุกแท็บ) · ✕ บนแท็บ = ปิดเฉพาะงานนั้น (เหลือแท็บอื่นจะสลับไป) · "แชททั้งหมด" => หน้าเมนูแชท */
-window.ChatDock = (function () {
-  const ON = <?php echo $udChatOn ? 'true' : 'false'; ?>;
-  const isMob = () => matchMedia('(max-width: 767px)').matches;
-  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const frameMax = on => { try { if (window.parent !== window && typeof parent.setFrameMax === 'function') parent.setFrameMax(on); } catch (e) {} };
-  const same = (a, b) => String(a) === String(b);
-  let el = null, box = null, tabs = [], act = null, chat = null, minimized = false, pushed = false, timer = null;
-  const cur = () => tabs.find(t => same(t.id, act)) || null;
-
-  function build() {
-    const st = document.createElement('style');
-    st.textContent = `
-#chat_dock{position:fixed;z-index:10001;background:#fff;display:flex;flex-direction:column}
-#chat_dock.hidden{display:none}
-#chat_dock .cd-ib{width:30px;height:30px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:#64748b}
-#chat_dock .cd-ib:hover{background:#f1f5f9;color:#0f172a}
-#chat_dock .cd-mob{display:none}
-#chat_dock .cd-ic{display:inline-flex}
-#chat_dock .cd-unread{display:none;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#f43f5e;color:#fff;font-size:10px;font-weight:700;line-height:18px;text-align:center}
-#chat_dock.min .cd-unread.on{display:inline-block}
-#chat_dock .cd-tabs{display:none;align-items:center;gap:2px;padding:6px 6px 6px 8px;border-bottom:1px solid #e2e8f0;background:#f8fafc;flex:none;min-width:0}
-#chat_dock .cd-tl{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;scroll-behavior:smooth;overscroll-behavior-x:contain}
-#chat_dock .cd-tl::-webkit-scrollbar{display:none}
-#chat_dock .cd-arr{display:none;flex:none;width:24px;height:28px;align-items:center;justify-content:center;border-radius:8px;color:#475569}
-#chat_dock .cd-arr:hover:not(:disabled){background:#e2e8f0;color:#0f172a}
-#chat_dock .cd-arr:disabled{opacity:.25;cursor:default}
-#chat_dock .cd-tabs.ovf .cd-arr{display:inline-flex}
-#chat_dock.multi .cd-tabs{display:flex}
-#chat_dock .cd-tab{flex:none;display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 4px 0 10px;border-radius:99px;border:1px solid #e2e8f0;background:#fff;font-size:12px;font-weight:600;color:#475569;cursor:pointer;white-space:nowrap}
-#chat_dock .cd-tab.on{background:#0284c7;border-color:#0284c7;color:#fff}
-#chat_dock .cd-tab .cd-tn{min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:#f43f5e;color:#fff;font-size:10px;line-height:16px;text-align:center}
-#chat_dock .cd-tab .cd-tx{width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;border-radius:99px;opacity:.6}
-#chat_dock .cd-tab .cd-tx:hover{opacity:1;background:rgba(15,23,42,.08)}
-#chat_dock .cd-tab.on .cd-tx:hover{background:rgba(255,255,255,.2)}
-#chat_dock .cd-all{flex:none;font-size:12px;font-weight:600;color:#0369a1;padding:0 6px;height:28px;display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
-#chat_dock .cd-all:hover{text-decoration:underline}
-#chat_dock .cd-foot{flex:none;display:flex;justify-content:flex-end;padding:0 12px 6px;background:#f8fafc}
-#chat_dock.multi .cd-foot{display:none}
-@media (min-width:768px){
-  #chat_dock{right:20px;bottom:0;width:380px;height:min(540px,calc(100vh - 16px));border:1px solid #e2e8f0;border-bottom:0;border-radius:14px 14px 0 0;box-shadow:0 10px 40px rgba(15,23,42,.30)}
-  #chat_dock.big{width:min(500px,calc(100vw - 40px));height:calc(100vh - 16px)}
-  #chat_dock.min{height:auto}
-  #chat_dock.min .cd-body,#chat_dock.min .cd-tabs,#chat_dock.min .cd-foot{display:none}
-  #chat_dock.min .cd-head{cursor:pointer}
-  #chat_dock.min [data-a="big"]{display:none}
-}
-@media (max-width:767px){
-  #chat_dock{inset:0}
-  #chat_dock .cd-mob{display:inline-flex}
-  #chat_dock .cd-desk{display:none}
-}`;
-    document.head.appendChild(st);
-    el = document.createElement('div');
-    el.id = 'chat_dock';
-    el.className = 'hidden';
-    el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-label', 'แชท');
-    el.innerHTML = `
-      <!-- หัวกล่อง (กะทัดรัด): เลขที่ใบงาน + ผู้แจ้ง · ปุ่มไอคอน เปิดใบงาน / ขยาย / ย่อ / ปิด -->
-      <div class="cd-head shrink-0 flex items-center gap-0.5 pl-3 pr-1 py-1.5 border-b border-slate-200" data-a="head">
-        <button type="button" class="cd-ib cd-mob -ml-2 mr-0.5" data-a="back" aria-label="กลับ" title="กลับ"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
-        <i data-lucide="messages-square" class="cd-desk w-4 h-4 mr-1.5 shrink-0 text-sky-600"></i>
-        <div class="min-w-0 flex-1 leading-tight">
-          <div class="flex items-center gap-1.5 min-w-0"><span class="cd-title text-[13px] font-bold text-slate-800 truncate">แชท</span><span class="cd-unread shrink-0"></span></div>
-          <div class="cd-sub text-[11px] text-slate-500 truncate"></div>
-        </div>
-        <button type="button" class="cd-job cd-ib" data-a="job" title="เปิดใบงาน" aria-label="เปิดใบงาน"><i data-lucide="panel-right-open" class="w-4 h-4"></i></button>
-        <button type="button" class="cd-ib cd-desk" data-a="big" title="ขยาย" aria-label="ขยาย"><i data-lucide="maximize-2" class="w-4 h-4"></i></button>
-        <button type="button" class="cd-ib cd-desk" data-a="min" title="ย่อ" aria-label="ย่อ"><i data-lucide="minus" class="w-4 h-4"></i></button>
-        <button type="button" class="cd-ib cd-desk" data-a="close" title="ปิดแชท" aria-label="ปิดแชท"><i data-lucide="x" class="w-4 h-4"></i></button>
-      </div>
-      <div class="cd-tabs">
-        <button type="button" class="cd-arr" data-dir="-1" title="แท็บก่อนหน้า" aria-label="แท็บก่อนหน้า"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
-        <div class="cd-tl" role="tablist" aria-label="แชทที่เปิดอยู่"></div>
-        <button type="button" class="cd-arr" data-dir="1" title="แท็บถัดไป" aria-label="แท็บถัดไป"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
-        <button type="button" class="cd-all" data-a="all">แชททั้งหมด <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i></button>
-      </div>
-      <div class="cd-body flex-1 min-h-0 flex flex-col p-3 pb-1 bg-slate-50"></div>
-      <div class="cd-foot"><button type="button" class="cd-all" data-a="all">แชททั้งหมด <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i></button></div>`;
-    document.body.appendChild(el);
-    box = el.querySelector('.cd-body');
-    // แท็บเกินความกว้าง: ลูกศร ‹ › · ล้อเมาส์ (ขึ้น-ลง => ซ้าย-ขวา) · ปัดนิ้ว (มือถือ/ทัชแพดเลื่อนได้อยู่แล้ว)
-    const tabsBar = el.querySelector('.cd-tabs');
-    tabsBar.addEventListener('wheel', e => {
-      const tl = tabsBar.querySelector('.cd-tl'); if (!tl || tl.scrollWidth <= tl.clientWidth) return;
-      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); tl.style.scrollBehavior = 'auto'; tl.scrollLeft += e.deltaY; tl.style.scrollBehavior = ''; }
-    }, { passive: false });
-    tabsBar.addEventListener('scroll', updArrows, true);
-    window.addEventListener('resize', updArrows);
-    el.addEventListener('click', e => {
-      const ar = e.target.closest('.cd-arr');
-      if (ar) { e.stopPropagation(); const tl = tabsBar.querySelector('.cd-tl'); tl.scrollBy({ left: (+ar.dataset.dir) * Math.max(120, tl.clientWidth * 0.7), behavior: 'smooth' }); return; }
-      const x = e.target.closest('.cd-tx');
-      if (x) { e.stopPropagation(); closeTab(x.closest('.cd-tab').dataset.id); return; }
-      const t = e.target.closest('.cd-tab');
-      if (t) { activate(t.dataset.id); return; }
-      const b = e.target.closest('[data-a]'); if (!b) return;
-      const a = b.dataset.a;
-      if (a === 'head') { if (minimized) restore(); return; }
-      e.stopPropagation();
-      if (a === 'back') hide();
-      else if (a === 'close') close();   // ทุกแท็บ — ปิดทีละงานใช้ ✕ บนแท็บ
-      else if (a === 'min') minimized ? restore() : minimize();
-      else if (a === 'big') { el.classList.toggle('big'); setIcons(); updArrows(); }
-      else if (a === 'job') openJob();
-      else if (a === 'all') openAll();
-    });
-    // Esc ขณะอยู่ในกล่องแชท => ปิดแชทงานที่ดูอยู่ (ไม่ปิดใบงานด้านหลัง)
-    document.addEventListener('keydown', e => {
-      if (e.key !== 'Escape' || !isOpen() || !el.contains(document.activeElement)) return;
-      e.stopImmediatePropagation(); e.preventDefault();
-      if (isMob()) hide(); else if (act != null) closeTab(act);
-    }, true);
-    // มือถือ: ปุ่มย้อนกลับของเครื่อง/ปัดกลับ => ซ่อนแชท
-    window.addEventListener('popstate', () => { if (pushed) { pushed = false; if (isOpen()) hide(true); } });
-  }
-  function setIcons() {
-    const big = el.classList.contains('big');
-    const bb = el.querySelector('[data-a="big"]'), mb = el.querySelector('[data-a="min"]');
-    bb.innerHTML = `<i data-lucide="${big ? 'minimize-2' : 'maximize-2'}" class="w-4 h-4"></i>`; bb.title = big ? 'ย่อขนาด' : 'ขยาย';
-    mb.innerHTML = `<i data-lucide="${minimized ? 'chevron-up' : 'minus'}" class="w-4 h-4"></i>`; mb.title = minimized ? 'เปิดกล่องแชท' : 'ย่อ';
-    if (window.lucide) lucide.createIcons();
-  }
-  const isOpen = () => !!(el && !el.classList.contains('hidden'));
-  const drawerOpen = () => { const d = document.getElementById('ud_drawer'); return !!(d && !d.classList.contains('translate-x-full')); };
-  const showingJob = () => { const c = cur(); return drawerOpen() && c && typeof UD !== 'undefined' && UD.row && same(UD.row.id, c.id); };
-  const short = t => (t.rp_format || ('#' + t.id)).replace(/^.*-(\d+-\d+)$/, '$1');   // DM-6912-9002 => 6912-9002
-  function renderTabs() {
-    el.classList.toggle('multi', tabs.length > 1);
-    const xb = el.querySelector('[data-a="close"]'); if (xb) { xb.title = tabs.length > 1 ? 'ปิดแชททั้งหมด (' + tabs.length + ' งาน)' : 'ปิดแชท'; xb.setAttribute('aria-label', xb.title); }
-    const tl = el.querySelector('.cd-tl');
-    tl.innerHTML = tabs.map(t => `
-      <div class="cd-tab${same(t.id, act) ? ' on' : ''}" data-id="${esc(t.id)}" role="tab" aria-selected="${same(t.id, act)}" title="${esc(t.rp_format)}${t.name ? ' · ' + esc(t.name) : ''}">
-        <span>${esc(short(t))}</span>${t.unread > 0 && !same(t.id, act) ? `<span class="cd-tn">${t.unread > 99 ? '99+' : t.unread}</span>` : ''}
-        <span class="cd-tx" title="ปิดแชทนี้" aria-label="ปิดแชทนี้"><i data-lucide="x" class="w-3 h-3"></i></span>
-      </div>`).join('');
-    const total = tabs.reduce((s, t) => s + (minimized || !same(t.id, act) ? (t.unread || 0) : 0), 0);
-    const u = el.querySelector('.cd-unread'); u.textContent = total > 99 ? '99+' : String(total); u.classList.toggle('on', total > 0);
-    if (window.lucide) lucide.createIcons();
-    updArrows();
-    const on = el.querySelector('.cd-tab.on');
-    if (on) { if (on.offsetLeft < tl.scrollLeft || on.offsetLeft + on.offsetWidth > tl.scrollLeft + tl.clientWidth) tl.scrollLeft = on.offsetLeft - 8; }
-  }
-  // ลูกศรแสดงเมื่อแท็บล้น · จางเมื่อสุดทางซ้าย/ขวาแล้ว
-  function updArrows() {
-    if (!el) return;
-    const bar = el.querySelector('.cd-tabs'), tl = bar && bar.querySelector('.cd-tl'); if (!tl) return;
-    const ovf = tl.scrollWidth > tl.clientWidth + 1;
-    bar.classList.toggle('ovf', ovf);
-    const [pv, nx] = bar.querySelectorAll('.cd-arr');
-    if (pv) pv.disabled = !ovf || tl.scrollLeft <= 1;
-    if (nx) nx.disabled = !ovf || tl.scrollLeft + tl.clientWidth >= tl.scrollWidth - 1;
-  }
-  function sync() {   // ปุ่ม "เปิดใบงาน" แสดงเมื่อใบงานของแชทที่ดูอยู่ยังไม่ได้เปิด
-    if (!el) return;
-    const c = cur();
-    el.querySelector('.cd-title').textContent = c && c.rp_format ? c.rp_format : 'แชท';
-    el.querySelector('.cd-sub').textContent = c ? (c.name ? 'ผู้แจ้ง ' + c.name : 'แชทกับผู้แจ้ง') : '';
-    el.querySelector('.cd-job').style.display = !c || showingJob() ? 'none' : '';
-    if (window.UDChat) UDChat.refreshBadge();
-  }
-  function mount() {
-    const c = cur(); if (chat || !c) return;
-    chat = RepairChat.mount(box, { id: c.id, as: 'staff', onLoad: () => { try { if (window.parent.refreshChatBadge) window.parent.refreshChatBadge(); } catch (e) {} } });
-  }
-  function unmount() { if (chat) { chat.destroy(); chat = null; } if (box) box.innerHTML = ''; }
-  // จำนวนข้อความใหม่ของแท็บที่ไม่ได้ดูอยู่ (ย่ออยู่ = ทุกแท็บ)
-  async function pollUnread() {
-    const list = tabs.filter(t => minimized || !same(t.id, act));
-    for (let i = 0; i < list.length; i += 100) {   // API รับครั้งละ ≤ 100 ใบ
-      const part = list.slice(i, i + 100);
-      try {
-        const j = await fetch('handle_repair_chat.php?action=unread_many&as=staff&ids=' + part.map(t => encodeURIComponent(t.id)).join(','), { cache: 'no-store' }).then(r => r.json());
-        if (j.success && j.unread) part.forEach(t => { if (j.unread[t.id] != null) t.unread = j.unread[t.id]; });
-      } catch (e) {}
-    }
-    if (isOpen()) renderTabs();
-  }
-  function startPoll() { stopPoll(); if (tabs.length > 1 || minimized) { pollUnread(); timer = setInterval(() => { if (!document.hidden) pollUnread(); }, 10000); } }
-  function stopPoll() { if (timer) { clearInterval(timer); timer = null; } }
-  function activate(id) {
-    if (!tabs.some(t => same(t.id, id))) return;
-    if (same(id, act) && chat) { chat.focus(); return; }
-    unmount();
-    act = tabs.find(t => same(t.id, id)).id;
-    cur().unread = 0;
-    if (!minimized) mount();
-    renderTabs(); sync(); startPoll();
-    if (!minimized && matchMedia('(pointer:fine)').matches) setTimeout(() => chat && chat.focus(), 150);
-  }
-  function show() {
-    const was = isOpen();
-    el.classList.remove('hidden');
-    if (isMob()) {
-      frameMax(true);
-      document.documentElement.style.overflow = 'hidden';
-      if (!was && !pushed) { try { history.pushState({ chatDock: 1 }, ''); pushed = true; } catch (e) {} }
-    }
-  }
-  function open(r) {
-    if (!ON || !r || !r.id || !window.RepairChat) return;
-    if (!el) build();
-    let t = tabs.find(x => same(x.id, r.id));
-    if (!t) {
-      t = { id: r.id, rp_format: r.rp_format || '', name: r.name || '', unread: 0 };
-      tabs.push(t);
-    }
-    show();
-    if (minimized) { minimized = false; el.classList.remove('min'); unmount(); reserve(false); }
-    setIcons();
-    act = null; activate(t.id);
-  }
-  // ย่ออยู่ (แถบหัวมุมขวาล่าง) => เว้นที่ด้านล่างของหน้าเท่าความสูงแถบ ตาราง/แบ่งหน้า (Page Size, ‹ ›) ขยับขึ้น ไม่โดนแถบบัง
-  //  body สูง 100vh แบบ flex => padding-bottom ทำให้เนื้อหาหดลง ไม่ต้องเลื่อนหน้า · เปิดกล่องเต็ม/ปิดแชท => คืนพื้นที่
-  function reserve(on) {
-    document.body.style.paddingBottom = on && el && !isMob() ? (el.offsetHeight + 4) + 'px' : '';
-    if (typeof gridApi !== 'undefined' && gridApi && typeof gridApi.checkGridSize === 'function') { try { gridApi.checkGridSize(); } catch (e) {} }
-  }
-  function minimize() {
-    if (isMob()) return;
-    minimized = true; el.classList.add('min');
-    unmount(); setIcons(); renderTabs(); startPoll();
-    reserve(true);
-  }
-  function restore() {
-    reserve(false);
-    minimized = false; el.classList.remove('min');
-    const c = cur(); if (c) c.unread = 0;
-    mount(); setIcons(); renderTabs(); sync(); startPoll();
-    if (matchMedia('(pointer:fine)').matches) setTimeout(() => chat && chat.focus(), 150);
-  }
-  // ซ่อนกล่อง (มือถือ ‹ / ย้อนกลับ) — แท็บยังจำไว้ เปิดแชทครั้งต่อไปจะเห็นแท็บเดิม
-  function hide(fromPop) {
-    if (!el || !isOpen()) return;
-    el.classList.add('hidden'); el.classList.remove('min', 'big');
-    unmount(); stopPoll(); minimized = false; reserve(false);
-    frameMax(false);
-    if (!drawerOpen()) document.documentElement.style.overflow = '';
-    if (pushed && !fromPop) { pushed = false; try { history.back(); } catch (e) {} }
-    if (window.UDChat) UDChat.refreshBadge();
-  }
-  function closeTab(id) {
-    const i = tabs.findIndex(t => same(t.id, id)); if (i < 0) return;
-    tabs.splice(i, 1);
-    if (!tabs.length) { act = null; hide(); return; }
-    if (same(id, act)) { act = null; unmount(); activate(tabs[Math.min(i, tabs.length - 1)].id); }
-    else { renderTabs(); startPoll(); }
-  }
-  function close() { tabs = []; act = null; hide(); }   // ปิดทั้งหมด
-  function openJob() {
-    const c = cur(); if (!c) return;
-    const r = { id: c.id, rp_format: c.rp_format, name: c.name };
-    if (isMob()) hide();             // มือถือ: ซ่อนแชทแล้วเปิดใบงาน (ซ้อนกันไม่ได้บนจอเล็ก)
-    openDrawer('edit', r);           // คอม: กล่องแชทลอยอยู่เหนือใบงานต่อ
-  }
-  function openAll() {               // หน้าเมนูแชท (รายการแชททั้งหมด) เปิดที่งานที่ดูอยู่
-    const c = cur(); const q = c ? '?id=' + encodeURIComponent(c.id) : '';
-    try { if (window.parent !== window && typeof parent.navigate === 'function') { parent.navigate('chat.php', q); return; } } catch (e) {}
-    location.href = 'chat.php' + q;
-  }
-  const isOpenFor = id => isOpen() && !minimized && same(act, id);
-  const has = id => tabs.some(t => same(t.id, id));
-  return { open, close, closeTab, hide, sync, isOpenFor, has };
-})();
-
+   กล่องอยู่ที่ main.php (js/chat_dock.js) ค้างข้ามหน้า — หน้านี้บอกกล่องผ่าน ChatHost:
+   ใบงานไหนเปิดอยู่ · เปิดใบงาน · ความสูงแถบปุ่มบันทึกของใบงาน (กล่องแชทอยู่เหนือแถบนี้ ไม่บังปุ่ม)
+   เปิดหน้านี้เดี่ยว ๆ (ไม่มี main.php) => js/chat_dock.js สร้างกล่องในหน้านี้เอง */
+window.CHAT_DOCK_CFG = { on: <?php echo $udChatOn ? 'true' : 'false'; ?> };
+window.ChatHost = {
+  jobOpen: id => { const d = document.getElementById('ud_drawer'); return !!(d && !d.classList.contains('translate-x-full') && typeof UD !== 'undefined' && UD.row && String(UD.row.id) === String(id)); },
+  openJob: r => openDrawer('edit', r),
+  bottomInset: () => {   // ใบงานเปิด => แถบปุ่ม ยกเลิก/บันทึก ด้านล่างของใบงาน
+    const d = document.getElementById('ud_drawer'); if (!d || d.classList.contains('translate-x-full')) return 0;
+    const ft = document.getElementById('ud_footer'); return ft ? ft.getBoundingClientRect().height : 0;
+  },
+  onSync: () => { if (window.UDChat) UDChat.refreshBadge(); }
+};
+</script>
+<script src="js/chat_dock.js?v=<?php echo @filemtime(__DIR__ . '/js/chat_dock.js') ?: time(); ?>"></script>
+<script>
 /* ปุ่ม "แชท" ในหัวใบงาน (drawer) — ตัวเลขข้อความที่ยังไม่อ่าน · กดเปิด/ปิดกล่องแชทของงานนี้
    เปิดจากแจ้งเตือนข้อความแชท (กระดิ่ง / Web Push): maintenance_info.php?id=X&chat=1 => เปิดแชทให้เลย */
 window.UDChat = (function () {
