@@ -112,6 +112,29 @@ if ($action === 'get_all') {
     exit;
 }
 // ----------------------------------------------------------------
+// ✅ 1.1 ตรวจประเภทงานที่ยังไม่ตั้ง SLA 1 (แจ้งเรื่อง → รับงาน) ทั้งหน่วยงาน — แถบเตือนในหน้า settings_job_sla.php
+//  ไม่ได้ตั้ง => ใช้แถวที่ไม่ระบุประเภทงาน (ค่าเริ่มต้นของหน่วยงาน) ถ้ามี · ไม่มีเลย => งานประเภทนั้นไม่เตือนค้างรับงานเกิน SLA (config_ctrl/sla_alert.php)
+// ----------------------------------------------------------------
+if ($action === 'sla_check') {
+    $ag_id = isset($_GET['ag_id']) ? mysqli_real_escape_string($connect, $_GET['ag_id']) : '';
+    if ($ag_id === '') { echo json_encode(['success' => false, 'error' => 'ไม่ระบุหน่วยงาน'], JSON_UNESCAPED_UNICODE); exit; }
+    $missing = [];
+    $res = mysqli_query($connect, "SELECT r.rps_id, r.rps_name
+        FROM tb_repair_system r
+        LEFT JOIN job_sla_settings j ON j.ag_id = r.rps_ag_id AND j.rps_id = r.rps_id
+        WHERE r.rps_ag_id = '$ag_id' AND r.rps_status IN ('0', 'Active')
+        GROUP BY r.rps_id, r.rps_name
+        HAVING COALESCE(MAX(j.sla_step1_hours), 0) <= 0
+        ORDER BY r.rps_name");
+    while ($res && ($r = mysqli_fetch_assoc($res))) $missing[] = ['rps_id' => (int)$r['rps_id'], 'rps_name' => (string)$r['rps_name']];
+    $def = null;
+    $res = mysqli_query($connect, "SELECT sla_step1_hours FROM job_sla_settings WHERE ag_id = '$ag_id' AND rps_id IS NULL AND sla_step1_hours > 0 ORDER BY id LIMIT 1");
+    if ($res && ($r = mysqli_fetch_assoc($res))) $def = (float)$r['sla_step1_hours'];
+    echo json_encode(['success' => true, 'missing' => $missing, 'default_hours' => $def], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// ----------------------------------------------------------------
 // ✅ 2. บันทึก/อัปเดตข้อมูล (SAVE - INSERT/UPDATE)
 // ----------------------------------------------------------------
 if ($action === 'save') {

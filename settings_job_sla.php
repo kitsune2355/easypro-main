@@ -104,6 +104,9 @@ include "config_ctrl/checksession.php";
         </div>
     </header>
 
+    <!-- แถบเตือน: ประเภทงานที่ยังไม่ตั้ง SLA 1 (handle_job_sla.php?action=sla_check) — ไม่ตั้ง = ไม่เตือนช่างเมื่อค้างรับงาน -->
+    <div id="sla-warn" class="hidden shrink-0 mb-3 rounded-xl border px-4 py-3 text-xs"></div>
+
     <div class="flex-1 flex flex-col min-h-0 overflow-hidden bg-white rounded-xl shadow-sm border border-slate-200 relative">
         <div class="px-4 py-2 bg-slate-50 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center text-xs gap-2">
             <div class="flex items-center gap-4">
@@ -452,6 +455,7 @@ include "config_ctrl/checksession.php";
                     updateCounter();
                     updateDeleteButtonVisibility();
                     renderPagination(totalRows, limit);
+                    refreshSlaWarn();
                 } else {
                     console.error("Fetch API Error: ", response.data.error);
                 }
@@ -570,6 +574,32 @@ include "config_ctrl/checksession.php";
             } catch (e) {
                 Swal.fire({ title: 'เกิดข้อผิดพลาด', text: e.message, icon: 'error' });
             }
+        });
+
+        // ===== แถบเตือน: ประเภทงานที่ยังไม่ตั้ง SLA 1 (ตรวจทั้งหน่วยงาน ไม่ใช่เฉพาะหน้าที่แสดงอยู่) =====
+        //  ไม่ตั้ง SLA 1 => ไม่มีการแจ้งเตือนช่างเมื่องานค้างรับเกิน SLA (หรือใช้แถวที่ไม่ระบุประเภทงานเป็นค่าเริ่มต้น ถ้ามี)
+        function slaDur(h) { const m = Math.round(h * 60); if (m < 60) return m + ' นาที'; const d = Math.floor(m / 1440), hh = Math.floor((m % 1440) / 60), mm = m % 60; return [d ? d + ' วัน' : '', hh ? hh + ' ชม.' : '', mm ? mm + ' นาที' : ''].filter(Boolean).join(' '); }
+        async function refreshSlaWarn() {
+            const box = document.getElementById('sla-warn');
+            let j;
+            try { j = (await axios.get('handle_job_sla.php', { params: { action: 'sla_check', ag_id: AG_ID } })).data; } catch (e) { return; }
+            if (!j || !j.success || !j.missing.length) { box.classList.add('hidden'); return; }
+            const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const hasDef = j.default_hours > 0;
+            box.className = 'shrink-0 mb-3 rounded-xl border px-4 py-3 text-xs ' + (hasDef ? 'bg-sky-50 border-sky-200 text-sky-900' : 'bg-amber-50 border-amber-300 text-amber-900');
+            box.innerHTML = '<div class="flex items-start gap-2"><i class="fa-solid ' + (hasDef ? 'fa-circle-info text-sky-600' : 'fa-triangle-exclamation text-amber-600') + ' mt-0.5"></i><div class="min-w-0">'
+                + '<div class="font-bold">ประเภทงานที่ยังไม่ได้ตั้ง SLA 1 (แจ้งเรื่อง → รับงาน) ' + j.missing.length + ' ประเภท</div>'
+                + '<div class="mt-0.5">' + (hasDef
+                    ? 'จะใช้ค่าเริ่มต้นของหน่วยงาน (แถวที่ไม่ระบุประเภทงาน) <b>' + slaDur(j.default_hours) + '</b> แทน — ตั้งให้ตรงกับแต่ละประเภทได้ที่ตารางด้านล่าง'
+                    : 'งานประเภทนี้ <b>จะไม่มีการแจ้งเตือนช่างเมื่อค้างรับงานเกิน SLA</b> — กรอกช่อง SLA 1 ของประเภทงานในตารางด้านล่างแล้วกดบันทึก') + '</div>'
+                + '<div class="mt-2 flex flex-wrap gap-1.5">' + j.missing.map(m => '<button type="button" data-sla-find="' + esc(m.rps_name) + '" title="ค้นหาในตาราง" class="px-2 py-0.5 rounded-full bg-white border ' + (hasDef ? 'border-sky-200 hover:border-sky-400' : 'border-amber-300 hover:border-amber-500') + ' font-semibold">' + esc(m.rps_name || '(ไม่มีชื่อ)') + '</button>').join('') + '</div>'
+                + '</div></div>';
+        }
+        // แตะชื่อประเภทงาน => ค้นหาในตาราง
+        document.getElementById('sla-warn').addEventListener('click', e => {
+            const b = e.target.closest('[data-sla-find]'); if (!b) return;
+            document.getElementById('search-input').value = b.dataset.slaFind;
+            fetchSLAData(1);
         });
 
         function initApp() { fetchSLAData(); lucide.createIcons(); }
