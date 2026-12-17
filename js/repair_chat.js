@@ -41,7 +41,8 @@ window.RepairChat = (function () {
 .rc-form textarea:focus{border-color:#0ea5e9;box-shadow:0 0 0 3px rgba(14,165,233,.15)}
 .rc-send{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:#0284c7;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .rc-send:disabled{background:#cbd5e1;cursor:default}
-.rc-err{font-size:12px;color:#e11d48;margin-top:4px;min-height:0}`;
+.rc-err{font-size:12px;color:#e11d48;margin-top:4px;min-height:0}
+@media (max-height:480px){.rc-note{display:none}.rc-list{min-height:60px}.rc-form{margin-top:6px}.rc-form textarea{max-height:84px}}`;
     document.head.appendChild(st);
   }
 
@@ -68,6 +69,10 @@ window.RepairChat = (function () {
 
     const atBottom = () => list.scrollHeight - list.scrollTop - list.clientHeight < 60;
     const toBottom = () => { list.scrollTop = list.scrollHeight; };
+    // กล่องข้อความหด (คีย์บอร์ดเปิด / หมุนจอ) => ถ้าเดิมอยู่ล่างสุด ให้ยังเห็นข้อความล่าสุด · ถ้ากำลังเลื่อนดูข้อความเก่าอยู่ ไม่ดึงลง
+    let pinned = true;
+    list.addEventListener('scroll', () => { pinned = atBottom(); }, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(() => { if (pinned) toBottom(); }).observe(list);
     const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; };
     const sync = () => { btn.disabled = !open || !ta.value.trim(); };
 
