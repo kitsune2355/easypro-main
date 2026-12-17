@@ -120,8 +120,8 @@ if ($action === 'list') {
             'ck' => ($m['sender_type'] === $as && $m['client_key'] !== null) ? $m['client_key'] : null,
         ];
     }
-    // Super Admin เปิดดู (ตรวจระบบ) => ไม่นับว่าอ่านแล้ว — ไม่ให้ช่าง/ผู้แจ้งเข้าใจผิดว่ามีคนดูแลแล้ว
-    if ($myLevel !== 'super_admin') rc_mark_read($connect, $rpId, $as, $last, $as === 'staff' ? $me : '');
+    // Super Admin เปิดดู (ตรวจระบบ) => นับว่าอ่านเฉพาะตัวเอง (ตัวเลขของตัวเองหาย) — ไม่นับเป็นอ่านของทีม/ไม่ขึ้นใน อ่านแล้ว N
+    rc_mark_read($connect, $rpId, $as, $last, $as === 'staff' ? $me : '', $myLevel === 'super_admin');
     rc_out([
         'success' => true,
         'messages' => $out,
@@ -234,7 +234,7 @@ if ($action === 'send') {
     }
     $newId = (int)mysqli_insert_id($connect);
     mysqli_stmt_close($st);
-    if ($myLevel !== 'super_admin') rc_mark_read($connect, $rpId, $as, $newId, $as === 'staff' ? $me : '');
+    rc_mark_read($connect, $rpId, $as, $newId, $as === 'staff' ? $me : '', $myLevel === 'super_admin');
 
     $now = date('Y-m-d H:i:s');
     echo json_encode(['success' => true, 'message' => [

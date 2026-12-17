@@ -74,6 +74,7 @@ if (!function_exists('rc_ensure')) {
     //  คนอื่นในหน่วยงาน: ข้อความจากผู้แจ้งที่ใหม่กว่าที่ "ฝั่งเจ้าหน้าที่" อ่านล่าสุด (ใครเปิดอ่านก็นับว่าอ่าน — กล่องรวมของทีมแบบเดิม)
     //  คืน join (ต่อจาก FROM … m) + cond (เงื่อนไขของข้อความ 1 แถว) และพารามิเตอร์ของแต่ละส่วน (ใส่ตามลำดับที่ปรากฏใน SQL)
     //  เทียบคอลัมน์กับพารามิเตอร์เท่านั้น (ตารางคนละ collation: repair_request_responsible = utf8mb3)
+    // ไม่ใช่ผู้รับผิดชอบ: นับข้อความผู้แจ้งหลังจุดที่อ่านล่าสุด = ของทีม หรือของตัวเอง แล้วแต่อันไหนมากกว่า (Super Admin มีแต่ของตัวเอง)
     function rc_staff_unread_parts($connect, $userId) {
         $cut = rc_cut($connect);
         $userId = (string)$userId;
@@ -84,7 +85,7 @@ if (!function_exists('rc_ensure')) {
             'join_t' => 'ss',
             'join_p' => [$userId, $userId],
             'cond' => "(CASE WHEN rr.id IS NULL
-                    THEN m.sender_type = 'reporter' AND m.id > COALESCE(rd.last_id, 0)
+                    THEN m.sender_type = 'reporter' AND m.id > GREATEST(COALESCE(rd.last_id, 0), COALESCE(ur.last_id, 0))
                     ELSE (m.sender_type = 'reporter' OR (m.sender_type = 'staff' AND m.sender_id <> ?))
                         AND m.id > COALESCE(ur.last_id, LEAST(COALESCE(rd.last_id, 0), " . (int)$cut . "))
                 END)",
@@ -135,13 +136,16 @@ if (!function_exists('rc_ensure')) {
     }
 
     // ทำเครื่องหมายอ่านถึงข้อความ $lastId — ฝั่ง (staff/reporter) + เจ้าหน้าที่รายคน ($userId)
-    function rc_mark_read($connect, $rpId, $side, $lastId, $userId = '') {
+    //  $personalOnly (Super Admin ตรวจระบบ) => บันทึกเฉพาะของตัวเอง ไม่นับเป็นอ่านของทีม/ผู้อ่านในสถานะ อ่านแล้ว N
+    function rc_mark_read($connect, $rpId, $side, $lastId, $userId = '', $personalOnly = false) {
         if ($lastId <= 0) return;
+        if (!$personalOnly) {
         $st = mysqli_prepare($connect, "INSERT INTO repair_chat_reads (rp_id, side, last_id, updated_at) VALUES (?, ?, ?, NOW())
             ON DUPLICATE KEY UPDATE last_id = GREATEST(last_id, VALUES(last_id)), updated_at = NOW()");
         mysqli_stmt_bind_param($st, 'isi', $rpId, $side, $lastId);
         mysqli_stmt_execute($st);
         mysqli_stmt_close($st);
+        }
         if ($side !== 'staff' || (string)$userId === '') return;
         $st = mysqli_prepare($connect, "INSERT INTO repair_chat_user_reads (rp_id, user_id, last_id, updated_at) VALUES (?, ?, ?, NOW())
             ON DUPLICATE KEY UPDATE last_id = GREATEST(last_id, VALUES(last_id)), updated_at = NOW()");
