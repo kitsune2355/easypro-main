@@ -1,13 +1,15 @@
 /* js/app_update.js — อัปเดตแอปเอง เมื่อมีการอัปโหลดไฟล์หน้าเว็บใหม่ขึ้น server (main.php / main2.php)
  *  - เทียบ window.APP_VER (ฝังตอนโหลดหน้า) กับ app_version.php
- *  - กลับเข้าแอปหลังพับไว้ >= 3 นาที (มือถือ / แอปที่ติดตั้ง) และไม่ได้พิมพ์ / แนบไฟล์ค้างในหน้านั้น => โหลดหน้าใหม่ทันที (กลับมาหน้าเดิม — #hash)
+ *  - กลับเข้าแอปหลังพับไว้ >= 3 นาที (มือถือ / แอปที่ติดตั้ง) และไม่ได้พิมพ์ / แนบไฟล์ค้างในหน้านั้น => แถบ "มีเวอร์ชันใหม่" นับถอยหลัง 5 วิ แล้วโหลดหน้าใหม่ (กลับมาหน้าเดิม — #hash)
+ *  - เช็คเมื่อ: กลับเข้าแอป / หน้าต่างได้โฟกัส (แอปบนคอม) / เปลี่ยนเมนู (ทุก 2 นาที) / เปิดค้างไว้ทุก 10 นาที
  *  - กำลังใช้งาน / กรอกข้อมูลค้าง / คอมพิวเตอร์ => แถบ "มีเวอร์ชันใหม่" ให้กดอัปเดตเอง (ไม่ทำให้ข้อมูลที่กรอกหาย)
- *  - ระหว่างเปิดใช้งานต่อเนื่อง เช็คทุก 30 นาที
+ *  - หลังโหลดเป็นเวอร์ชันใหม่แล้ว แสดงแถบสั้นๆ "อัปเดตเป็นเวอร์ชันล่าสุดแล้ว" ให้รู้ว่าแอปอัปเดตแล้ว (ทั้งอัปเดตเอง และกดปุ่มอัปเดต)
  */
 (function () {
   if (!window.APP_VER || !window.fetch) return;
   const RESUME_RELOAD_MS = 3 * 60000;   // พับแอปนานเท่านี้ขึ้นไป => กลับมาแล้วโหลดใหม่ได้เลย (สั้นกว่านี้อาจกำลังถ่ายรูป/สลับแอปแป๊บเดียว)
-  const CHECK_EVERY_MS = 30 * 60000;
+  const CHECK_EVERY_MS = 10 * 60000;   // เปิดค้างไว้ต่อเนื่อง (แอปบนคอมไม่ได้ "ซ่อน" ตอนสลับไปหน้าต่างอื่น) — คำขอเล็กมาก
+  const AUTO_SEC = 5;                   // กลับเข้าแอปหลังพับนาน => แสดงแถบ + นับถอยหลังแล้วอัปเดตเอง
   const RELOAD_KEY = 'easypro_appver_reload';
   const ua = navigator.userAgent || '';
   const mobileApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
@@ -67,25 +69,62 @@
     location.reload();
   }
 
-  function banner(v) {
-    if (dismissed === v || document.getElementById('app-update-bar')) return;
+  // แถบลอยด้านล่าง (เหนือแถบเมนูล่างถ้ามี)
+  function bar(id) {
     let navH = 0;
     document.querySelectorAll('.bn-ico').forEach(function (n) { const r = n.getBoundingClientRect(); if (r.height) navH = Math.max(navH, window.innerHeight - r.top); });
     const el = document.createElement('div');
-    el.id = 'app-update-bar';
+    el.id = id;
     el.setAttribute('role', 'status');
     el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:' + (navH ? (navH + 8) + 'px' : 'calc(12px + env(safe-area-inset-bottom))')
-      + ';z-index:9996;max-width:420px;margin:0 auto;background:#0f172a;color:#fff;border-radius:16px;padding:10px 12px 10px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 12px 32px rgba(0,0,0,.35);font-size:14px';
-    el.innerHTML = '<span style="font-size:20px">🔄</span><div style="flex:1;line-height:1.35"><b>มีเวอร์ชันใหม่ของแอป</b><div style="font-size:12px;color:#94a3b8">บันทึกงานที่ทำค้างไว้ก่อน แล้วกดอัปเดต</div></div>'
+      + ';z-index:9996;max-width:420px;margin:0 auto;background:#0f172a;color:#fff;border-radius:16px;padding:10px 12px 10px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 12px 32px rgba(0,0,0,.35);font-size:14px;transition:opacity .3s';
+    return el;
+  }
+
+  // auto = นับถอยหลัง AUTO_SEC วินาทีแล้วอัปเดตเอง (กด "ไว้ทีหลัง" / เริ่มพิมพ์ => ยกเลิกการนับ) — ผู้ใช้เห็นทุกครั้งว่ามีอัปเดต
+  function banner(v, auto) {
+    if (dismissed === v || document.getElementById('app-update-bar')) return;
+    const el = bar('app-update-bar');
+    el.innerHTML = '<span style="font-size:20px">🔄</span><div style="flex:1;line-height:1.35"><b>มีเวอร์ชันใหม่ของแอป</b><div class="au-sub" style="font-size:12px;color:#94a3b8">บันทึกงานที่ทำค้างไว้ก่อน แล้วกดอัปเดต</div></div>'
       + '<button type="button" data-a="later" aria-label="ปิด" style="background:none;border:0;color:#94a3b8;font-size:13px;padding:6px">ไว้ทีหลัง</button>'
       + '<button type="button" data-a="go" style="background:#0ea5e9;border:0;color:#fff;font-weight:600;font-size:13px;padding:8px 12px;border-radius:10px">อัปเดต</button>';
+    let timer = null;
+    const stop = function () { if (timer) { clearInterval(timer); timer = null; el.querySelector('.au-sub').textContent = 'บันทึกงานที่ทำค้างไว้ก่อน แล้วกดอัปเดต'; } };
     el.addEventListener('click', function (e) {
       const b = e.target.closest('[data-a]'); if (!b) return;
       if (b.dataset.a === 'go') { reload(v); return; }
-      dismissed = v; el.remove();
+      stop(); dismissed = v; el.remove();
     });
     document.body.appendChild(el);
+    if (auto) {
+      let n = AUTO_SEC;
+      const sub = el.querySelector('.au-sub');
+      const tick = function () {
+        if (busy()) { stop(); return; }
+        if (n <= 0) { clearInterval(timer); reload(v); return; }
+        sub.textContent = 'อัปเดตอัตโนมัติใน ' + n + ' วินาที';
+        n--;
+      };
+      timer = setInterval(tick, 1000); tick();
+    }
   }
+
+  // เพิ่งโหลดใหม่เพราะมีเวอร์ชันใหม่ และหน้านี้เป็นเวอร์ชันนั้นแล้ว => บอกผู้ใช้ 4 วินาที
+  //  (ล้างค่าที่จำไว้ได้ — เลขในหน้าตรงกับ server แล้ว จึงไม่วนโหลดซ้ำ)
+  function doneToast() {
+    let tried = ''; try { tried = sessionStorage.getItem(RELOAD_KEY) || ''; } catch (e) {}
+    if (!tried || tried !== String(window.APP_VER)) return;
+    try { sessionStorage.removeItem(RELOAD_KEY); } catch (e) {}
+    const show = function () {
+      const el = bar('app-updated-bar');
+      el.innerHTML = '<span style="font-size:18px">✅</span><div style="flex:1;line-height:1.35"><b>อัปเดตเป็นเวอร์ชันล่าสุดแล้ว</b></div>';
+      el.addEventListener('click', function () { el.remove(); });
+      document.body.appendChild(el);
+      setTimeout(function () { el.style.opacity = '0'; setTimeout(function () { el.remove(); }, 400); }, 4000);
+    };
+    setTimeout(show, 800);   // รอแถบเมนูล่างวาดเสร็จก่อน (วางแถบเหนือเมนู)
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', doneToast); else doneToast();
 
   async function check(resumed) {
     if (checking) return;
@@ -97,8 +136,7 @@
       if (!v || v === String(window.APP_VER)) return;
       let tried = ''; try { tried = sessionStorage.getItem(RELOAD_KEY) || ''; } catch (e) {}
       if (tried === v) return;   // โหลดใหม่ไปแล้วแต่หน้ายังเป็นของเก่า (cache ระหว่างทาง) => ไม่วนโหลด
-      if (resumed && mobileApp && !busy()) reload(v);
-      else banner(v);
+      banner(v, resumed && mobileApp && !busy());
     } catch (e) { /* ออฟไลน์ / server ไม่ตอบ => ไว้รอบหน้า */ }
     finally { checking = false; }
   }
@@ -110,6 +148,12 @@
     if (away >= RESUME_RELOAD_MS) check(true);
     else if (Date.now() - lastCheck >= 60000) check(false);
   });
-  setInterval(function () { if (!document.hidden && Date.now() - lastCheck >= CHECK_EVERY_MS) check(false); }, 5 * 60000);
+  setInterval(function () { if (!document.hidden && Date.now() - lastCheck >= CHECK_EVERY_MS) check(false); }, 60000);
+  // แอปบนคอม: สลับไปหน้าต่างอื่นแล้วกลับมา (ไม่มี visibilitychange) => เช็คตอนหน้าต่างได้โฟกัส
+  window.addEventListener('focus', function () { if (Date.now() - lastCheck >= 60000) check(false); });
+  // มือถือ: เปิดแอปกลับมาจากหน่วยความจำ (bfcache) => นับเหมือนกลับเข้าแอป
+  window.addEventListener('pageshow', function (e) { if (e.persisted) check(true); });
+  // เปลี่ยนเมนู (main / main2 ใช้ #หน้า) => เช็คถ้าไม่ได้เช็คมา 2 นาที
+  window.addEventListener('hashchange', function () { if (Date.now() - lastCheck >= 2 * 60000) check(false); });
   window.easyCheckAppUpdate = check;   // ทดสอบ / เรียกเอง
 })();
