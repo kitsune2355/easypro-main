@@ -2179,6 +2179,19 @@ let CL = { keepUrls: [], newFiles: [] };
 			  ? row.responsible_user_ids
 			  : (row.received_by ? [row.received_by] : []);
 			
+			// ผู้รับผิดชอบเดิมที่ไม่อยู่ในรายการแล้ว (เช่น เปลี่ยนเป็นผู้ใช้งานทั่วไป) => เพิ่มตัวเลือกไว้ ไม่ให้หลุดตอนบันทึก
+			(function () {
+			  const sel = document.getElementById('ac_tech'); if (!sel) return;
+			  sel.querySelectorAll('option[data-extra]').forEach(o => o.remove());   // ของใบงานก่อนหน้า
+			  const names = {};
+			  (row.responsibles || []).forEach(r => { names[String(r.user_id)] = String((r.user_name || '') + ' ' + (r.user_fname || '')).trim(); });
+			  responsibleIds.forEach(v => {
+			    v = String(v).trim();
+			    if (!v || Array.from(sel.options).some(o => o.value === v)) return;
+			    const o = document.createElement('option'); o.value = v; o.textContent = names[v] || v; o.dataset.extra = '1';
+			    sel.appendChild(o);
+			  });
+			})();
 			setMultiSelected('ac_tech', responsibleIds);
 			setVal('ac_note', '');
 		

@@ -5,6 +5,7 @@ header('Content-Type: application/json; charset=utf-8');
 
 require_once "config_ctrl/checksession.php";
 require_once "config_ctrl/connect.php";
+require_once __DIR__ . "/config_ctrl/user_roles.php";
 
 mysqli_set_charset($connect, "utf8");
 
@@ -18,15 +19,18 @@ if ($ag_id === '') {
 
 $q = isset($_GET['q']) ? trim((string)$_GET['q']) : '';
 
+// ช่าง / ผู้รับผิดชอบ = ผู้ใช้ทุกระดับในหน่วยงาน ยกเว้นผู้ใช้งานทั่วไป (employer — ใช้หน้าแจ้งซ่อม main2.php)
+//  เดิมกรองด้วย user_department IN ('1','2') ทำให้ผู้ใช้งานทั่วไปติดมา และช่างที่แผนกเป็นค่าอื่นไม่แสดง
+$roles = array_values(array_diff(array_keys(ur_roles()), ['employer']));
 $sql = "
   SELECT user_id, user_code, user_fname, user_name, user_position
   FROM tb_user
-  WHERE user_department IN ('1','2')
-    AND user_agency = ?
+  WHERE user_agency = ?
+    AND user_level IN (" . implode(',', array_fill(0, count($roles), '?')) . ")
 ";
 
-$params = [$ag_id];
-$types  = "s";
+$params = array_merge([$ag_id], $roles);
+$types  = "s" . str_repeat('s', count($roles));
 
 if ($q !== '') {
   $sql .= " AND (
