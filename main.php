@@ -1677,27 +1677,45 @@ document.addEventListener('DOMContentLoaded', function() {
         localStorage.setItem('last_activity', Date.now());
     }
 
-    // ดักจับการเคลื่อนไหว (หน้าเว็บหลัก)
-    ['mousemove', 'click', 'keypress', 'scroll'].forEach(evt => 
-        window.addEventListener(evt, updateActivity)
-    );
+    // ดักจับการเคลื่อนไหว — หน้าเว็บหลัก + หน้าในกรอบ (iframe ไม่ส่งเหตุการณ์ขึ้นมาหน้าหลัก) · มือถือ/iPad ใช้ touchstart (ไม่มี mousemove)
+    const ACTIVITY_EVENTS = ['mousemove', 'click', 'keypress', 'scroll', 'touchstart'];
+    ACTIVITY_EVENTS.forEach(evt => window.addEventListener(evt, updateActivity, { passive: true }));
+    (function () {
+        const fr = document.getElementById('content-iframe');
+        if (!fr) return;
+        fr.addEventListener('load', function () {
+            try { ACTIVITY_EVENTS.forEach(evt => fr.contentWindow.addEventListener(evt, updateActivity, { passive: true, capture: true })); } catch (e) {}
+            updateActivity();
+        });
+    })();
+    updateActivity();
+
+    // ครบเวลาไม่ได้ใช้งาน => ถาม server ก่อน (handle_keepalive.php): ยังล็อกอินอยู่ / สร้าง session คืนจาก "จดจำการเข้าสู่ระบบ" ได้ => ใช้งานต่อ
+    //  เดิมเด้ง "เซสชันหมดอายุ" ทันที — iOS พักแอปไว้เกิน 1 ชม. แล้วกลับมา หรือใช้งานในหน้าย่อยต่อเนื่อง ก็ถูกออกจากระบบ
+    let idleChecking = false;
+    function idleExpired() {
+        if (idleChecking) return;
+        idleChecking = true;
+        fetch('handle_keepalive.php', { cache: 'no-store', credentials: 'same-origin' }).then(r => r.json()).then(r => {
+            if (r && r.success && r.logged_in) { updateActivity(); idleChecking = false; return; }
+            showSessionExpired();
+        }).catch(() => { idleChecking = false; });   // เน็ตหลุด => ลองใหม่รอบถัดไป ไม่ไล่ออก
+    }
+    function showSessionExpired() {
+        localStorage.removeItem('last_activity');
+        Swal.fire({
+            icon: 'warning', title: 'เซสชันหมดอายุ!', text: 'กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
+            confirmButtonText: 'ตกลง', allowOutsideClick: false, allowEscapeKey: false
+        }).then(() => { window.top.location.href = new URL('login.php', location.href).href; });
+        setTimeout(() => { window.top.location.href = new URL('login.php', location.href).href; }, 5000);
+    }
 
     // เช็คเวลาแบบเงียบๆ ทุก 1 วินาที
     setInterval(() => {
         let lastActivity = localStorage.getItem('last_activity') || Date.now();
         
         // ถ้าเวลาปัจจุบัน ลบ เวลาที่ขยับล่าสุด มีค่าเกิน 1 ชั่วโมง
-        if (Date.now() - lastActivity >= IDLE_TIMEOUT) {
-            localStorage.removeItem('last_activity'); // เคลียร์ค่าทิ้ง
-            
-            // แสดง Alert
-            Swal.fire({
-                icon: 'warning', title: 'เซสชันหมดอายุ!', text: 'กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
-                confirmButtonText: 'ตกลง', allowOutsideClick: false, allowEscapeKey: false
-            }).then(() => { window.top.location.href = new URL('login.php', location.href).href; });
-
-            setTimeout(() => { window.top.location.href = new URL('login.php', location.href).href; }, 5000);
-        }
+        if (Date.now() - lastActivity >= IDLE_TIMEOUT) idleExpired();
     }, 1000);
 </script>
 
