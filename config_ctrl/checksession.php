@@ -72,7 +72,7 @@ if (!empty($connect)) { ur_migrate($connect); ur_sync_level($connect); }
 if (ur_is_reporter()) {
     $qrScript = strtolower(basename($_SERVER['SCRIPT_NAME'] ?? ''));
     $qrBlocked = ['main.php', 'dashboard.php', 'maintenance_info.php', 'work_history.php', 'meter_info.php', 'machine_info.php',
-                  'stock.php', 'pm.php', 'settings.php', 'agency.php', 'notifications.php', 'display_settings.php', 'tutorial.php', 'chat.php'];
+                  'stock.php', 'pm.php', 'settings.php', 'agency.php', 'notifications.php', 'chat.php'];   // display_settings.php / tutorial.php เปิดได้ (เมนู main2: การแสดงผล · คู่มือสำหรับผู้แจ้ง)
     if (in_array($qrScript, $qrBlocked, true) || strpos($qrScript, 'settings_') === 0 || strpos($qrScript, 'agency_') === 0) {
         $qrHome = 'main2.php#maintenance_request.php';
         if (!headers_sent()) header('Content-Type: text/html; charset=utf-8');
