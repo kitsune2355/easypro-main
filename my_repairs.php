@@ -241,7 +241,11 @@ include "config_ctrl/checksession.php";
          <div class="text-xs mt-0.5 text-sky-800">ผลการซ่อมและรูปหลังซ่อมจะแสดงที่นี่เมื่อช่างปิดงาน · หน้านี้อัปเดตเองเมื่อกลับมาเปิด</div></div></div>`;
 
     $('detail').innerHTML = `
-      <button type="button" id="back" class="lg:hidden -ml-1 mb-2 inline-flex items-center gap-1 text-sm text-slate-600 py-1"><i data-lucide="chevron-left" class="w-4 h-4"></i>รายการ</button>
+      <!-- มือถือ: แถบย้อนกลับติดด้านบนขณะเลื่อนดู (ไม่ต้องเลื่อนขึ้นไปกด) · เลื่อนผ่านหัวการ์ดแล้วแสดงเลขที่ใบงานในแถบ -->
+      <div id="backbar" class="lg:hidden sticky top-0 z-20 -mx-3 sm:-mx-5 -mt-3 sm:-mt-5 mb-2 px-3 sm:px-5 py-1.5 bg-slate-50 flex items-center gap-2 border-b border-transparent transition-colors">
+        <button type="button" id="back" class="-ml-1 inline-flex items-center gap-1 text-sm text-slate-600 py-1.5 pr-2"><i data-lucide="chevron-left" class="w-4 h-4"></i>รายการ</button>
+        <span id="backbar-rp" class="ml-auto min-w-0 truncate text-sm font-semibold text-slate-800 opacity-0 transition-opacity">${esc(d.rp)}</span>
+      </div>
       <div class="dgrid grid gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div class="flex flex-col gap-3 min-w-0">
           <div class="card p-4">
@@ -275,6 +279,7 @@ include "config_ctrl/checksession.php";
     $('detail').dataset.link = d.link || '';
     mountChat(sel);
     icons();
+    $('right').dispatchEvent(new Event('scroll'));   // รีเฟรชรายละเอียดขณะเลื่อนลงอยู่ => แถบย้อนกลับคงสภาพ
   }
   async function loadDetail(id, quiet) {
     if (!quiet && chatFor !== id) dropChat();
@@ -351,6 +356,13 @@ include "config_ctrl/checksession.php";
     if (sel && !evBusy) loadDetail(sel, true);
   });
 
+  // แถบย้อนกลับ (มือถือ): เลื่อนลงแล้วมีเส้นใต้ + เลขที่ใบงาน
+  $('right').addEventListener('scroll', () => {
+    const bb = $('backbar'); if (!bb) return;
+    const down = $('right').scrollTop > 60;
+    bb.classList.toggle('border-slate-200', down); bb.classList.toggle('border-transparent', !down);
+    const rp = $('backbar-rp'); if (rp) rp.classList.toggle('opacity-0', !down);
+  }, { passive: true });
   renderStatus(); emptyDetail();
   load();
   // my_repairs.php?id= (ปุ่ม "ดูงาน" จากหน้าแชท) => เปิดรายละเอียดงานนั้น
