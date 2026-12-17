@@ -6,6 +6,7 @@
 //   as=reporter  ล็อกอินด้วยบัญชีที่แจ้ง (created_by) หรือ t=โทเคนติดตามงาน (track.php) — my_repairs.php / track.php
 //  GET  ?action=list&id=|t=&as=&after=   ข้อความใหม่กว่า after (ครั้งแรก 100 ข้อความล่าสุด) + สถานะเปิด/ปิดแชท · อ่านแล้ว
 //  POST {action:'send', id|t, as, body}  ส่งข้อความ (≤ 1000 ตัวอักษร) + Web Push ถึงอีกฝ่าย
+//  GET  ?action=unread&id=&as=            จำนวนข้อความที่ยังไม่อ่าน 1 ใบงาน · ?action=unread_many&as=staff&ids=1,2  หลายใบงาน
 //  PHP 7.1+
 @session_start();
 error_reporting(E_ALL ^ E_NOTICE ^ E_WARNING);
@@ -40,6 +41,28 @@ $P = array_merge($_GET, $in);
 $action = (string)($P['action'] ?? '');
 $as = ((string)($P['as'] ?? '')) === 'staff' ? 'staff' : 'reporter';
 $token = (string)($P['t'] ?? '');
+
+// ===== unread_many: ข้อความจากผู้แจ้งที่ยังไม่อ่าน หลายใบงานในคำขอเดียว (แท็บในกล่องแชท maintenance_info.php) =====
+//  GET ?action=unread_many&as=staff&ids=1,2,3  (≤ 100 ใบ) => {success, unread:{id:n}} · ไม่ทำเครื่องหมายอ่าน · เฉพาะใบงานในหน่วยงานตัวเอง
+if ($action === 'unread_many') {
+    if ($me === '') rc_fail('กรุณาเข้าสู่ระบบใหม่', 401);
+    if ($as !== 'staff' || $isQr) rc_fail('ไม่มีสิทธิ์', 403);
+    if (!ur_chat_on($connect, $myAg, $myLevel)) rc_fail('หน่วยงานนี้ปิดการใช้งานแชท', 403);
+    $ids = array_values(array_unique(array_filter(array_map('intval', explode(',', (string)($P['ids'] ?? ''))), function ($v) { return $v > 0; })));
+    $ids = array_slice($ids, 0, 100);
+    $out = [];
+    foreach ($ids as $id) $out[(string)$id] = 0;
+    if ($ids) {
+        $ph = implode(',', array_fill(0, count($ids), '?'));
+        $rows = tk_rows($connect, "SELECT m.rp_id, COUNT(*) c FROM repair_chat_messages m
+            JOIN repair_requests r ON r.id = m.rp_id AND r.ag_id = ?
+            LEFT JOIN repair_chat_reads rd ON rd.rp_id = m.rp_id AND rd.side = 'staff'
+            WHERE m.rp_id IN ($ph) AND m.sender_type = 'reporter' AND m.id > COALESCE(rd.last_id, 0)
+            GROUP BY m.rp_id", 's' . str_repeat('i', count($ids)), array_merge([$myAg], $ids));
+        foreach ($rows as $r) $out[(string)$r['rp_id']] = (int)$r['c'];
+    }
+    rc_out(['success' => true, 'unread' => (object)$out]);
+}
 
 // ===== ใบงาน + สิทธิ์ =====
 $rpId = 0;
