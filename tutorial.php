@@ -96,7 +96,7 @@ if (!$manualVer) $manualVer = time();
         .tour.nospot .tour-spot { opacity: 0; }
         .tour.nospot .tour-dim { opacity: 1; }
         .tour.instant .tour-img, .tour.instant .tour-spot { transition: none; }
-        .tour-cap { position: absolute; left: 12px; right: 12px; border-radius: 16px; background: #fff; color: #334155; font-size: 16px; line-height: 1.65; box-shadow: 0 18px 40px -12px rgba(0,0,0,.6); }
+        .tour-cap { position: absolute; left: 12px; right: auto; border-radius: 16px; background: #fff; color: #334155; font-size: 16px; line-height: 1.65; box-shadow: 0 18px 40px -12px rgba(0,0,0,.6); }
         .tour-cap-in { padding: 14px 16px; }
         .tour-cap b { color: #0f172a; }
         .tour-cap a { color: #0369a1; font-weight: 600; text-decoration: underline; }
@@ -105,6 +105,14 @@ if (!$manualVer) $manualVer = time();
         .tour-cap-in { position: relative; overflow-y: auto; border-radius: 16px; background: #fff; -webkit-overflow-scrolling: touch; }
         .tour-cap.below .tour-arrow { top: -6px; }
         .tour-cap.above .tour-arrow { bottom: -6px; }
+        .tour-cap.right .tour-arrow { left: -6px; }
+        .tour-cap.left .tour-arrow { right: -6px; }
+        .tour-stage { cursor: pointer; }
+        .tour-nav { justify-content: center; }
+        .tour-nav .tour-next { max-width: 420px; }
+        @media (min-width: 768px) { .tour-title { font-size: 17px; } .tour-cap { font-size: 16.5px; } }
+        .d-tour { display: inline-flex; align-items: center; gap: .45rem; border-radius: .65rem; padding: .45rem .8rem; font-size: 13.5px; font-weight: 600; color: #fff; background: linear-gradient(135deg, #006b9f, #0284c7); box-shadow: 0 8px 18px -12px rgba(2, 132, 199, .9); }
+        .d-tour:hover { filter: brightness(1.08); }
         .tour-hint { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); white-space: nowrap; font-size: 12.5px; padding: 6px 12px; border-radius: 999px; background: rgba(15, 23, 42, .85); color: #e2e8f0; opacity: 0; transition: opacity .3s; pointer-events: none; }
         .tour-hint.show { opacity: 1; }
         .tour-end { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; background: #0b1220; }
@@ -641,11 +649,15 @@ const MODULES = [
             { m: 4, t: '<b>ข้อความ</b> — ข้อความของฝั่งช่างอยู่ด้านขวา ของผู้แจ้งอยู่ด้านซ้าย มีวันที่คั่นแต่ละวัน' },
             { m: 5, t: '<b>พิมพ์ข้อความ</b> แล้วกดส่ง — ผู้แจ้งได้รับแจ้งเตือนทันที' }
         ] },
-        { title: 'แชทจากใบงาน', shot: 'chat_panel', steps: [
-            { m: 1, t: 'ในรายละเอียดงานซ่อม (แก้ไขใบงาน) กดปุ่ม <b>แชท</b> ที่หัวใบงาน — ตัวเลขบนปุ่มคือข้อความที่ยังไม่อ่าน' },
-            { m: 2, t: 'แผงแชทเปิดด้านข้าง โดยไม่ต้องออกจากใบงาน' },
-            { m: 3, t: 'ข้อความของงานนี้' },
-            { m: 4, t: 'พิมพ์และส่งข้อความ' }
+        { title: 'แชทจากใบงาน: ปุ่มแชท', shot: 'chat_panel_btn', steps: [
+            { t: 'เปิดรายละเอียดงานซ่อม (ปุ่ม <b>แก้ไขใบงาน</b> ในหน้าข้อมูลแจ้งซ่อม)' },
+            { m: 1, t: 'กดปุ่ม <span class="kbd">แชท</span> มุมขวาบนของใบงาน — ตัวเลขสีแดงบนปุ่มคือข้อความจากผู้แจ้งที่ยังไม่อ่าน' }
+        ] },
+        { title: 'แชทจากใบงาน: แผงแชท', shot: 'chat_panel', steps: [
+            { m: 1, t: '<b>แผงแชท</b> เปิดทางขวา ทับส่วนการดำเนินการชั่วคราว — หัวแผงบอกเลขที่งานและชื่อผู้แจ้ง' },
+            { m: 2, t: '<b>ข้อความ</b> — ผู้แจ้งอยู่ด้านซ้าย ฝั่งช่างอยู่ด้านขวา มีวันที่คั่นแต่ละวัน' },
+            { m: 3, t: '<b>พิมพ์ข้อความถึงผู้แจ้ง</b> แล้วกดส่ง — ผู้แจ้งได้รับแจ้งเตือนทันที' },
+            { m: 4, t: 'กด <b>✕</b> เพื่อปิดแผงแชท แล้วกลับไปรับงาน/ปิดงานต่อในใบงานเดิม' }
         ] },
         { title: 'บนมือถือ: รายการแชท', shot: 'chat_m', steps: [
             { m: 1, t: 'ปุ่ม <b>แชท</b> ที่แถบด้านล่าง — มีตัวเลขสีแดงเมื่อมีข้อความใหม่' },
@@ -692,7 +704,7 @@ const MODULES = [
             { m: 6, t: '<b>ชิปสถานะ</b> — ปัดซ้าย-ขวา กดเพื่อกรองตามสถานะ' }
         ] },
         { title: 'ปฏิทินบนมือถือ', shot: 'wh_cal_m', steps: [
-            { m: 1, t: '<b>ตัวเลขสรุป</b> — ปัดซ้าย-ขวาเพื่อดูการ์ดทั้งหมด' },
+            { m: 1, t: '<b>แท็บมุมมอง</b> — ปฏิทินงาน / บอร์ดสถานะงาน / ไทม์ไลน์ (ปัดแถบแท็บไปทางซ้ายเพื่อดูแท็บที่เหลือ) · ตัวเลขสรุปอยู่เหนือปฏิทิน ปัดซ้าย-ขวาเพื่อดูการ์ดทั้งหมด' },
             { m: 2, t: 'วันที่มีงานจะมี <b>จุดสี</b> ตามสถานะ (เกิน 4 งานแสดง +N) — แตะที่ช่องวันเพื่อดูรายการงานของวันนั้น' }
         ] },
         { title: 'บอร์ดสถานะงาน', shot: 'wh_kanban', steps: [
@@ -1572,7 +1584,8 @@ const MODULES = [
         { title: '2. แจ้งซ่อมสำเร็จ', shot: 'rp_success_m', dev: 'both', steps: [
             { t: 'ได้<b>เลขที่เอกสาร</b>ของงาน — ใช้อ้างอิงเมื่อสอบถาม' },
             { m: 1, t: '<b>QR ติดตามงาน</b> — ใครสแกนก็ดูสถานะงานนี้ได้โดยไม่ต้องเข้าสู่ระบบ' },
-            { m: 2, t: '<span class="kbd">คัดลอกลิงก์</span> / <span class="kbd">แชร์</span> — ส่งลิงก์ติดตามงานให้ผู้อื่น เช่น หัวหน้า หรือส่งเข้ากลุ่ม LINE' },
+            { m: 2, t: '<span class="kbd">คัดลอกลิงก์</span> — คัดลอกลิงก์ติดตามงานไปวางส่งให้ผู้อื่น เช่น หัวหน้า' },
+            { m: 3, t: '<span class="kbd">แชร์</span> — ส่งลิงก์ผ่านแอปในเครื่อง เช่น ส่งเข้ากลุ่ม LINE' },
             { m: 4, t: '<span class="kbd">เปิดดูสถานะ</span> — เปิดหน้าติดตามงาน' },
             { m: 5, t: '<span class="kbd">ตกลง</span> — ปิดหน้าต่าง' }
         ] },
@@ -2235,7 +2248,7 @@ function openTour(pi, i) {
             <div class="tour-dim"></div>
             <div class="tour-spot"></div>
             <div class="tour-cap"><span class="tour-arrow"></span><div class="tour-cap-in"></div></div>
-            <div class="tour-hint">แตะด้านขวา = ขั้นถัดไป · แตะด้านซ้าย = ย้อนกลับ</div>
+            <div class="tour-hint">${MOBILE ? 'แตะด้านขวา = ขั้นถัดไป · แตะด้านซ้าย = ย้อนกลับ' : 'คลิกที่ภาพ หรือกดปุ่ม → เพื่อไปขั้นถัดไป · ← ย้อนกลับ · Esc ปิด'}</div>
             <div class="tour-end"></div>
         </div>
         <div class="tour-nav">
@@ -2322,24 +2335,47 @@ function tourShow(k, instant) {
         spot.dataset.n = st.m;
     }
     el.classList.toggle('nospot', !mk);
-    // คำอธิบาย: วางฝั่งที่มีที่ว่างมากกว่า (ใต้หรือเหนือจุด) · ไม่มีจุด = ล่างจอ
+    // คำอธิบาย: ใต้/เหนือจุด (ฝั่งที่ว่างมากกว่า) · จอกว้างและจุดสูง (เช่น เมนูซ้าย) => ข้างจุด · ไม่มีจุด = ล่างจอ
+    //  จอกว้าง (คอม/แท็บเล็ต) กล่องกว้างไม่เกิน 480px และอยู่ใกล้จุด
     const cap = el.querySelector('.tour-cap'), capIn = cap.querySelector('.tour-cap-in');
     capIn.innerHTML = `<div class="flex gap-3 items-start"><span class="step-no ${st.m ? '' : 'plain'}">${st.m || '•'}</span><div class="min-w-0 flex-1">${st.t}</div></div>`;
     cap.style.top = cap.style.bottom = ''; capIn.style.maxHeight = '';
-    cap.classList.remove('above', 'below');
+    cap.classList.remove('above', 'below', 'left', 'right');
     const arrow = cap.querySelector('.tour-arrow');
-    const M = 12;
+    arrow.style.left = arrow.style.top = '';
+    const M = 12, MINH = 110;
+    const CW = Math.min(SW - 2 * M, 480);
+    const placeX = cx => { const x = Math.min(Math.max(cx - CW / 2, M), SW - M - CW); cap.style.left = x + 'px'; cap.style.width = CW + 'px'; return x; };
     if (box) {
-        const below = SH - (box.y + box.h), above = box.y;
-        const side = below >= above ? 'below' : 'above';
-        const room = Math.max(side === 'below' ? below : above, 0) - M - 10;
+        const below = SH - (box.y + box.h) - M - 10, above = box.y - M - 10;
+        const rightRoom = SW - (box.x + box.w) - 2 * M, leftRoom = box.x - 2 * M;
+        const cx = box.x + box.w / 2;
+        let side = below >= above ? 'below' : 'above';
+        let room = Math.max(below, above);
+        // จุดสูงเกือบเต็มจอ แต่ด้านข้างว่างพอ (จอกว้าง) => วางข้างจุด
+        if (room < 160 && Math.max(rightRoom, leftRoom) >= Math.min(CW, 320)) side = rightRoom >= leftRoom ? 'right' : 'left';
         cap.classList.add(side);
-        if (side === 'below') cap.style.top = (box.y + box.h + M) + 'px'; else cap.style.bottom = (SH - box.y + M) + 'px';
-        capIn.style.maxHeight = Math.max(room, 110) + 'px';
-        // ที่ว่างไม่พอ (จุดใหญ่เกือบเต็มจอ) => วางทับขอบล่างของจอ
-        if (room < 110) { cap.classList.remove('above'); cap.classList.add('below'); cap.style.top = ''; cap.style.bottom = M + 'px'; capIn.style.maxHeight = (SH * 0.45) + 'px'; arrow.style.display = 'none'; }
-        else { arrow.style.display = ''; arrow.style.left = Math.min(Math.max(box.x + box.w / 2 - M, 18), SW - 2 * M - 18) + 'px'; }
+        if (side === 'below' || side === 'above') {
+            const x = placeX(cx);
+            if (side === 'below') cap.style.top = (box.y + box.h + M) + 'px'; else cap.style.bottom = (SH - box.y + M) + 'px';
+            if (room < MINH) {   // ที่ว่างไม่พอทั้งบนและล่าง => ทับขอบล่างของจอ
+                cap.classList.remove('above'); cap.classList.add('below'); cap.style.top = ''; cap.style.bottom = M + 'px';
+                capIn.style.maxHeight = (SH * 0.45) + 'px'; arrow.style.display = 'none';
+            } else {
+                capIn.style.maxHeight = room + 'px';
+                arrow.style.display = ''; arrow.style.left = Math.min(Math.max(cx - x - 7, 16), CW - 30) + 'px';
+            }
+        } else {
+            const w = Math.min(CW, side === 'right' ? rightRoom : leftRoom);
+            const x = side === 'right' ? box.x + box.w + M : box.x - M - w;
+            cap.style.left = x + 'px'; cap.style.width = w + 'px';
+            capIn.style.maxHeight = (SH - 2 * M) + 'px';
+            const cy = Math.min(Math.max(box.y + box.h / 2, M + 40), SH - M - 40);
+            cap.style.top = Math.max(M, cy - 60) + 'px';
+            arrow.style.display = ''; arrow.style.top = Math.min(cy - Math.max(M, cy - 60) - 7, 40) + 'px';
+        }
     } else {
+        placeX(SW / 2);
         cap.classList.add('below'); cap.style.bottom = M + 'px'; capIn.style.maxHeight = (SH * 0.45) + 'px'; arrow.style.display = 'none';
     }
     capIn.scrollTop = 0;
@@ -2431,7 +2467,10 @@ function renderLesson(l) {
 
     const parts = visibleParts(l).map((p, pi) => MOBILE ? mPartHtml(p, pi) : `
         <section class="mt-6">
-            ${p.title ? `<h3 class="text-base font-semibold text-slate-800 mb-3">${p.title}</h3>` : ''}
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                ${p.title ? `<h3 class="text-base font-semibold text-slate-800">${p.title}</h3>` : '<span></span>'}
+                ${SHOTS[p.shot] ? `<button type="button" class="d-tour" data-tour="${pi}-0"><i data-lucide="play" class="w-4 h-4"></i>ดูวิธีทำทีละขั้น (เต็มจอ)</button>` : ''}
+            </div>
             <div class="${SHOTS[p.shot]?.mobile ? 'grid md:grid-cols-[minmax(0,360px)_1fr] gap-6 items-start' : 'part-grid'}">
                 ${shotHtml(p.shot, pi)}
                 <ol class="${SHOTS[p.shot]?.mobile ? '' : 'mt-4'} grid gap-1">
@@ -2480,7 +2519,7 @@ function renderLesson(l) {
         </div>
         <div class="mt-2 flex flex-wrap items-start justify-between gap-3">
             <h2 class="text-xl sm:text-2xl font-bold text-slate-900">${l.title}</h2>
-            ${goButton(l)}
+            <div class="flex flex-wrap gap-2">${visibleParts(l).some(p => SHOTS[p.shot]) ? `<button type="button" class="d-tour !py-2 !px-4 !text-sm" data-tour="0-0"><i data-lucide="play" class="w-4 h-4"></i>ดูวิธีทำทั้งบท</button>` : ''}${goButton(l)}</div>
         </div>
         <p class="mt-2 text-[15px] text-slate-600">${l.intro}</p>
         ${parts}
