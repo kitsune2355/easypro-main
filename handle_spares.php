@@ -47,7 +47,8 @@ function checkAndNotifyLowStock($connect, $pd_id, $wh_id, $qty, $qty_min) {
         $sql = "SELECT 
                     (SELECT wh_name FROM tb_wh_stock WHERE id = ?) AS wh_name,
                     pd_gen_code, 
-                    pd_details_head 
+                    pd_details_head, 
+                    ag_id 
                 FROM tb_repair_product 
                 WHERE pd_id = ?";
         
@@ -77,7 +78,16 @@ function checkAndNotifyLowStock($connect, $pd_id, $wh_id, $qty, $qty_min) {
                 $ins_stmt->bind_param("sis", $type, $pd_id, $rp_format);
                 
                 if($ins_stmt->execute()) {
-                    // echo "บันทึกแจ้งเตือนสำเร็จ!";
+                    // Web Push (ส่งตอนจบคำขอ) ถึงเจ้าหน้าที่ที่มีเมนูจัดการสต็อก — เด้งแม้พับแอป
+                    require_once __DIR__ . '/config_ctrl/web_push.php';
+                    $lsAg = (string)$row['ag_id'];
+                    $lsMe = (string)($_SESSION['sess_user_id_es'] ?? '');
+                    wp_defer($connect, function ($db) use ($lsAg, $pd_id, $rp_format, $lsMe) {
+                        wp_notify_agency_perm($db, $lsAg, 'stock_manage', [
+                            'title' => '⚠️ สต็อกสินค้าเหลือน้อย', 'body' => $rp_format,
+                            'url' => 'main.php#stock.php?pd_id=' . (int)$pd_id, 'tag' => 'low_stock-' . (int)$pd_id,
+                        ], $lsMe);
+                    });
                 }
             }
         }

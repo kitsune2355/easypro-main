@@ -5513,8 +5513,21 @@ function isUserEditingRepairForm() {
   return false;
 }
 
-// ✅ Auto Refresh รายการแจ้งซ่อม
+// ✅ Auto Refresh รายการแจ้งซ่อม — ทุก 2 นาที เฉพาะตอนเห็นหน้าจออยู่ (พับแอป / สลับแท็บ => หยุด แล้วโหลดใหม่ตอนกลับมาถ้าเกิน 2 นาที)
+//  มี Web Push เรื่องงานซ่อมเข้ามาขณะเปิดหน้านี้ (event 'easypro-push' จาก js/push.js ใน main.php) => รีเฟรชทันที
 let autoRefreshTimer = null;
+const AUTO_REFRESH_MS = 120000;
+let lastGridRefreshAt = Date.now();
+
+function refreshRepairListNow() {
+  if (!gridApi) return false;
+  // ถ้าเปิด Drawer / Modal / Popup อยู่ ห้ามรีเฟรช
+  if (isUserEditingRepairForm()) return false;
+  lastGridRefreshAt = Date.now();
+  // ✅ บังคับโหลดข้อมูลใหม่จริง
+  gridApi.refreshServerSide({ purge: true });
+  return true;
+}
 
 function startAutoRefreshRepairList() {
   if (autoRefreshTimer) {
@@ -5522,18 +5535,24 @@ function startAutoRefreshRepairList() {
   }
 
   autoRefreshTimer = setInterval(() => {
-    if (!gridApi) return;
-
-    // ถ้าเปิด Drawer / Modal / Popup อยู่ ห้ามรีเฟรช
-    if (isUserEditingRepairForm()) {
-      return;
-    }
-
-    // ✅ บังคับโหลดข้อมูลใหม่จริง
-    gridApi.refreshServerSide({ purge: true });
-
-  }, 120000); // ทุก 30 วินาที
+    if (document.hidden || (window.top && window.top.document.hidden)) return;
+    if (Date.now() - lastGridRefreshAt < AUTO_REFRESH_MS - 1000) return;
+    refreshRepairListNow();
+  }, 30000);
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Date.now() - lastGridRefreshAt >= AUTO_REFRESH_MS) refreshRepairListNow();
+});
+
+// แท็กของ push ที่เกี่ยวกับรายการงาน: rp (งานใหม่/สถานะ) · status · remind · sla · repair_hold / repair_parts_arrived
+let pushRefreshTimer = null;
+window.addEventListener('easypro-push', (e) => {
+  const tags = (e.detail && e.detail.tags) || [];
+  if (!tags.some(t => /^(rp|status|remind|sla|repair_)/.test(String(t)))) return;
+  clearTimeout(pushRefreshTimer);
+  pushRefreshTimer = setTimeout(refreshRepairListNow, 800);   // push มาติดกันหลายอัน => รีเฟรชครั้งเดียว
+});
 
 </script>
 

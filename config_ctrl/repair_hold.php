@@ -84,6 +84,25 @@ if (!function_exists('rh_ensure')) {
 
     function rh_notify($connect, $type, $rp_id, $text) {
         rh_exec($connect, "INSERT INTO notifications (type, related_id, rp_format, created_at) VALUES (?, ?, ?, NOW())", 'sis', [$type, (int)$rp_id, $text]);
+        // Web Push (ส่งตอนจบคำขอ): พักงาน => เจ้าหน้าที่ที่มีเมนูข้อมูลแจ้งซ่อม (ยกเว้นคนกด) · อะไหล่เข้าคลัง => ช่างที่รับผิดชอบงาน
+        $rp_id = (int)$rp_id;
+        $me = (string)($_SESSION['sess_user_id_es'] ?? '');
+        require_once __DIR__ . '/web_push.php';
+        wp_defer($connect, function ($connect) use ($type, $rp_id, $text, $me) {
+            $r = rh_rows($connect, "SELECT ag_id, rp_format, problem_detail FROM repair_requests WHERE id = ?", 'i', [$rp_id]);
+            if (!$r) return;
+            $parts = preg_split('/\s+/u', trim($text), 2);
+            $prob = trim((string)$r[0]['problem_detail']);
+            $msg = [
+                'title' => ($type === 'repair_parts_arrived' ? '📦 อะไหล่เข้าคลังแล้ว · ' : '⏸ พักงานซ่อม · ') . $r[0]['rp_format'],
+                'body' => trim((isset($parts[1]) ? $parts[1] : '') . ($prob !== '' ? "\n" . (mb_strlen($prob) > 100 ? mb_substr($prob, 0, 100) . '…' : $prob) : '')),
+                'url' => 'main.php#maintenance_info.php?id=' . $rp_id, 'tag' => $type . '-' . $rp_id,
+            ];
+            $techs = $type === 'repair_parts_arrived'
+                ? array_column(rh_rows($connect, "SELECT DISTINCT user_id FROM repair_request_responsible WHERE repair_request_id = ?", 'i', [$rp_id]), 'user_id') : [];
+            if ($techs) wp_notify_users($connect, $techs, $msg, $me);
+            else wp_notify_agency_perm($connect, $r[0]['ag_id'], 'repair_data', $msg, $me);
+        });
     }
 
     // งานที่กำลังพักอยู่ (1 งานพักได้ครั้งละ 1 รอบ)

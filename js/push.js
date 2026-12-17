@@ -171,5 +171,22 @@ window.EasyPush = (function () {
     else alert(r.message);
   };
 
+  // เครื่องนี้รับ Web Push อยู่ไหม — main.php / main2.php ใช้ลดความถี่การถาม server (push แจ้งให้อัปเดตแทน)
+  window.EasyPushOn = false;
+  const refreshOn = () => state().then(s => { window.EasyPushOn = s === 'on'; }).catch(() => {});
+  if (supported()) { refreshOn(); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOn(); }); }
+
+  // sw.js ได้ push ขณะเปิดแอป => ส่งต่อเป็น event 'easypro-push' (detail.tags) ให้หน้านี้ และหน้าใน iframe
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', e => {
+      const d = e.data;
+      if (!d || d.type !== 'easypro-push') return;
+      const fire = w => { try { w.dispatchEvent(new w.CustomEvent('easypro-push', { detail: { tags: d.tags || [] } })); } catch (x) {} };
+      fire(window);
+      document.querySelectorAll('iframe').forEach(f => { try { if (f.contentWindow) fire(f.contentWindow); } catch (x) {} });
+    });
+    try { navigator.serviceWorker.startMessages(); } catch (x) {}
+  }
+
   return { supported, state, enable, disable, watch, test };
 })();

@@ -256,4 +256,50 @@ if (!function_exists('wp_ensure')) {
         $sub_id = (int)$sub_id; $rp_id = (int)$rp_id;
         if ($sub_id > 0 && $rp_id > 0) mysqli_query($connect, "INSERT IGNORE INTO push_watch (sub_id, rp_id, created_at) VALUES ($sub_id, $rp_id, NOW())");
     }
+
+    // ===== แจ้งเตือนกระดิ่ง => Web Push ด้วย (เด้งแม้พับแอป / ล็อกจอ) =====
+    // เจ้าหน้าที่ของหน่วยงานที่ระดับมีสิทธิ์เมนู $perm (agency.php) — super_admin: มีระดับใดระดับหนึ่งเปิดไว้ · $perm = '' => ทุกคน
+    //  ไม่รวมบัญชี QR / ผู้ใช้งานทั่วไป · ยกเว้น $exceptUser (คนทำรายการ)
+    function wp_notify_agency_perm($connect, $agId, $perm, array $msg, $exceptUser = '') {
+        $agId = (string)$agId;
+        if ($agId === '' || $agId === '0') return 0;
+        $where = "is_qr = 0 AND " . WP_NOT_REPORTER . " AND ag_id = ? AND user_id <> ?";
+        $types = 'ss';
+        $params = [$agId, (string)$exceptUser];
+        if ($perm !== '') {
+            require_once __DIR__ . '/user_roles.php';
+            $roles = [];
+            foreach (['technician', 'technician_lead', 'admin'] as $r) if (in_array($perm, ur_perms($connect, (int)$agId, $r), true)) $roles[] = $r;
+            if (!$roles) return 0;
+            $roles[] = 'super_admin';
+            $where .= " AND user_id IN (SELECT user_id FROM tb_user WHERE user_level IN ('" . implode("','", $roles) . "'))";
+        }
+        return wp_notify_subs($connect, wp_subs_where($connect, $where, $types, $params), $msg);
+    }
+
+    // ส่งตอนจบคำขอ (หลังตอบหน้าเว็บแล้ว) — เรียกจากกลางโค้ดที่ยังตอบไม่เสร็จได้ ผู้ใช้ไม่ต้องรอ · ข้อผิดพลาดไม่กระทบงานหลัก
+    //  $fn($db): $db = การเชื่อมต่อเดิม หรือเชื่อมต่อใหม่ (ฐานข้อมูลเดียวกัน) ถ้าไฟล์ปิดไปแล้ว (เช่น handle_stock.php ปิดท้ายไฟล์)
+    function wp_defer($connect, callable $fn) {
+        static $queue = null;
+        if ($queue === null) {
+            $queue = new ArrayObject();
+            $r = @mysqli_query($connect, "SELECT DATABASE() AS d");
+            $dbName = ($r && ($row = mysqli_fetch_assoc($r))) ? (string)$row['d'] : '';
+            register_shutdown_function(function () use ($queue, $connect, $dbName) {
+                if (!count($queue)) return;
+                wp_finish_response();
+                $db = $connect;
+                $alive = false;
+                try { $alive = (bool)@mysqli_query($db, "SELECT 1"); } catch (Throwable $e) { $alive = false; }
+                if (!$alive) {
+                    global $host_mysql, $user_mysql, $password_mysql, $port_mysql;   // config_ctrl/connect.php
+                    $db = @mysqli_connect($host_mysql, $user_mysql, $password_mysql, $dbName, (int)$port_mysql);
+                    if (!$db) { error_log('wp_defer: reconnect failed'); return; }
+                    mysqli_set_charset($db, 'utf8mb4');
+                }
+                foreach ($queue as $f) { try { $f($db); } catch (Throwable $e) { error_log('wp_defer: ' . $e->getMessage()); } }
+            });
+        }
+        $queue[] = $fn;
+    }
 }

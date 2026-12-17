@@ -684,6 +684,18 @@ function check_and_notify($connect, $tab, $mt_id, $ag_id, $log_date, $round_id, 
             "INSERT INTO `notifications` (`type`, `related_id`, `rp_format`, `created_at`) VALUES ('meter_exceeded', ?, ?, current_timestamp())",
             [$mt_id, $rp_format]
         );
+        // Web Push (ส่งตอนจบคำขอ) ถึงเจ้าหน้าที่ที่มีเมนูข้อมูลมิเตอร์ — เด้งแม้พับแอป
+        require_once __DIR__ . '/config_ctrl/web_push.php';
+        $mtMe = (string)($_SESSION['sess_user_id_es'] ?? '');
+        wp_defer($connect, function ($db) use ($mt_id, $ag_id, $rp_format, $issue_month, $issue_year, $mtMe) {
+            $TH = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+            $nm = db_select($db, "SELECT mt_name FROM tb_meter WHERE mt_id = ?", [$mt_id]);
+            wp_notify_agency_perm($db, $ag_id, 'meter_data', [
+                'title' => '🚨 ค่ามิเตอร์เกินกำหนด',
+                'body' => 'มิเตอร์: ' . ($nm ? $nm[0]['mt_name'] : $mt_id) . ' (ประจำเดือน ' . ($TH[(int)$issue_month] ?? '') . ' ' . ((int)$issue_year + 543) . ') กรุณาตรวจสอบ',
+                'url' => 'main.php#meter_info.php?' . $rp_format . '&mt_id=' . (int)$mt_id, 'tag' => 'meter-' . (int)$mt_id,
+            ], $mtMe);
+        });
     }
 }
 

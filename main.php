@@ -588,7 +588,7 @@ if (btnAddAgency) {
     });
 }
 
-// ===== ตัวเลขข้อความแชทที่ยังไม่อ่าน (เมนู "แชท") — handle_chat_inbox.php · อัปเดตทุก 30 วินาที / เมื่อ chat.php อ่านข้อความ =====
+// ===== ตัวเลขข้อความแชทที่ยังไม่อ่าน (เมนู "แชท") — handle_chat_inbox.php · อัปเดตทุก 30 วินาที (รับ Web Push อยู่ => เมื่อมี push / ทุก 3 นาที) / เมื่อ chat.php อ่านข้อความ =====
 let chatUnread = 0;
 function chatBadgeHtml(collapsed) {
     if (!chatUnread) return '';
@@ -606,8 +606,15 @@ window.refreshChatBadge = function () {
     }).catch(function () {});
 };
 setTimeout(window.refreshChatBadge, 1500);
-setInterval(function () { if (!document.hidden) window.refreshChatBadge(); }, 30000);
-document.addEventListener('visibilitychange', function () { if (!document.hidden) window.refreshChatBadge(); });
+// เครื่องนี้รับ Web Push อยู่ (js/push.js) => ข้อความแชทใหม่มี push สั่งอัปเดตทันที — ถามเองแค่ทุก 3 นาที (สำรอง)
+let chatBadgeAt = Date.now();   // ตอนเปิดหน้าดึงไปแล้ว (setTimeout ด้านบน)
+setInterval(function () {
+    if (document.hidden) return;
+    if (window.EasyPushOn && Date.now() - chatBadgeAt < 179000) return;
+    chatBadgeAt = Date.now(); window.refreshChatBadge();
+}, 30000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { chatBadgeAt = Date.now(); window.refreshChatBadge(); } });
+window.addEventListener('easypro-push', function () { chatBadgeAt = Date.now(); window.refreshChatBadge(); });
 
 function renderMenu(activeHref) {
     const container = document.getElementById('menu-container');
@@ -1371,7 +1378,8 @@ const NOTIFIED_KEY = 'easypro_notified_ids';
 let notifiedIds = new Set((function () { try { return JSON.parse(localStorage.getItem(NOTIFIED_KEY) || '[]'); } catch (e) { return []; } })());
 function saveNotifiedIds() { try { localStorage.setItem(NOTIFIED_KEY, JSON.stringify(Array.from(notifiedIds).slice(-300))); } catch (e) {} }
 // ประเภทที่ Web Push (sw.js) ส่งให้อยู่แล้ว — เปิดแจ้งเตือนไว้ => ไม่เด้งซ้ำจากหน้านี้
-const WEB_PUSH_TYPES = ['repair_request', 'repair_remind', 'repair_chat', 'repair_sla_overdue', 'sla_overdue_summary'];
+const WEB_PUSH_TYPES = ['repair_request', 'repair_remind', 'repair_chat', 'repair_sla_overdue', 'sla_overdue_summary',
+    'repair_hold', 'repair_parts_arrived', 'low_stock', 'meter_exceeded', 'pm_advance_alert', 'pm_today_alert'];
 let webPushOn = false;
 function checkWebPush() { if (window.EasyPush) EasyPush.state().then(function (s) { webPushOn = s === 'on'; }).catch(function () {}); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checkWebPush); else checkWebPush();   // js/push.js โหลดแบบ defer
@@ -1482,6 +1490,7 @@ async function fetchNotifications(isAppend = false) {
     if (isAppend && !hasMore) return; 
 
     isLoading = true;
+    if (!isAppend) window.notifLastAt = Date.now();
 
     if (!isAppend) {
         currentPage = 1;
@@ -1583,11 +1592,20 @@ async function markAsRead(notificationId) {
 
 let notifInterval;
 const POLLING_INTERVAL = 60000; // 60 วินาทีดึงอัปเดตใหม่ครั้งหนึ่ง
+// เครื่องนี้รับ Web Push อยู่ (js/push.js) => แจ้งเตือนใหม่มี push สั่งอัปเดตทันที (event 'easypro-push') — ถามเองแค่ทุก 5 นาที (สำรอง)
+const POLLING_INTERVAL_PUSH = 5 * 60000;
+function notifCanRefresh() {   // ไม่รีเฟรชระหว่างผู้ใช้เลื่อนอ่านรายการเก่าในกระดิ่ง
+    const dd = document.getElementById('notification-dropdown');
+    const list = document.getElementById('notification-list');
+    return !dd || dd.classList.contains('hidden') || (list && list.scrollTop === 0);
+}
+window.addEventListener('easypro-push', function () { if (notifCanRefresh()) fetchNotifications(false); });
 
 function startPolling() {
     if (!notifInterval) {
         fetchNotifications(false); // ดึงครั้งแรกทันที
         notifInterval = setInterval(function() {
+            if (window.EasyPushOn && Date.now() - (window.notifLastAt || 0) < POLLING_INTERVAL_PUSH - 1000) return;
             const notifDropdown = document.getElementById('notification-dropdown');
             const notifContainer = document.getElementById('notification-list');
             
@@ -1790,5 +1808,8 @@ document.addEventListener('DOMContentLoaded', function() {
 })();
 </script>
 
+<?php require_once __DIR__ . '/config_ctrl/app_version.php'; /* อัปโหลดไฟล์หน้าเว็บใหม่ => แอปโหลดหน้าใหม่เอง (js/app_update.js) */ ?>
+<script>window.APP_VER = '<?php echo app_version(); ?>';</script>
+<script src="js/app_update.js?v=<?php echo (int)@filemtime(__DIR__ . '/js/app_update.js'); ?>" defer></script>
 </body>
 </html>

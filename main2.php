@@ -509,7 +509,7 @@ if (btnAddAgency) {
     });
 }
 
-// ===== ตัวเลขข้อความจากช่างที่ยังไม่อ่าน (เมนู "แชท" / แถบล่าง) — handle_chat_inbox.php?as=reporter · ทุก 30 วินาที =====
+// ===== ตัวเลขข้อความจากช่างที่ยังไม่อ่าน (เมนู "แชท" / แถบล่าง) — handle_chat_inbox.php?as=reporter · ทุก 30 วินาที (รับ Web Push อยู่ => เมื่อมี push / ทุก 3 นาที) =====
 let chatUnread = 0;
 function chatBadgeHtml(collapsed) {
     if (!chatUnread) return '';
@@ -528,8 +528,15 @@ window.refreshChatBadge = function () {
     }).catch(function () {});
 };
 setTimeout(window.refreshChatBadge, 1500);
-setInterval(function () { if (!document.hidden) window.refreshChatBadge(); }, 30000);
-document.addEventListener('visibilitychange', function () { if (!document.hidden) window.refreshChatBadge(); });
+// เครื่องนี้รับ Web Push อยู่ (js/push.js) => ข้อความแชทใหม่มี push สั่งอัปเดตทันที — ถามเองแค่ทุก 3 นาที (สำรอง)
+let chatBadgeAt = Date.now();   // ตอนเปิดหน้าดึงไปแล้ว (setTimeout ด้านบน)
+setInterval(function () {
+    if (document.hidden) return;
+    if (window.EasyPushOn && Date.now() - chatBadgeAt < 179000) return;
+    chatBadgeAt = Date.now(); window.refreshChatBadge();
+}, 30000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { chatBadgeAt = Date.now(); window.refreshChatBadge(); } });
+window.addEventListener('easypro-push', function () { chatBadgeAt = Date.now(); window.refreshChatBadge(); });
 
 function renderMenu(activeHref) {
     const container = document.getElementById('menu-container');
@@ -1009,5 +1016,8 @@ if (isSuperAdmin && needAgencyPopup) {
 }
 </script>
 
+<?php require_once __DIR__ . '/config_ctrl/app_version.php'; /* อัปโหลดไฟล์หน้าเว็บใหม่ => แอปโหลดหน้าใหม่เอง (js/app_update.js) */ ?>
+<script>window.APP_VER = '<?php echo app_version(); ?>';</script>
+<script src="js/app_update.js?v=<?php echo (int)@filemtime(__DIR__ . '/js/app_update.js'); ?>" defer></script>
 </body>
 </html>

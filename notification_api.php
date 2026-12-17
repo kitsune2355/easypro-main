@@ -42,6 +42,26 @@ function formatDateThai($dateStr, $showTime = true) {
     return "{$datePart}, {$timePart} น.";
 }
 
+// index ของตาราง notifications (เดิมมีแต่ PRIMARY => ทุกครั้งที่กระดิ่งโหลด / ตรวจแจ้งเตือนซ้ำ ต้องไล่ทั้งตาราง) — ทำครั้งเดียว (app_migrations)
+//  (type, related_id): ตรวจแจ้งเตือนซ้ำ (PM / สต็อก / มิเตอร์ / SLA) · (created_at): เรียงรายการล่าสุดของกระดิ่ง
+function notif_ensure_indexes($connect) {
+    $name = 'notif_idx_v1';
+    @mysqli_query($connect, "CREATE TABLE IF NOT EXISTS app_migrations (name VARCHAR(60) NOT NULL PRIMARY KEY, done_at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $r = @mysqli_query($connect, "SELECT 1 FROM app_migrations WHERE name = '$name'");
+    if (!$r || mysqli_num_rows($r) > 0) return;
+    $g = @mysqli_query($connect, "SELECT GET_LOCK('notif_idx', 0) AS g");   // อีกคำขอกำลังทำอยู่ => ข้าม
+    $g = $g ? mysqli_fetch_assoc($g) : null;
+    if (!$g || (int)$g['g'] !== 1) return;
+    $have = [];
+    $r = @mysqli_query($connect, "SHOW INDEX FROM notifications");
+    while ($r && ($row = mysqli_fetch_assoc($r))) $have[$row['Key_name']] = true;
+    $ok = true;
+    if (empty($have['idx_type_related'])) $ok = @mysqli_query($connect, "ALTER TABLE notifications ADD INDEX idx_type_related (type, related_id)") && $ok;
+    if (empty($have['idx_created_at']))   $ok = @mysqli_query($connect, "ALTER TABLE notifications ADD INDEX idx_created_at (created_at)") && $ok;
+    if ($ok) @mysqli_query($connect, "INSERT IGNORE INTO app_migrations (name, done_at) VALUES ('$name', NOW())");
+    @mysqli_query($connect, "SELECT RELEASE_LOCK('notif_idx')");
+}
+
 // ใช้ ID ของ User ที่ล็อกอินอยู่ (ปรับชื่อ Session ให้ตรงกับระบบคุณ)
 $user_id = $_SESSION['sess_user_id_es'] ?? ''; 
 
@@ -60,111 +80,19 @@ switch ($action) {
     // [1] ดึงข้อมูลแจ้งเตือนไปแสดงบนเว็บ
     // ----------------------------------------------------
     case 'get':
-        // งานเกิน SLA รับงานแล้วยังไม่มีผู้รับ => แจ้งช่างอีกครั้ง (config_ctrl/sla_alert.php · ไม่เกินนาทีละครั้ง)
+        // งานเกิน SLA รับงานแล้วยังไม่มีผู้รับ => แจ้งช่างอีกครั้ง (config_ctrl/sla_alert.php · ไม่เกินนาทีละครั้ง) + แจ้งเตือน PM
         //  ทำหลังส่งคำตอบให้หน้าเว็บแล้ว (ผู้ใช้ไม่ต้องรอส่ง push)
         register_shutdown_function(function () use ($connect) {
             try {
                 require_once __DIR__ . '/config_ctrl/sla_alert.php';
                 wp_finish_response();
                 sla_alert_run($connect);
+                // แจ้งเตือน PM วันละครั้ง (config_ctrl/pm_alert.php — สำรองไว้กรณีไม่ได้ตั้ง cron.php)
+                require_once __DIR__ . '/config_ctrl/pm_alert.php';
+                pm_alert_run($connect);
+                notif_ensure_indexes($connect);
             } catch (Throwable $e) { error_log('sla_alert: ' . $e->getMessage()); }
         });
-        // =========================================================
-        // 🚀 ส่วนที่ 1: ระบบจำลอง Cron Job สร้างแจ้งเตือน PM
-        // =========================================================
-        $cron_log_file = __DIR__ . '/last_pm_alert_run.txt'; 
-        $today = date('Y-m-d');
-        
-        $last_run = file_exists($cron_log_file) ? trim(file_get_contents($cron_log_file)) : '';
-        if ($last_run !== $today) { 
-            
-            // 🌟 1. ตรวจสอบแจ้งเตือนล่วงหน้า (Advance Alert)
-            // เพิ่มเงื่อนไข p.alert_value > 0 เพื่อไม่ให้ซ้ำซ้อนกับของวันนี้
-            $sql_check_advance = "
-                SELECT 
-                    e.id AS event_id,
-                    e.event_date,
-                    p.id AS plan_id,
-                    m.asset_name AS machine_name,
-                    p.alert_value
-                FROM pm_plan_events e
-                JOIN pm_plans p ON e.plan_id = p.id
-                LEFT JOIN tb_ass_list m ON p.machine_id = m.ass_id
-                WHERE e.status = 0 
-                  AND p.alert_value > 0 
-                  AND DATE_SUB(e.event_date, INTERVAL p.alert_value DAY) = CURDATE()
-            ";
-            
-            $res_advance = mysqli_query($connect, $sql_check_advance);
-            if ($res_advance && mysqli_num_rows($res_advance) > 0) {
-                $sql_insert = "INSERT INTO notifications (type, related_id, rp_format, created_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP())";
-                $stmt_insert = mysqli_prepare($connect, $sql_insert);
-                
-                while ($row = mysqli_fetch_assoc($res_advance)) {
-                    $event_id = $row['event_id'];
-                    $event_date_th = formatDateThai($row['event_date'], false);
-                    $advance_days = $row['alert_value']; 
-                    $machine_name = $row['machine_name'] ?: '';
-                    
-                    $type = 'pm_advance_alert';
-                    $related_id = $event_id;
-                    $rp_format = "แจ้งเตือน PM ล่วงหน้า $advance_days วัน $machine_name (กำหนดทำ $event_date_th)";
-                    
-                    $check_dup_sql = "SELECT id FROM notifications WHERE type = '$type' AND related_id = '$related_id' LIMIT 1";
-                    $dup_result = mysqli_query($connect, $check_dup_sql);
-                    
-                    if (mysqli_num_rows($dup_result) == 0) {
-                        mysqli_stmt_bind_param($stmt_insert, "sis", $type, $related_id, $rp_format);
-                        mysqli_stmt_execute($stmt_insert);
-                    }
-                }
-                if ($stmt_insert) mysqli_stmt_close($stmt_insert);
-            }
-
-            // 🌟 2. ตรวจสอบแจ้งเตือนสำหรับ "วันนี้" (Today Alert) - แบบ Group รวมเป็น 1 แจ้งเตือน
-            $sql_check_today = "
-                SELECT 
-                    MIN(e.id) AS related_event_id,
-                    COUNT(e.id) AS total_tasks,
-                    GROUP_CONCAT(m.asset_name SEPARATOR ', ') AS machine_names
-                FROM pm_plan_events e
-                JOIN pm_plans p ON e.plan_id = p.id
-                LEFT JOIN tb_ass_list m ON p.machine_id = m.ass_id
-                WHERE e.status = 0 
-                  AND DATE(e.event_date) = CURDATE()
-                GROUP BY p.ag_id
-            ";
-            
-            $res_today = mysqli_query($connect, $sql_check_today);
-            if ($res_today && mysqli_num_rows($res_today) > 0) {
-                $sql_insert = "INSERT INTO notifications (type, related_id, rp_format, created_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP())";
-                $stmt_insert = mysqli_prepare($connect, $sql_insert);
-                
-                while ($row = mysqli_fetch_assoc($res_today)) {
-                    $related_id = $row['related_event_id'];
-                    $total_tasks = $row['total_tasks'];
-                    $machines_str = $row['machine_names'] ?: 'ไม่ระบุชื่อเครื่อง';
-                    
-                    $type = 'pm_today_alert';
-                    $formatted_list = "- " . str_replace(', ', "\n- ", $machines_str);
-                    $rp_format = "ต้องทำ PM วันนี้ $total_tasks รายการ:\n" . $formatted_list;
-                    $check_dup_sql = "SELECT id FROM notifications WHERE type = '$type' AND related_id = '$related_id' LIMIT 1";
-                    $dup_result = mysqli_query($connect, $check_dup_sql);
-                    
-                    if (mysqli_num_rows($dup_result) == 0) {
-                        mysqli_stmt_bind_param($stmt_insert, "sis", $type, $related_id, $rp_format);
-                        mysqli_stmt_execute($stmt_insert);
-                    }
-                }
-                if ($stmt_insert) mysqli_stmt_close($stmt_insert);
-            }
-            
-            file_put_contents($cron_log_file, $today);
-            
-        }
-        // =========================================================
-        // 🏁 สิ้นสุดระบบจำลอง Cron Job
-        // =========================================================
         
         $user_id = $_SESSION['sess_user_id_es'] ?? '';
         $user_agency = $_SESSION['sess_user_agency'] ?? ''; 

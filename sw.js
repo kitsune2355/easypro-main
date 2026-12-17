@@ -4,7 +4,7 @@
  *  - Web Push: push ไม่มีเนื้อหา (ไม่ต้องเข้ารหัส payload ฝั่ง PHP 7.x) => ดึงข้อความจาก push_pull.php แล้วแสดงแจ้งเตือน
  *  เปลี่ยน VERSION เมื่อแก้ไฟล์นี้หรือหน้า offline.html
  */
-const VERSION = 'easypro-sw-2';
+const VERSION = 'easypro-sw-3';
 const OFFLINE_URL = 'offline.html';
 const PRECACHE = [OFFLINE_URL, 'img/pwa/icon-192.png', 'img/pwa/icon-512.png'];
 
@@ -58,6 +58,13 @@ self.addEventListener('push', (e) => {
       body: it.body || '', tag: it.tag || undefined, renotify: !!it.tag,
       icon: 'img/pwa/icon-192.png', badge: 'img/pwa/icon-192.png', data: { url: it.url || 'main.php' },
     })));
+    // แอปเปิดอยู่ => บอกหน้าเว็บให้อัปเดตกระดิ่ง / แชท / ตารางงานทันที (js/push.js ส่งต่อให้หน้าใน iframe)
+    //  หน้าเว็บจึงไม่ต้องถาม server ถี่ๆ
+    {
+      const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => []);
+      const tags = items.map((it) => it.tag || '');
+      wins.forEach((w) => { if (w.frameType !== 'nested') w.postMessage({ type: 'easypro-push', tags }); });
+    }
   })());
 });
 
