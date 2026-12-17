@@ -784,8 +784,8 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // �
           <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-600 to-sky-800 text-white flex items-center justify-center shadow-md flex-none"><i data-lucide="sparkles" class="w-5 h-5"></i></div>
           <div class="min-w-0">
             <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">เวอร์ชันปัจจุบัน</p>
-            <h2 class="text-base font-bold text-slate-800 leading-tight">EasyPro <span class="font-mono text-sky-700"><?= htmlspecialchars($verCode) ?></span></h2>
-            <p class="text-[11px] text-slate-500 mt-0.5">อัปเดตล่าสุด <?= $verTs ? $verTh($verDate, true, $verTs) : '-' ?></p>
+            <h2 class="text-base font-bold text-slate-800 leading-tight">EasyPro <?php if (!empty($verLog[0]['v'])) { ?><span class="text-sky-700">v<?= htmlspecialchars($verLog[0]['v']) ?></span><?php } ?></h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">อัปเดตล่าสุด <?= $verTs ? $verTh($verDate, true, $verTs) : '-' ?> · <span class="font-mono" title="เลข build — เปลี่ยนทุกครั้งที่อัปโหลดไฟล์หน้าเว็บใหม่">build <?= htmlspecialchars($verCode) ?></span></p>
           </div>
         </div>
         <div class="relative w-full sm:w-auto">
@@ -805,9 +805,10 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // �
           <?php foreach ($verLog as $i => $rel) { ?>
           <li class="ver-rel pl-5 relative">
             <span class="absolute -left-[9px] top-1 w-4 h-4 rounded-full border-2 border-white shadow <?= $i === 0 ? 'bg-sky-600' : 'bg-slate-300' ?>"></span>
-            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <h3 class="text-sm font-bold text-slate-800 flex flex-wrap items-center gap-2">
+              <?php if (!empty($rel['v'])) { ?><span class="font-mono text-[12px] font-bold rounded-md px-1.5 py-0.5 <?= $i === 0 ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-600' ?>">v<?= htmlspecialchars($rel['v']) ?></span><?php } ?>
               <?= $verTh($rel['date']) ?>
-              <?php if ($i === 0) { ?><span class="text-[10px] font-bold text-white bg-sky-600 rounded-full px-2 py-0.5">ล่าสุด</span><?php } ?>
+              <?php if ($i === 0) { ?><span class="text-[10px] font-bold text-sky-700 bg-sky-50 border border-sky-200 rounded-full px-2 py-0.5">ปัจจุบัน</span><?php } ?>
               <span class="text-[11px] font-normal text-slate-400"><?= count($rel['items']) ?> รายการ</span>
             </h3>
             <ul class="mt-2 space-y-1.5">
