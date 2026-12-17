@@ -19,6 +19,7 @@ window.RepairChat = (function () {
 .rc-note.ok{background:#f0f9ff;color:#0369a1}.rc-note.closed{background:#f1f5f9;color:#475569}
 .rc-list{flex:1;min-height:120px;overflow-y:auto;overscroll-behavior:contain;padding:4px 2px;display:flex;flex-direction:column;gap:6px}
 .rc-empty{margin:auto;text-align:center;color:#94a3b8;font-size:13px;padding:16px 8px;line-height:1.5}
+.rc-day{align-self:center;font-size:11px;font-weight:500;color:#64748b;background:#eef2f7;padding:2px 12px;border-radius:99px;margin:8px 0 2px}
 .rc-row{display:flex;gap:6px;max-width:86%;align-items:flex-end}
 .rc-row.me{align-self:flex-end;flex-direction:row-reverse}.rc-row.them{align-self:flex-start}
 .rc-col{display:flex;flex-direction:column;min-width:0}
@@ -72,7 +73,19 @@ window.RepairChat = (function () {
 
     // ชื่อผู้ส่ง + ป้าย ช่าง/ผู้แจ้ง ทุกข้อความ · ข้อความของฉันชิดขวา คนอื่นชิดซ้าย (มีวงกลมอักษรแรกของชื่อ)
     // ข้อความติดกันจากคนเดียวกันภายใน 5 นาที => ซ่อนชื่อซ้ำ
-    let prev = null;
+    // วันที่: ตัวคั่นกลางจอเมื่อเปลี่ยนวัน ("วันนี้" / "เมื่อวาน" / "16 ธ.ค. 69") · แต่ละข้อความแสดงแค่เวลา
+    let prev = null, lastDay = '';
+    const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const dayKey = m => /^\d{4}-\d{2}-\d{2}/.test(String(m.at || '')) ? String(m.at).slice(0, 10) : '';
+    function dayLabel(k) {
+      const now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+      if (k === ymd(now)) return 'วันนี้';
+      if (k === ymd(y)) return 'เมื่อวาน';
+      const [Y, M, D] = k.split('-').map(Number);
+      return D + ' ' + TH_M[M - 1] + (Y === now.getFullYear() ? '' : ' ' + String(Y + 543).slice(-2));
+    }
+    const hhmm = m => { const t = String(m.at || '').match(/\d{2}:\d{2}/); return t ? t[0] + ' น.' : (m.time || ''); };
     function bubble(m, pending) {
       const d = document.createElement('div');
       const side = m.side || as;
@@ -83,7 +96,7 @@ window.RepairChat = (function () {
       if (!pending) prev = { key, ts };
       d.className = 'rc-row ' + (m.mine ? 'me' : 'them') + (pending ? ' pending' : '') + (cont ? ' cont' : '');
       const tag = `<span class="rc-tag ${side}">${side === 'staff' ? 'ช่าง' : 'ผู้แจ้ง'}</span>`;
-      const meta = m.mine ? `${esc(m.time || '')} · <b>${esc(name)}</b>${tag}` : `<b>${esc(name)}</b>${tag} · ${esc(m.time || '')}`;
+      const meta = m.mine ? `${esc(hhmm(m))} · <b>${esc(name)}</b>${tag}` : `<b>${esc(name)}</b>${tag} · ${esc(hhmm(m))}`;
       d.innerHTML = (m.mine ? '' : `<div class="rc-av ${side}">${esc((name.trim().replace(/^[เแโใไ]/, '') || '?').charAt(0))}</div>`)
         + `<div class="rc-col"><div class="rc-meta">${meta}</div><div class="rc-b">${linkify(m.body)}</div></div>`;
       return d;
@@ -95,6 +108,13 @@ window.RepairChat = (function () {
       msgs.forEach(m => {
         if (seen.has(m.id)) return;
         seen.add(m.id); last = Math.max(last, m.id);
+        const k = dayKey(m);
+        if (k && k !== lastDay) {   // วันใหม่ => ตัวคั่นวัน (และเริ่มนับกลุ่มชื่อใหม่)
+          lastDay = k; prev = null;
+          const sep = document.createElement('div');
+          sep.className = 'rc-day'; sep.textContent = dayLabel(k);
+          list.appendChild(sep);
+        }
         list.appendChild(bubble(m));
       });
       if (stick) toBottom();
