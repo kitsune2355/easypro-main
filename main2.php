@@ -56,6 +56,32 @@ $rolePerms = array();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>EasyPro</title>
+    <script>
+        // ขนาดตัวอักษรที่บันทึกไว้ในเครื่อง (เมนู การแสดงผล — display_settings.php เรียก applyFontScale) — ใช้ก่อนวาดหน้า · เหมือน main.php
+        window.FONT_SCALE_KEY = 'easypro_font_scale';
+        // ขยายด้วยการซูมทั้งหน้า => จอแคบซูมมากเกินจะเหลือพื้นที่จริงน้อยกว่าที่หน้าออกแบบไว้ (ของล้นจอ)
+        //  เพดาน = ให้พื้นที่หลังซูมกว้างอย่างน้อย 320px (จอ 360 => 110% · 390 => 120% · 430 => 130% · แท็บเล็ต/คอม 150%)
+        //  ค่าที่ผู้ใช้เลือกเก็บไว้ตามเดิม ใช้จริง = ไม่เกินเพดานของจอขณะนั้น (หมุนจอ/จอใหญ่ขึ้น => ได้ขนาดที่เลือก)
+        window.fontScaleCap = function () {
+            const w = Math.min(window.innerWidth || 9999, (window.screen && screen.width) || 9999);
+            return Math.max(1, Math.min(1.5, Math.floor(w / 320 / 0.05 + 1e-6) * 0.05));
+        };
+        window.applyFontScale = function (z) {
+            z = Math.min(1.5, Math.max(0.8, parseFloat(z) || 1));
+            try { localStorage.setItem(window.FONT_SCALE_KEY, String(z)); } catch (e) {}
+            const eff = Math.round(Math.min(z, window.fontScaleCap()) * 100) / 100;
+            const h = document.documentElement;
+            h.style.setProperty('--fs', eff);
+            h.classList.toggle('fs-scaled', eff !== 1);
+            return eff;
+        };
+        (function () {
+            const saved = function () { let z = 1; try { z = parseFloat(localStorage.getItem(window.FONT_SCALE_KEY)) || 1; } catch (e) {} return z; };
+            if (saved() !== 1) window.applyFontScale(saved());
+            let t = 0;
+            window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { if (saved() !== 1) window.applyFontScale(saved()); }, 150); });
+        })();
+    </script>
     <link rel="icon" type="image/png" href="../es/logo - easypro2.png">
     <!-- <link rel="icon" type="image/png" href="../es/Pro_EP1.jpg"> -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.0.1/dist/driver.css"/>
@@ -113,22 +139,23 @@ $rolePerms = array();
         .sidebar-expanded { width: 240px; }
         .sidebar-collapsed { width: 70px; }
 
+        /* มือถือ/แท็บเล็ต: กรอบหลักสูงเท่าพื้นที่ที่มองเห็นจริง (100dvh — ไม่รวมแถบเครื่องมือของเบราว์เซอร์) แล้วให้ iframe กินพื้นที่ที่เหลือ
+           แถบเมนูล่างจึงอยู่ขอบล่างจอพอดีทุกรุ่น (เดิมกรอบเนื้อหาสูงตายตัว 80vh — จอสูงแถบลอย / จอเตี้ยแถบเลยจอ) · เหมือน main.php */
         @media (max-width: 1024px) {
             body {
-                height: auto !important;
-                min-height: 100vh;
-                overflow-y: auto !important;
+                min-height: 0 !important;
+                height: 100vh;
+                height: 100dvh;
             }
 
-            main {
-                height: auto !important;
-                min-height: 100vh;
-                overflow: visible !important;
+            main,
+            #sidebar {
+                height: 100vh !important;
+                height: 100dvh !important;
             }
 
             .flex-1.px-3.pb-3 {
-                height: 80vh !important; 
-                flex: none !important;
+                min-height: 0;
             }
         }
 
@@ -172,6 +199,17 @@ $rolePerms = array();
             height: 100%;
             border: none;
         }
+
+        /* ===== ขนาดตัวอักษรทั้งโปรแกรม (เมนู การแสดงผล) — --fs = ตัวคูณ (1 = ปกติ) · เหมือน main.php =====
+           หน้าใน iframe ขยายด้วย transform แล้วลดขนาดกรอบลงตามสัดส่วน · แถบด้านบน/เมนูซ้ายใช้ zoom */
+        html.fs-scaled .sidebar-expanded { width: calc(240px * var(--fs)); }
+        html.fs-scaled .sidebar-collapsed { width: calc(70px * var(--fs)); }
+        html.fs-scaled #sidebar > :not(#toggle-btn), html.fs-scaled main > header { zoom: var(--fs); }
+        html.fs-scaled #content-iframe { transform-origin: 0 0; transform: scale(var(--fs)); width: calc(100% / var(--fs)) !important; height: calc(100% / var(--fs)) !important; }
+        /* หน้าใน iframe ขอแสดงเต็มจอชั่วคราว (ภาพขยายในคู่มือ) — setFrameMax() */
+        html.frame-max #content-iframe { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; height: 100dvh !important; z-index: 2147483000; border-radius: 0; }
+        html.frame-max.fs-scaled #content-iframe { width: calc(100vw / var(--fs)) !important; height: calc(100dvh / var(--fs)) !important; }
+        html.frame-max :has(> #content-iframe) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 
         /* ===== มือถือ: แถบเมนูด้านล่าง (bottom navigation) — ชุดเดียวกับ main.php ===== */
         #bottom-nav { display: none; }
@@ -453,6 +491,8 @@ const allMenuItems = [
     { icon: 'wrench', label: 'แจ้งซ่อม', href: 'maintenance_request.php', perm: 'repair_request' },
     { icon: 'list-checks', label: 'ติดตามงานแจ้งซ่อม', href: 'my_repairs.php', perm: 'repair_request' },   // งานที่แจ้งจากเครื่องนี้ (js/my_repairs.js)
     { icon: 'messages-square', label: 'แชท', href: 'my_chats.php', perm: 'repair_chat' },             // แชทกับช่าง (ตัวเลข = ข้อความที่ยังไม่อ่าน)
+    { icon: 'book-open-check', label: 'คู่มือการใช้งาน', href: 'tutorial.php', perm: null },          // คู่มือสำหรับผู้แจ้ง (tutorial.php แสดงบทของผู้แจ้งเอง)
+    { icon: 'type', label: 'การแสดงผล', href: 'display_settings.php', perm: null },                   // ขนาดตัวอักษร
     // { icon: 'clipboard-list', label: 'ข้อมูลแจ้งซ่อม', href: 'maintenance_info.php', perm: 'repair_data' },
     // { icon: 'gauge', label: 'ข้อมูลมิเตอร์', href: 'meter_info.php', perm: 'meter_data' },
     // { icon: 'drill', label: 'ข้อมูลอุปกรณ์เครื่องจักร', href: 'machine_info.php', perm: 'machine_data' },
@@ -475,6 +515,8 @@ const menuItems = allMenuItems.filter(function(item) {
 
 const sidebar = document.getElementById('sidebar');
 const iframe = document.getElementById('content-iframe');
+window.setFrameMax = function (on) { document.documentElement.classList.toggle('frame-max', !!on); };   // คู่มือ: ภาพขยายเต็มจอ
+iframe.addEventListener('load', () => window.setFrameMax(false));
 const loader = document.getElementById('iframe-loading');
 const backdrop = document.getElementById('sidebar-backdrop');
 const toggleBtn = document.getElementById('toggle-btn');
@@ -637,12 +679,12 @@ window.navigate = function(href, queryString) {
 };
 
 // ===== มือถือ: แถบเมนูด้านล่าง (แบบเดียวกับ main.php) =====
-// ติดตามงาน + ปุ่มแจ้งซ่อมตรงกลาง + แชท (ไม่มีปุ่ม "เมนู" — แตะชื่อผู้ใช้มุมขวาบนเพื่อเปิดแผ่นบัญชี)
+// ติดตามงาน · แชท · [แจ้งซ่อม ตรงกลาง] · คู่มือ · การแสดงผล (ไม่มีปุ่ม "เมนู" — แตะชื่อผู้ใช้มุมขวาบนเพื่อเปิดแผ่นบัญชี)
 // ไม่มีปุ่มสแกน QR — หน้าประวัติเครื่องจักรไม่เปิดให้ผู้ใช้ main2
 const BN_MAIN = 'maintenance_request.php';
-const BN_PRIORITY = ['my_repairs.php'];
-const BN_AFTER = ['my_chats.php'];   // ช่องหลังปุ่มแจ้งซ่อม
-const BN_SHORT = { 'my_repairs.php': 'ติดตามงาน' };
+const BN_PRIORITY = ['my_repairs.php', 'my_chats.php'];          // ช่องก่อนปุ่มแจ้งซ่อม
+const BN_AFTER = ['tutorial.php', 'display_settings.php'];        // ช่องหลังปุ่มแจ้งซ่อม
+const BN_SHORT = { 'my_repairs.php': 'ติดตามงาน', 'tutorial.php': 'คู่มือ', 'display_settings.php': 'แสดงผล' };
 
 function bnEsc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
@@ -660,12 +702,15 @@ function renderBottomNav(activeHref) {
         return '<a href="#' + m.href + '" onclick="navigate(\'' + m.href + '\'); return false;" class="bn-item ' + (extra || '') + (m.href === activeHref ? ' active' : '') + '"' + (m.href === activeHref ? ' aria-current="page"' : '') + '>' +
             '<span class="bn-ico"><i data-lucide="' + m.icon + '"></i></span><span class="bn-label">' + bnEsc(BN_SHORT[m.href] || m.label) + '</span></a>';
     };
-    const cells = side.map(function (m) { return btn(m); });
-    if (main) cells.splice(Math.min(1, cells.length), 0, btn(main, 'bn-main'));   // แจ้งซ่อมไว้ตรงกลาง
-    after.forEach(function (m) {   // แชท + ตัวเลขข้อความที่ยังไม่อ่าน
+    // แชท: ตัวเลขข้อความที่ยังไม่อ่าน
+    const cell = function (m) {
+        if (m.href !== 'my_chats.php') return btn(m);
         const n = chatUnread > 99 ? '99+' : chatUnread;
-        cells.push(btn(m).replace('<span class="bn-ico">', '<span class="bn-ico relative">' + (m.href === 'my_chats.php' && chatUnread ? '<span class="bn-badge">' + n + '</span>' : '')));
-    });
+        return btn(m).replace('<span class="bn-ico">', '<span class="bn-ico relative">' + (chatUnread ? '<span class="bn-badge">' + n + '</span>' : ''));
+    };
+    const cells = side.map(cell);
+    if (main) cells.push(btn(main, 'bn-main'));   // แจ้งซ่อมไว้ตรงกลาง
+    after.forEach(function (m) { cells.push(cell(m)); });
     nav.innerHTML = cells.join('');   // ไม่มีปุ่ม "เมนู" — บัญชี/ติดตั้งแอป/ออกจากระบบ เปิดจากชื่อผู้ใช้มุมขวาบน
 
     const grid = document.getElementById('more-grid');

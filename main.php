@@ -39,15 +39,28 @@ $rolePerms = ur_perms($connect, (int)$sess_user_agency, (string)$_SESSION['sess_
     <script>
         // ขนาดตัวอักษรที่บันทึกไว้ในเครื่อง (ตั้งได้ที่เมนู การแสดงผล) — ใช้ก่อนวาดหน้า
         window.FONT_SCALE_KEY = 'easypro_font_scale';
+        // ขยายด้วยการซูมทั้งหน้า => จอแคบซูมมากเกินจะเหลือพื้นที่จริงน้อยกว่าที่หน้าออกแบบไว้ (ของล้นจอ)
+        //  เพดาน = ให้พื้นที่หลังซูมกว้างอย่างน้อย 320px (จอ 360 => 110% · 390 => 120% · 430 => 130% · แท็บเล็ต/คอม 150%)
+        //  ค่าที่ผู้ใช้เลือกเก็บไว้ตามเดิม ใช้จริง = ไม่เกินเพดานของจอขณะนั้น (หมุนจอ/จอใหญ่ขึ้น => ได้ขนาดที่เลือก)
+        window.fontScaleCap = function () {
+            const w = Math.min(window.innerWidth || 9999, (window.screen && screen.width) || 9999);
+            return Math.max(1, Math.min(1.5, Math.floor(w / 320 / 0.05 + 1e-6) * 0.05));
+        };
         window.applyFontScale = function (z) {
             z = Math.min(1.5, Math.max(0.8, parseFloat(z) || 1));
-            const h = document.documentElement;
-            h.style.setProperty('--fs', z);
-            h.classList.toggle('fs-scaled', z !== 1);
             try { localStorage.setItem(window.FONT_SCALE_KEY, String(z)); } catch (e) {}
-            return z;
+            const eff = Math.round(Math.min(z, window.fontScaleCap()) * 100) / 100;
+            const h = document.documentElement;
+            h.style.setProperty('--fs', eff);
+            h.classList.toggle('fs-scaled', eff !== 1);
+            return eff;
         };
-        (function () { let z = 1; try { z = parseFloat(localStorage.getItem(window.FONT_SCALE_KEY)) || 1; } catch (e) {} if (z !== 1) window.applyFontScale(z); })();
+        (function () {
+            const saved = function () { let z = 1; try { z = parseFloat(localStorage.getItem(window.FONT_SCALE_KEY)) || 1; } catch (e) {} return z; };
+            if (saved() !== 1) window.applyFontScale(saved());
+            let t = 0;
+            window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { if (saved() !== 1) window.applyFontScale(saved()); }, 150); });
+        })();
     </script>
     <link rel="icon" type="image/png" href="../es/logo - easypro2.png">
     <!-- <link rel="icon" type="image/png" href="../es/Pro_EP1.jpg"> -->
@@ -395,8 +408,9 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
           </h3>
       </div>
 
-      <div class="flex items-center justify-end">
-      <div class="flex items-center gap-1.5 md:gap-2 bg-black/20 p-1 pr-2 md:pr-3 rounded-full backdrop-blur-sm border border-white/10 max-w-[60%] md:max-w-none">
+      <!-- กลุ่มขวา (หน่วยงาน · ผู้ใช้ · กระดิ่ง): จำกัดความกว้างที่กลุ่มนี้ แล้วให้ชื่อหดตัด … — เดิมจำกัด 60% ของกล่องตัวเอง (วนกัน) จอแคบ/ขยายตัวอักษรแล้วชื่อล้นไปทับกระดิ่ง -->
+      <div class="flex items-center justify-end gap-1 min-w-0 max-w-[75%] md:max-w-none">
+      <div class="flex items-center gap-1.5 md:gap-2 bg-black/20 p-1 pr-2 md:pr-3 rounded-full backdrop-blur-sm border border-white/10 min-w-0">
           
           <div id="agency-selector-trigger" 
               class="flex items-center gap-1.5 bg-white/10 px-2 md:px-3 py-1 rounded-full shrink min-w-0 lg:shrink-0
@@ -408,9 +422,9 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
           </div>
 
           <!-- เมนูผู้ใช้: เปลี่ยนรหัสผ่าน / ออกจากระบบ -->
-          <div class="relative shrink-0" id="user-menu-wrapper">
+          <div class="relative min-w-0" id="user-menu-wrapper">
               <button type="button" id="user-menu-btn" aria-haspopup="menu" aria-expanded="false" title="บัญชีผู้ใช้"
-                  class="flex items-center gap-1.5 rounded-full px-1 py-0.5 hover:bg-white/15 transition-colors cursor-pointer">
+                  class="flex items-center gap-1.5 rounded-full px-1 py-0.5 hover:bg-white/15 transition-colors cursor-pointer min-w-0 max-w-full">
                   <span class="material-symbols-rounded text-easy-primary bg-white rounded-full p-0.5 shrink-0" style="font-size: 18px;">
                       person
                   </span>
@@ -440,7 +454,7 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
           </div>
       </div>
 
-        <div class="relative" id="notification-wrapper">
+        <div class="relative shrink-0" id="notification-wrapper">
             <button type="button" id="notification-btn" class="relative flex items-center justify-center p-1 md:p-1.5 rounded-full hover:bg-white/20 transition-colors shrink-0 cursor-pointer" title="การแจ้งเตือน">
                 <span class="material-symbols-rounded text-[18px] md:text-[20px]">notifications</span>
                 
