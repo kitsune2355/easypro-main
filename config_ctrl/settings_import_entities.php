@@ -50,6 +50,17 @@ function sxe_index($rows, $nameCol, $idCol)
     return $m;
 }
 
+// วันในสัปดาห์ (วันหยุด PM แบบ ทุกๆวัน): อาทิตย์ / วันอาทิตย์ / อา. / อา / sun / sunday => 'อา.' (รูปแบบที่ pm_plan_functions อ่าน) หรือ null
+function sxe_weekday($v)
+{
+    $k = preg_replace('/^วัน/u', '', str_replace([' ', '.'], '', sxi_key($v)));
+    $map = ['จ' => 'จ.', 'จันทร์' => 'จ.', 'mon' => 'จ.', 'monday' => 'จ.', 'อ' => 'อ.', 'อังคาร' => 'อ.', 'tue' => 'อ.', 'tuesday' => 'อ.',
+            'พ' => 'พ.', 'พุธ' => 'พ.', 'wed' => 'พ.', 'wednesday' => 'พ.', 'พฤ' => 'พฤ.', 'พฤหัส' => 'พฤ.', 'พฤหัสบดี' => 'พฤ.', 'thu' => 'พฤ.', 'thursday' => 'พฤ.',
+            'ศ' => 'ศ.', 'ศุกร์' => 'ศ.', 'fri' => 'ศ.', 'friday' => 'ศ.', 'ส' => 'ส.', 'เสาร์' => 'ส.', 'sat' => 'ส.', 'saturday' => 'ส.',
+            'อา' => 'อา.', 'อาทิตย์' => 'อา.', 'sun' => 'อา.', 'sunday' => 'อา.'];
+    return $map[$k] ?? null;
+}
+
 // ---------- อาคาร / ชั้น / ห้อง (เครื่องจักร, มิเตอร์) ----------
 //  รายการใน Template = ที่ใช้งานอยู่ (status 0) · การเทียบชื่อรับทุกสถานะ (ข้อมูลส่งออกของเครื่อง/มิเตอร์ในพื้นที่ที่ปิดแล้ว นำเข้ากลับได้)
 //  ชั้นหาในอาคาร, ห้องหาในชั้น
@@ -356,6 +367,71 @@ function sxi_entities()
                         'max' => $r['mt_max_val'], 'limit' => $r['mt_limit_percent'], 'status' => sxe_status_text($r['mt_status'])];
             }, sxq($x['c'], "SELECT m.*, ar.area_name, ac.ac_name, rm.ar_name FROM tb_meter m LEFT JOIN tb_area ar ON ar.area_id = m.mt_rp_area_id AND ar.ag_id = m.mr_ag_id LEFT JOIN tb_area_class ac ON ac.ac_id = m.mt_rp_ac_id AND ac.ac_area_id = ar.area_id
                 LEFT JOIN tb_area_room rm ON rm.ar_id = m.mt_rp_ar_id AND rm.ar_ac_id = ac.ac_id WHERE m.mr_ag_id = ? ORDER BY m.mt_type, m.mt_name", 's', [$x['ag']]));
+        },
+    ];
+
+    // ===== วันหยุด PM (pm_holidays — แท็บ จัดการวันหยุด ใน pm.php) · สถานะในตาราง: 1 = เปิดใช้งาน =====
+    //  รายการเดิม = รูปแบบ + วันที่ ตรงกัน (แก้ชื่อ / การจัดการ / สถานะ) · ทุกๆวัน เก็บวันในสัปดาห์เป็น จ. อ. พ. พฤ. ศ. ส. อา.
+    //  สิทธิ์ตามโหมดจัดการแผนของ pm.php: ทุกระดับยกเว้นผู้แจ้งซ่อม และช่างที่ตำแหน่งขึ้นต้นด้วย "ช่าง"
+    $E['pm_holidays'] = [
+        'title' => 'วันหยุด PM', 'sheet' => 'Holidays', 'file' => 'Template_วันหยุดPM', 'key' => 'date',
+        'keyOf' => function ($v) { return $v['type'] . '|' . $v['date']; },
+        'keyHint' => 'รูปแบบ + วันที่ ซ้ำกับในระบบ = แก้ไขชื่อ / การจัดการ / สถานะ ของวันหยุดเดิม',
+        'allow' => function ($x) {
+            if (ur_is_reporter()) return false;
+            if ($x['level'] !== 'technician') return true;
+            $r = sxq($x['c'], "SELECT user_position FROM tb_user WHERE user_id = ? LIMIT 1", 's', [$x['uid']]);
+            return !($r && mb_strpos(trim((string)$r[0]['user_position']), 'ช่าง') === 0);
+        },
+        'fields' => [
+            ['k' => 'type', 'label' => 'รูปแบบการหยุด', 'required' => true, 'type' => 'choice',
+                'choices' => ['once' => ['ครั้งเดียว', 'once'], 'yearly' => ['ทุกปี', 'yearly', 'ประจำปี'], 'daily' => ['ทุกๆวัน', 'ทุกวัน', 'ทุกสัปดาห์', 'daily', 'weekly']],
+                'kw' => ['รูปแบบ', 'ประเภท', 'type'], 'example' => 'ครั้งเดียว'],
+            ['k' => 'date', 'label' => 'วันที่ / วันในสัปดาห์', 'required' => true, 'kw' => ['วันที่', 'วัน', 'date', 'day'], 'example' => '2027-01-01',
+                'hint' => 'ครั้งเดียว / ทุกปี = วันที่ (เช่น 31/12/2026, 2026-12-31, 31/12/2569) · ทุกๆวัน = วันในสัปดาห์ (เช่น เสาร์, อาทิตย์, ส., อา.)'],
+            ['k' => 'name', 'label' => 'ชื่อวันหยุด / รายละเอียด', 'required' => true, 'kw' => ['ชื่อ', 'รายละเอียด', 'name', 'holiday'], 'example' => 'วันขึ้นปีใหม่'],
+            ['k' => 'handle', 'label' => 'การจัดการเมื่อตรงวันหยุด', 'type' => 'choice',
+                'choices' => ['next_working_day' => ['เลื่อนไป 1 วันทำการถัดไป', 'เลื่อนไปวันถัดไป', 'เลื่อนไป', 'next'], 'prev_working_day' => ['เลื่อนมาทำก่อน 1 วันทำการ', 'เลื่อนมาทำก่อน', 'ทำก่อน', 'prev'],
+                    'skip' => ['หยุดทำ', 'ข้าม', 'skip'], 'none' => ['ไม่หยุดทำ (รันงานตามปกติ)', 'ไม่หยุดทำ', 'ทำตามปกติ', 'none']],
+                'kw' => ['การจัดการ', 'จัดการ', 'handle'], 'example' => 'เลื่อนไป 1 วันทำการถัดไป', 'hint' => 'ว่าง = เลื่อนไป 1 วันทำการถัดไป (เพิ่มใหม่) / ไม่เปลี่ยน (แก้ไข)'],
+            ['k' => 'status', 'label' => 'สถานะ', 'type' => 'choice', 'choices' => ['1' => ['เปิดใช้งาน', 'ใช้งาน', 'เปิด', 'active'], '0' => ['ปิดใช้งาน', 'ปิด', 'ไม่ใช้งาน', 'inactive']],
+                'kw' => ['สถานะ', 'status'], 'example' => 'เปิดใช้งาน', 'hint' => 'ว่าง = เปิดใช้งาน (เพิ่มใหม่) / ไม่เปลี่ยน (แก้ไข)'],
+        ],
+        'names' => function () { return ['date' => ['วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์', 'วันเสาร์', 'วันอาทิตย์']]; },
+        'check' => function (&$v) {
+            if ($v['type'] === 'daily') {
+                $d = sxe_weekday($v['date']);
+                if ($d === null) return ['date' => 'รูปแบบ ทุกๆวัน ต้องระบุวันในสัปดาห์ (เช่น เสาร์, อาทิตย์)'];
+            } else {
+                $d = sxi_date($v['date']);
+                if (!$d) return ['date' => 'วันที่ไม่ถูกต้อง (เช่น 31/12/2026)'];
+            }
+            $v['date'] = $d;
+            return [];
+        },
+        'existing' => function ($x) {
+            $m = [];
+            foreach (sxq($x['c'], "SELECT id, type, date FROM pm_holidays WHERE ag_id = ? ORDER BY id", 's', [$x['ag']]) as $r) {
+                $k = sxi_key($r['type'] . '|' . $r['date']);
+                if (!isset($m[$k])) $m[$k] = $r['id'];
+            }
+            return $m;
+        },
+        'insert' => function ($x, $v) {
+            sxq($x['c'], "INSERT INTO pm_holidays (ag_id, type, date, name, handle, status, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", 'sssssiss',
+                [$x['ag'], $v['type'], $v['date'], $v['name'], $v['handle'] ?: 'next_working_day', $v['status'] === null ? 1 : (int)$v['status'], $x['uid'], $x['uid']]);
+        },
+        'update' => function ($x, $id, $v) {
+            sxq_update($x['c'], 'pm_holidays', ['name' => ['s', $v['name']], 'handle' => ['s', $v['handle']], 'status' => ['i', $v['status']], 'updated_by' => ['s', $x['uid']]], 'id = ? AND ag_id = ?', 'is', [$id, $x['ag']]);
+        },
+        'export' => function ($x) {
+            $type = ['once' => 'ครั้งเดียว', 'yearly' => 'ทุกปี', 'daily' => 'ทุกๆวัน'];
+            $handle = ['next_working_day' => 'เลื่อนไป 1 วันทำการถัดไป', 'prev_working_day' => 'เลื่อนมาทำก่อน 1 วันทำการ', 'skip' => 'หยุดทำ', 'none' => 'ไม่หยุดทำ (รันงานตามปกติ)'];
+            $day = ['จ.' => 'วันจันทร์', 'อ.' => 'วันอังคาร', 'พ.' => 'วันพุธ', 'พฤ.' => 'วันพฤหัสบดี', 'ศ.' => 'วันศุกร์', 'ส.' => 'วันเสาร์', 'อา.' => 'วันอาทิตย์'];
+            return array_map(function ($r) use ($type, $handle, $day) {
+                return ['type' => $type[$r['type']] ?? $r['type'], 'date' => $r['type'] === 'daily' ? ($day[$r['date']] ?? $r['date']) : $r['date'], 'name' => $r['name'],
+                        'handle' => $handle[$r['handle']] ?? $r['handle'], 'status' => (int)$r['status'] === 1 ? 'เปิดใช้งาน' : 'ปิดใช้งาน'];
+            }, sxq($x['c'], "SELECT * FROM pm_holidays WHERE ag_id = ? ORDER BY FIELD(type, 'daily', 'yearly', 'once'), date, id", 's', [$x['ag']]));
         },
     ];
 

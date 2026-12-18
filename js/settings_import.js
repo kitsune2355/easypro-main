@@ -349,7 +349,7 @@
         if (typeof XLSX === 'undefined') { Swal.fire('ข้อผิดพลาด', 'ไม่พบตัวอ่านไฟล์ Excel (XLSX)', 'error'); return; }
         let schema;
         try { schema = await api(cfg.entity, 'schema'); } catch (e) { Swal.fire('ข้อผิดพลาด', e.message, 'error'); return; }
-        if (!$('sxi-css')) document.head.insertAdjacentHTML('beforeend', `<style id="sxi-css">${CSS} .sxi-swal { z-index: 10100 !important; }</style>`);
+        if (!$('sxi-css')) document.head.insertAdjacentHTML('beforeend', `<style id="sxi-css">${CSS} .swal2-container.sxi-swal { z-index: 10100 !important; }</style>`);
         document.body.insertAdjacentHTML('beforeend', modalHtml(schema.title || cfg.title || ''));
         S = { cfg, fields: schema.fields, rows: [], map: [], off: new Set(), head: 0 };
         frameMax(true);

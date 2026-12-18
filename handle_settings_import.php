@@ -4,7 +4,7 @@
 //  schema  : ช่อง + ค่าที่ใช้ได้ (Template)        export : ข้อมูลปัจจุบันในรูปแบบเดียวกับ Template (ส่งออก → แก้ → นำเข้ากลับ)
 //  preview : ตรวจทุกแถว ไม่บันทึก                  commit : ตรวจซ้ำแล้วบันทึกทั้งชุดในทรานแซกชันเดียว (ผิดแถวเดียว = ไม่บันทึกเลย)
 //  ชุดข้อมูลแต่ละหน้า: config_ctrl/settings_import_entities.php
-//  สิทธิ์: admin / super_admin (เหมือนเมนูตั้งค่าข้อมูล) · หน่วยงาน = หน่วยงานที่เลือกอยู่ใน session (ไม่รับจากหน้าเว็บ)
+//  สิทธิ์: admin / super_admin (เหมือนเมนูตั้งค่าข้อมูล) หรือตาม allow ของชุดข้อมูล · หน่วยงาน = หน่วยงานที่เลือกอยู่ใน session (ไม่รับจากหน้าเว็บ)
 @session_start();
 ini_set('display_errors', 0);
 header('Content-Type: application/json; charset=utf-8');
@@ -24,7 +24,7 @@ function sxi_out($data)
 }
 
 $level = $_SESSION['sess_user_level_es'] ?? '';
-if (empty($_SESSION['sess_user_id_es']) || !in_array($level, ['admin', 'super_admin'], true)) sxi_out(['success' => false, 'error' => 'ไม่มีสิทธิ์นำเข้าข้อมูลหน้าตั้งค่า (กรุณาเข้าสู่ระบบใหม่)']);
+if (empty($_SESSION['sess_user_id_es'])) sxi_out(['success' => false, 'error' => 'กรุณาเข้าสู่ระบบใหม่']);
 $AG = (string)($_SESSION['sess_user_agency'] ?? '');
 $UID = (string)$_SESSION['sess_user_id_es'];
 if ($AG === '' || $AG === '0') sxi_out(['success' => false, 'error' => 'กรุณาเลือกหน่วยงานก่อนนำเข้าข้อมูล']);
@@ -41,6 +41,9 @@ $action = $_GET['action'] ?? '';
 if (!isset($entities[$entity])) sxi_out(['success' => false, 'error' => 'ไม่รู้จักชุดข้อมูล: ' . $entity]);
 $E = $entities[$entity];
 $ctx = ['c' => $connect, 'ag' => $AG, 'uid' => $UID, 'level' => $level];
+// สิทธิ์: ชุดข้อมูลที่มี allow (เช่น วันหยุด PM) ตรวจเอง · อื่นๆ = admin / super_admin
+$allowed = isset($E['allow']) ? (bool)call_user_func($E['allow'], $ctx) : in_array($level, ['admin', 'super_admin'], true);
+if (!$allowed) sxi_out(['success' => false, 'error' => 'ไม่มีสิทธิ์นำเข้าข้อมูล' . $E['title']]);
 
 // ---------- ค่าที่ใช้ได้ของช่องแบบรายการ: ชื่อรายการ => [ชื่อแสดง => id] (+ _idx = ดัชนีตัวพิมพ์เล็กสำหรับเทียบ) ----------
 function sxi_lookups($E, $ctx)

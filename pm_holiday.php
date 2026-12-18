@@ -99,9 +99,15 @@ include "config_ctrl/checksession.php";
                 </button>
                 <h3 class="text-lg font-semibold text-slate-800">รายการวันหยุดที่บันทึกไว้</h3>
             </div>
-            <button type="button" onclick="window.toggleHolidayDrawer(true)" class="lg:hidden px-3 py-2 bg-sky-50 text-sky-600 hover:bg-sky-100 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors">
-                <i data-lucide="plus" class="w-4 h-4"></i> เพิ่ม/จัดการ
-            </button>
+            <div class="flex items-center gap-2">
+                <!-- Template + นำเข้า Excel (js/settings_import.js) แทรกหน้าปุ่มส่งออก -->
+                <button type="button" id="holiday-export-btn" onclick="window.exportHolidays()" class="h-10 px-3 md:px-4 rounded-lg text-sm font-semibold transition-all shadow-sm flex items-center gap-2 whitespace-nowrap bg-emerald-600 text-white hover:bg-emerald-700" title="ส่งออกวันหยุดทั้งหมดเป็น Excel (แก้แล้วนำเข้ากลับได้)">
+                    <i class="fa-solid fa-file-export"></i> <span class="hidden sm:inline">ส่งออก Excel</span>
+                </button>
+                <button type="button" onclick="window.toggleHolidayDrawer(true)" class="lg:hidden h-10 px-3 bg-sky-50 text-sky-600 hover:bg-sky-100 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors">
+                    <i data-lucide="plus" class="w-4 h-4"></i> <span class="hidden sm:inline">เพิ่ม/จัดการ</span>
+                </button>
+            </div>
         </div>
         
         <div class="border border-slate-200 rounded-lg overflow-hidden flex-1 flex flex-col min-h-0">
@@ -110,6 +116,7 @@ include "config_ctrl/checksession.php";
     </div>
 </div>
 
+<script src="js/settings_import.js?v=<?php echo @filemtime(__DIR__ . '/js/settings_import.js'); ?>"></script>
 <script>
     pmLazy('holiday', function() {   // โหลดเมื่อเปิดแท็บครั้งแรก (ดู pmLazy ใน pm.php)
         let gridApi;
@@ -591,6 +598,18 @@ include "config_ctrl/checksession.php";
                 console.error("API Submission Error:", error);
             }
         };
+
+        // ส่งออก / Template / นำเข้า Excel — ตรวจและบันทึกที่ handle_settings_import.php (entity=pm_holidays)
+        const HOLIDAY_XLS = {
+            entity: 'pm_holidays',
+            anchor: '#holiday-export-btn',
+            onDone: () => {
+                window.fetchHolidays();
+                if (window.refreshCalendarEvents) window.refreshCalendarEvents();
+            }
+        };
+        window.exportHolidays = () => window.SettingsImport.downloadTemplate(HOLIDAY_XLS, true);
+        if (window.SettingsImport) window.SettingsImport.attach(HOLIDAY_XLS);
 
         window.fetchHolidays();
     });
