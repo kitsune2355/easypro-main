@@ -737,8 +737,10 @@ HTML;
         try {
             $mail->Send();
             $sentCount++;
+            ms_log($connect, $repair['ag_id'] ?? 0, 'repair', $recipient['email'], (string)$mail->Subject, true);
         } catch (Exception $sendException) {
             $failedRecipients[] = $recipient['email'];
+            ms_log($connect, $repair['ag_id'] ?? 0, 'repair', $recipient['email'], (string)$mail->Subject, false, $sendException->getMessage());
 
             error_log(
                 'send_repair_email.php send failed, repair_id=' .

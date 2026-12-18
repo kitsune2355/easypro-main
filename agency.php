@@ -315,7 +315,7 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // �
     </a>
   </div>
 
-  <div class="flex gap-2 w-full max-w-2xl">
+  <div class="flex gap-2 w-full max-w-3xl overflow-x-auto no-scrollbar">
     <?php if ($amIsSuper) { /* Monitor = แท็บแรกและเปิดเป็นค่าเริ่มต้น (super admin) */ ?>
     <button onClick="switchTab('monitor')" id="tab-monitor-btn" class="tab-btn active flex-1 py-2 px-2 sm:px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-2">
       <i data-lucide="activity" class="w-3.5 h-3.5 hidden sm:block"></i> <span class="whitespace-nowrap">Monitor</span>
@@ -327,6 +327,11 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // �
     <button onClick="switchTab('users')" id="tab-users-btn" class="tab-btn flex-1 py-2 px-2 sm:px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-2">
       <i data-lucide="users" class="w-3.5 h-3.5 hidden sm:block"></i> <span class="whitespace-nowrap">ข้อมูลผู้ใช้</span>
     </button>
+    <?php if ($amIsSuper) { ?>
+    <button onClick="switchTab('health')" id="tab-health-btn" class="tab-btn flex-1 py-2 px-2 sm:px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-2">
+      <i data-lucide="heart-pulse" class="w-3.5 h-3.5 hidden sm:block"></i> <span class="whitespace-nowrap">สุขภาพระบบ</span>
+    </button>
+    <?php } ?>
     <button onClick="switchTab('version')" id="tab-version-btn" class="tab-btn flex-1 py-2 px-2 sm:px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-2">
       <i data-lucide="sparkles" class="w-3.5 h-3.5 hidden sm:block"></i> <span class="whitespace-nowrap">เวอร์ชัน</span>
     </button>
@@ -757,6 +762,34 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // �
   </div>
   <?php } ?>
 
+  <?php if ($amIsSuper) { ?>
+  <!-- Tab: สุขภาพระบบ — งานเบื้องหลัง (cron) · อีเมล · แจ้งเตือนมือถือ · พื้นที่ไฟล์แนบ (handle_system_health.php) -->
+  <div id="view-health" class="hidden opacity-0 flex-col gap-4 flex-1 lg:min-h-0 w-full transition-opacity duration-300">
+    <div class="app-card border border-slate-200 flex flex-col flex-1 lg:min-h-0 overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center gap-3">
+        <div class="mr-auto">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2"><i data-lucide="heart-pulse" class="w-4 h-4 text-easy-primary"></i> สุขภาพระบบ</h2>
+          <p class="text-[11px] text-slate-400 mt-0.5" id="sh-updated">กำลังโหลด...</p>
+        </div>
+        <button type="button" id="sh-reload" class="w-8 h-8 rounded-lg border border-slate-200 text-slate-500 flex items-center justify-center hover:bg-slate-50 hover:text-easy-primary" title="โหลดใหม่"><i data-lucide="refresh-cw" class="w-4 h-4"></i></button>
+      </div>
+      <div class="flex-1 overflow-auto lg:min-h-0 p-4 sm:p-5 bg-slate-50/50">
+        <div id="sh-cards" class="grid grid-cols-1 lg:grid-cols-3 gap-4"></div>
+        <div class="mt-4 bg-white border border-slate-200 rounded-2xl">
+          <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center gap-2">
+            <div class="mr-auto">
+              <h3 class="text-[13px] font-bold text-slate-800 flex items-center gap-2"><i data-lucide="hard-drive" class="w-4 h-4 text-slate-400"></i> พื้นที่ไฟล์แนบแยกหน่วยงาน</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">รูปแจ้งซ่อม/ปิดงาน · รูปผลตรวจและลายเซ็น PM · รูปจดมิเตอร์ · เอกสารเครื่องจักร — นับจากไฟล์จริงบน server</p>
+            </div>
+            <button type="button" id="sh-storage-btn" class="h-8 px-3 rounded-lg border border-sky-200 bg-sky-50 text-sky-700 text-xs font-bold flex items-center gap-1.5 hover:bg-sky-100"><i data-lucide="calculator" class="w-3.5 h-3.5"></i> คำนวณพื้นที่</button>
+          </div>
+          <div id="sh-storage" class="p-4 text-[12.5px] text-slate-400">กด “คำนวณพื้นที่” เพื่อนับขนาดไฟล์ (หน่วยงานที่มีไฟล์มากอาจใช้เวลาหลายวินาที)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <?php } ?>
+
   <!-- Tab: เวอร์ชัน — เวอร์ชันปัจจุบัน + บันทึกการปรับปรุง (config_ctrl/changelog.php) -->
   <?php
   require_once __DIR__ . '/config_ctrl/app_version.php';
@@ -833,7 +866,7 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // �
   .ver-chip b { margin-left: 2px; color: #94a3b8; }
   .ver-chip.on { background: #005e8e; border-color: #005e8e; color: #fff; }
   .ver-chip.on b { color: #bae6fd; }
-  #ver-tags { scrollbar-width: none; } #ver-tags::-webkit-scrollbar { display: none; }
+  #ver-tags { scrollbar-width: none; } #ver-tags::-webkit-scrollbar { display: none; } .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
 </style>
 <script>
   // แท็บเวอร์ชัน: กรองตามประเภท (ใหม่ / ปรับปรุง / แก้ไข) + ค้นหาข้อความ
@@ -1104,7 +1137,7 @@ if (e.target.id === "perm-select-all" || e.target.classList.contains('perm-check
   }));
 
   function switchTab(tabName) {
-    ['agency', 'users', 'monitor', 'version'].forEach(function (name) {
+    ['agency', 'users', 'monitor', 'health', 'version'].forEach(function (name) {
       const view = document.getElementById('view-' + name);
       const btn = document.getElementById('tab-' + name + '-btn');
       if (!view) return;
@@ -1120,6 +1153,7 @@ if (e.target.id === "perm-select-all" || e.target.classList.contains('perm-check
       }
     });
     if (tabName === 'monitor' && window.amOpen) window.amOpen();
+    if (tabName === 'health' && window.shOpen) window.shOpen();
   }
 
   /** ==========================================
@@ -2729,6 +2763,106 @@ return all;
     if (h) { sortKey = h.dataset.sort; const sel = $('am-sort'); if ([...sel.options].some(o => o.value === sortKey)) sel.value = sortKey; render(); return; }
     const el = e.target.closest('[data-ag][data-tab]'); if (el) openDetail(+el.dataset.ag, el.dataset.tab);
   });
+})();
+</script>
+<?php } ?>
+<?php if ($amIsSuper) { ?>
+<script>
+// แท็บ สุขภาพระบบ (Super Admin) — handle_system_health.php
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nf = n => Number(n || 0).toLocaleString('th-TH');
+  const ico = (n, c) => `<i data-lucide="${n}" class="${c || 'w-4 h-4'}"></i>`;
+  const thDT = s => { if (!s) return '-'; const d = new Date(String(s).replace(' ', 'T')); return isNaN(d) ? s : d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) + (String(s).length > 10 ? ' ' + d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.' : ''); };
+  function ago(sec) {
+    if (sec == null) return '';
+    const m = Math.floor(sec / 60); if (m < 1) return 'เมื่อสักครู่'; if (m < 60) return m + ' นาทีก่อน';
+    const h = Math.floor(m / 60); if (h < 24) return h + ' ชม.ก่อน';
+    return Math.floor(h / 24) + ' วันก่อน';
+  }
+  const size = b => { b = Number(b || 0); const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; } return (i ? b.toFixed(b < 10 ? 1 : 0) : b) + ' ' + u[i]; };
+  const DOT = { ok: ['#10b981', 'ปกติ'], warn: ['#f59e0b', 'ช้ากว่าปกติ'], bad: ['#ef4444', 'ไม่ทำงาน'], never: ['#94a3b8', 'ยังไม่เคยทำงาน'] };
+  // หัวการ์ด: สรุปรวม (ไม่ใช่สถานะของงานเดียว)
+  const HEAD = { ok: 'ปกติ', warn: 'ควรตรวจสอบ', bad: 'มีปัญหา', never: 'ควรตรวจสอบ' };
+  const dot = (st, head) => `<span class="inline-flex items-center gap-1.5 text-[11.5px] font-bold" style="color:${DOT[st][0]}"><span class="w-2 h-2 rounded-full" style="background:${DOT[st][0]}"></span>${head ? HEAD[st] : DOT[st][1]}</span>`;
+  const card = (icon, title, body, st) => `<div class="bg-white border ${st === 'bad' ? 'border-rose-200' : st === 'warn' ? 'border-amber-200' : 'border-slate-200'} rounded-2xl p-4 flex flex-col gap-3">
+      <div class="flex items-center gap-2"><span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center">${ico(icon)}</span><h3 class="text-[13.5px] font-bold text-slate-800 mr-auto">${title}</h3>${st ? dot(st, true) : ''}</div>${body}</div>`;
+  const row = (label, val, sub) => `<div class="flex items-start justify-between gap-3 text-[12.5px]"><span class="text-slate-500">${label}</span><span class="text-right font-semibold text-slate-700">${val}${sub ? `<span class="block text-[11px] font-normal text-slate-400">${sub}</span>` : ''}</span></div>`;
+  const worst = list => ['bad', 'never', 'warn', 'ok'].find(s => list.includes(s)) || 'ok';
+  let loaded = false;
+
+  async function load() {
+    $('sh-cards').innerHTML = '<div class="lg:col-span-3 py-12 text-center text-slate-400 text-sm">กำลังตรวจสอบ...</div>';
+    try {
+      const r = await (await fetch('handle_system_health.php?action=summary')).json();
+      if (!r.success) throw new Error(r.error || 'โหลดไม่สำเร็จ');
+      loaded = true;
+      $('sh-updated').textContent = 'ตรวจเมื่อ ' + thDT(r.now) + ' · PHP ' + r.php;
+      render(r);
+    } catch (e) { $('sh-cards').innerHTML = `<div class="lg:col-span-3 py-12 text-center text-red-500 text-sm">${esc(e.message)}</div>`; }
+  }
+
+  function render(r) {
+    const j = r.jobs, m = r.mail, p = r.push, d = r.disk;
+    const cronUrl = location.href.replace(/[^/]*$/, '') + 'cron.php';
+    const cronHint = j.cron.status === 'ok' ? '' : `<div class="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[12px] p-3 leading-relaxed">
+        cron ของ server ${j.cron.status === 'never' ? 'ยังไม่เคยเรียก' : 'ไม่ได้เรียกมา ' + ago(j.cron.age)} — แจ้งเตือน SLA / PM ถึงมือถือจะทำงานเฉพาะตอนมีคนเปิดแอปอยู่<br>
+        ตั้งใน cPanel → Cron Jobs ทุก 5 นาที:<code class="block mt-1.5 px-2 py-1.5 rounded-lg bg-white/80 text-[11.5px] text-slate-700 break-all select-all">*/5 * * * * wget -q -O /dev/null ${esc(cronUrl)}</code></div>`;
+    const jobsCard = card('timer', 'งานเบื้องหลัง', `<div class="flex flex-col gap-2.5">
+        ${row('cron ของ server (ทุก 5 นาที)', dot(j.cron.status), j.cron.last ? thDT(j.cron.last) + ' · ' + ago(j.cron.age) : '')}
+        ${row('ตรวจงานเกิน SLA', dot(j.sla.status), j.sla.last ? thDT(j.sla.last) + ' · ' + ago(j.sla.age) : '')}
+        ${row('แจ้งเตือน PM ประจำวัน (หลัง 07:00)', dot(j.pm.status), j.pm.last ? 'ล่าสุด ' + thDT(j.pm.last) : '')}
+      </div>${cronHint}`, worst([j.cron.status, j.sla.status, j.pm.status]));
+
+    const failN = m.kinds.reduce((s, k) => s + k.fail, 0);
+    const mailSt = !m.configured ? 'warn' : (m.test_ok === 0 || failN ? 'warn' : 'ok');
+    const mailCard = card('mail', 'อีเมล', `<div class="flex flex-col gap-2.5">
+        ${row('SMTP', m.configured ? esc(m.host) : '<span class="text-amber-600">ยังไม่ได้ตั้งค่า</span>', m.configured ? esc(m.from) : 'ตั้งค่าข้อมูล → ตั้งค่าอีเมล')}
+        ${row('ทดสอบล่าสุด', m.test_at ? (m.test_ok ? '<span class="text-emerald-600">สำเร็จ</span>' : '<span class="text-rose-600">ไม่สำเร็จ</span>') : '-', m.test_at ? thDT(m.test_at) : '')}
+        ${m.kinds.map(k => row(esc(k.label) + ' <span class="text-[11px] text-slate-400">30 วัน</span>', k.logged ? `<span class="text-emerald-600">ส่ง ${nf(k.ok)}</span>${k.fail ? ` · <span class="text-rose-600">ไม่สำเร็จ ${nf(k.fail)}</span>` : ''}` : '<span class="text-slate-400">เริ่มบันทึกหลังอัปเดตนี้</span>', k.last ? 'ล่าสุด ' + thDT(k.last) : '')).join('')}
+      </div>${m.fails.length ? `<div class="border-t border-slate-100 pt-2.5"><div class="text-[11.5px] font-bold text-rose-700 mb-1.5">ส่งไม่สำเร็จล่าสุด</div>
+        <div class="flex flex-col gap-1.5 max-h-44 overflow-y-auto">${m.fails.map(f => `<div class="text-[11.5px] leading-snug"><span class="font-semibold text-slate-700">${esc(f.to)}</span> <span class="text-slate-400">· ${esc(f.kind)}${f.ag ? ' · ' + esc(f.ag) : ''} · ${thDT(f.at)}</span>
+          <span class="block text-rose-600 break-words">${esc(f.error || '-')}</span></div>`).join('')}</div></div>` : ''}`, mailSt);
+
+    const diskPct = d ? Math.round((1 - d.free / d.total) * 100) : null;
+    const diskSt = d ? (diskPct >= 95 ? 'bad' : diskPct >= 85 ? 'warn' : 'ok') : null;
+    const otherCard = card('smartphone', 'แจ้งเตือนมือถือ · ดิสก์', `<div class="flex flex-col gap-2.5">
+        ${p ? row('อุปกรณ์ที่เปิดรับแจ้งเตือน', nf(p.devices) + ' เครื่อง', 'ใช้งานใน 30 วัน ' + nf(p.active) + ' เครื่อง') : ''}
+        ${p ? row('ส่งไม่ถึง (กำลังลองใหม่)', p.failing ? `<span class="text-amber-600">${nf(p.failing)} เครื่อง</span>` : '0') : ''}
+        ${p ? row('ข้อความค้างเกิน 1 วัน', p.stuck ? `<span class="text-amber-600">${nf(p.stuck)}</span>` : '0') : ''}
+        ${d ? `<div class="pt-1"><div class="flex justify-between text-[12.5px] mb-1"><span class="text-slate-500">พื้นที่ดิสก์ server</span><span class="font-semibold text-slate-700">ใช้ ${diskPct}% · ว่าง ${size(d.free)}</span></div>
+          <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full" style="width:${diskPct}%;background:${diskPct >= 95 ? '#ef4444' : diskPct >= 85 ? '#f59e0b' : '#0ea5e9'}"></div></div>
+          <div class="text-[11px] text-slate-400 mt-1">ทั้งหมด ${size(d.total)}</div></div>` : row('พื้นที่ดิสก์', '<span class="text-slate-400">อ่านไม่ได้ (server ไม่อนุญาต)</span>')}
+      </div>`, p && (p.failing || p.stuck) ? worst(['warn', diskSt || 'ok']) : diskSt);
+    $('sh-cards').innerHTML = jobsCard + mailCard + otherCard;
+    if (window.lucide) lucide.createIcons();
+  }
+
+  const CAT = [['repair', 'แจ้งซ่อม', '#f59e0b'], ['pm', 'PM', '#0ea5e9'], ['meter', 'มิเตอร์', '#8b5cf6'], ['machine', 'เอกสารเครื่องจักร', '#14b8a6']];
+  async function loadStorage() {
+    const btn = $('sh-storage-btn'); btn.disabled = true;
+    $('sh-storage').innerHTML = '<div class="py-6 text-center">กำลังนับขนาดไฟล์...</div>';
+    try {
+      const r = await (await fetch('handle_system_health.php?action=storage')).json();
+      if (!r.success) throw new Error(r.error || 'คำนวณไม่สำเร็จ');
+      const max = Math.max(1, ...r.agencies.map(a => a.total));
+      const sum = r.agencies.reduce((s, a) => s + a.total, 0) + r.other.bytes;
+      const legend = CAT.map(c => `<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${c[2]}"></span>${c[1]}</span>`).join('');
+      $('sh-storage').innerHTML = `<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-slate-500 mb-3"><span class="font-bold text-slate-700">รวม ${size(sum)}</span>${legend}</div>
+        <div class="flex flex-col divide-y divide-slate-100">${r.agencies.map(a => `<div class="py-2 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_7rem] items-center gap-x-4 gap-y-1">
+          <div class="min-w-0"><div class="text-[12.5px] font-semibold text-slate-700 truncate" title="${esc(a.name)}">${esc(a.name)}</div><div class="text-[11px] text-slate-400">${esc(a.code || '')} · ${nf(a.files)} ไฟล์</div></div>
+          <div class="order-3 sm:order-none col-span-2 sm:col-span-1 h-2.5 rounded-full bg-slate-100 overflow-hidden flex" title="${CAT.filter(c => a.cats[c[0]]).map(c => c[1] + ' ' + size(a.cats[c[0]])).join(' · ')}">${CAT.map(c => a.cats[c[0]] ? `<div style="width:${(a.cats[c[0]] / max * 100).toFixed(2)}%;background:${c[2]}"></div>` : '').join('')}</div>
+          <div class="text-right text-[12.5px] font-bold text-slate-700">${size(a.total)}</div></div>`).join('')}
+          ${r.other.files ? `<div class="py-2 flex items-center justify-between text-[12px] text-slate-500"><span>ไฟล์อื่นที่ไม่ระบุหน่วยงาน (${nf(r.other.files)} ไฟล์)</span><b class="text-slate-600">${size(r.other.bytes)}</b></div>` : ''}
+          ${!r.agencies.length && !r.other.files ? '<div class="py-6 text-center">ยังไม่มีไฟล์แนบ</div>' : ''}</div>`;
+    } catch (e) { $('sh-storage').innerHTML = `<div class="py-6 text-center text-red-500">${esc(e.message)}</div>`; }
+    finally { btn.disabled = false; }
+  }
+
+  window.shOpen = () => { if (!loaded) load(); };
+  $('sh-reload').addEventListener('click', load);
+  $('sh-storage-btn').addEventListener('click', loadStorage);
 })();
 </script>
 <?php } ?>

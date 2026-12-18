@@ -19,5 +19,10 @@ if (!empty($connect)) {
     try { $out['sla_alerted'] = sla_alert_run($connect, true); } catch (Throwable $e) { error_log('cron sla: ' . $e->getMessage()); }
     try { $out['pm_created'] = pm_alert_run($connect); } catch (Throwable $e) { error_log('cron pm: ' . $e->getMessage()); }
 }
+// เวลาที่ cron ของ server เรียกล่าสุด (แท็บ สุขภาพระบบ ใน agency.php — แยกจาก sla_alert ที่ผู้ใช้เปิดแอปก็ทำได้)
+if (!empty($connect)) {
+    @mysqli_query($connect, "CREATE TABLE IF NOT EXISTS app_job_runs (name VARCHAR(60) NOT NULL PRIMARY KEY, last_run DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    @mysqli_query($connect, "INSERT INTO app_job_runs (name, last_run) VALUES ('cron', NOW()) ON DUPLICATE KEY UPDATE last_run = NOW()");
+}
 $out['at'] = date('Y-m-d H:i:s');
 echo json_encode($out), PHP_SAPI === 'cli' ? "\n" : '';

@@ -154,4 +154,35 @@ if (!function_exists('ms_get')) {
         mysqli_stmt_execute($st);
         mysqli_stmt_close($st);
     }
+
+    // บันทึกผลส่งอีเมลแต่ละฉบับ (แท็บ สุขภาพระบบ ใน agency.php) — kind: repair = แจ้งซ่อมใหม่ · บันทึกไม่ได้ก็ไม่กระทบการส่ง
+    function ms_log($connect, $agId, $kind, $to, $subject, $ok, $err = '', $by = '') {
+        if (empty($connect)) return;
+        static $made = false;
+        if (!$made) {
+            $made = true;
+            @mysqli_query($connect, "CREATE TABLE IF NOT EXISTS app_mail_log (
+                id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                ag_id INT NOT NULL DEFAULT 0,
+                kind VARCHAR(30) NOT NULL DEFAULT '',
+                recipient VARCHAR(255) NOT NULL DEFAULT '',
+                subject VARCHAR(255) NOT NULL DEFAULT '',
+                ok TINYINT NOT NULL DEFAULT 0,
+                error_message VARCHAR(500) NULL,
+                created_at DATETIME NOT NULL,
+                created_by VARCHAR(50) NULL,
+                updated_at DATETIME NULL,
+                updated_by VARCHAR(50) NULL,
+                KEY idx_aml_time (created_at),
+                KEY idx_aml_ag (ag_id, created_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        }
+        $st = @mysqli_prepare($connect, "INSERT INTO app_mail_log (ag_id, kind, recipient, subject, ok, error_message, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, NOW(), ?)");
+        if (!$st) return;
+        $ag = (int)$agId; $k = mb_substr((string)$kind, 0, 30); $r = mb_substr((string)$to, 0, 255); $s = mb_substr((string)$subject, 0, 255);
+        $o = $ok ? 1 : 0; $e = $ok ? null : mb_substr((string)$err, 0, 500); $b = mb_substr((string)$by, 0, 50);
+        mysqli_stmt_bind_param($st, 'isssiss', $ag, $k, $r, $s, $o, $e, $b);
+        @mysqli_stmt_execute($st);
+        mysqli_stmt_close($st);
+    }
 }
