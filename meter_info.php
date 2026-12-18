@@ -215,8 +215,9 @@ include "config_ctrl/checksession.php";
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-12 gap-1 mb-4">
-                        <div class="col-span-4">
+                    <!-- เดือน / ปี / ปัจจุบัน / พิมพ์: แถวเดียว ปุ่มพิมพ์กว้างพอ (เดิม 1/12 ของแถว บีบจนดูเหมือนถูกตัด) -->
+                    <div class="flex gap-1.5 mb-4">
+                        <div class="flex-1 min-w-0">
                             <select id="filter-month" onchange="fetchMeterData(currentCat)" class="w-full bg-white border border-slate-200 rounded-lg text-xs p-2 outline-none focus:ring-1 focus:ring-primary">
                                 <?php
                                 $months = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
@@ -228,7 +229,7 @@ include "config_ctrl/checksession.php";
                                 ?>
                             </select>
                         </div>
-                        <div class="col-span-4">
+                        <div class="flex-none w-[5.5rem]">
                             <select id="filter-year" onchange="fetchMeterData(currentCat)" class="w-full bg-white border border-slate-200 rounded-lg text-xs p-2 outline-none focus:ring-1 focus:ring-primary">
                                 <?php
                                 $currentYear = date('Y');
@@ -239,14 +240,14 @@ include "config_ctrl/checksession.php";
                                 ?>
                             </select>
                         </div>
-                        <div class="col-span-3">
-                            <button onclick="resetToCurrentDate()" class="w-full h-full flex items-center justify-center gap-1 bg-secondary/20 text-primary hover:bg-secondary/30 rounded-lg text-xs font-bold transition-all shadow-sm">
+                        <div class="flex-none">
+                            <button type="button" onclick="resetToCurrentDate()" title="กลับไปเดือนปัจจุบัน" class="px-3 h-full flex items-center justify-center gap-1 bg-secondary/20 text-primary hover:bg-secondary/30 rounded-lg text-xs font-bold transition-all shadow-sm">
                                 <i data-lucide="calendar-days" class="w-4 h-4"></i>
                                 ปัจจุบัน
                             </button>
                         </div>
-                        <div class="col-span-1">
-                            <button onclick="printData()" id="selected-meter-id" class="w-full h-full flex items-center justify-center gap-1 bg-black hover:bg-black/80 text-white rounded-lg text-xs font-bold transition-all shadow-sm">
+                        <div class="flex-none w-10">
+                            <button type="button" title="พิมพ์รายงานมิเตอร์" aria-label="พิมพ์รายงานมิเตอร์" onclick="printData()" id="selected-meter-id" class="w-full h-full flex items-center justify-center gap-1 bg-black hover:bg-black/80 text-white rounded-lg text-xs font-bold transition-all shadow-sm">
                                 <i data-lucide="printer" class="w-4 h-4"></i>
                             </button>
                         </div>

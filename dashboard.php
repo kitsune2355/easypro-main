@@ -82,6 +82,13 @@ $dashHide = function ($k) use ($DASH) { return $DASH[$k] ? '' : ' hidden'; };
         .kpi-row .kpi-icon-wrapper { flex: none; }
         .kpi-row h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         @container (max-width: 172px) { .kpi-row .kpi-icon-wrapper { display: none; } }
+        /* มือถือ: การ์ด 2 คอลัมน์ (เดิม 1 ใบต่อแถว ต้องเลื่อนยาว) · ใบสุดท้ายที่เหลือเดี่ยวกินเต็มแถว */
+        @media (max-width: 639px) {
+            .kpi-row > .kpi-card { padding: 1rem 1rem 2rem; }
+            .kpi-row > .kpi-card:last-child:nth-child(odd) { grid-column: span 2; }
+            .kpi-row h3 { font-size: 2rem; }
+            .kpi-row .kpi-go { right: 12px; bottom: 8px; }
+        }
         /* การ์ดที่กดได้ (มี onClick): ชี้แล้วยกขึ้น ขอบฟ้า เงาเข้ม + "ดูรายการ ›" — การ์ดที่กดไม่ได้ (สรุป PM) ไม่มีเอฟเฟกต์ */
         .kpi-card[onclick] { cursor: pointer; }
         .kpi-card[onclick]:hover { transform: translateY(-3px); border-color: #7dd3fc; box-shadow: 0 14px 28px -10px rgba(2, 132, 199, .35); }
@@ -333,7 +340,7 @@ $dashHide = function ($k) use ($DASH) { return $DASH[$k] ? '' : ' hidden'; };
                 ดูรายการ <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </button>
         </div>
-        <div class="kpi-row grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+        <div class="kpi-row grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mb-8">
             <div class="kpi-card group cursor-pointer" onClick="goToMaintenanceInfo('pending,inprogress,completed,feedback')" title="คลิกเพื่อดูรายการ (ไม่รวมงานที่ยกเลิก)">
                 <div id="loader-stat-1" class="skeleton-loader"><div class="h-full w-full shimmer rounded-lg"></div></div>
                 <div class="flex justify-between items-center">
