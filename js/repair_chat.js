@@ -229,11 +229,16 @@ window.RepairChat = (function () {
       if (opt.onEvalReq) opt.onEvalReq(j);
       poll();
     });
-    // ผู้แจ้งแตะ "ประเมินงานนี้" => เลื่อนไปที่ช่องประเมินในหน้าเดียวกัน (track.php / my_repairs.php) · ไม่มี => เปิดหน้าติดตามงาน
+    // ผู้แจ้งแตะ "ประเมินงานนี้" => เลื่อนไปที่ช่องประเมินในหน้าเดียวกัน (track.php / my_repairs.php)
+    //  หน้าที่ไม่มีช่องประเมิน (หน้าแชทรวม chat.php) => เปิดงานนั้นในหน้าติดตามงานแจ้งซ่อม แล้วเลื่อนไปช่องประเมินให้ (my_repairs.php?id=&eval=1)
     function goEval() {
       const t = document.getElementById('eval');
-      if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.style.animation = 'none'; void t.offsetWidth; t.style.animation = 'rcFlash 1s ease 2'; }
-      else if (opt.t) location.href = 'track.php?t=' + encodeURIComponent(opt.t) + '#eval';
+      if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.style.animation = 'none'; void t.offsetWidth; t.style.animation = 'rcFlash 1s ease 2'; return; }
+      if (opt.t) { location.href = 'track.php?t=' + encodeURIComponent(opt.t) + '#eval'; return; }
+      if (!opt.id) return;
+      const qs = '?id=' + encodeURIComponent(opt.id) + '&eval=1';
+      let host = null; try { if (window.parent !== window && window.parent.navigate) host = window.parent; } catch (x) {}
+      if (host) host.navigate('my_repairs.php', qs); else location.href = 'my_repairs.php' + qs;
     }
 
     async function poll() {

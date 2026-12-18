@@ -95,7 +95,7 @@ include "config_ctrl/checksession.php";
   // ?status=completed (แจ้งเตือน มีหลายงานรอประเมิน) => เปิดที่แท็บนั้น
   const initSt = new URLSearchParams(location.search).get('status');
   let f = { status: STATUS.some(x => x[0] === initSt) ? initSt : 'all', q: '' }, counts = { all: 0, open: 0, completed: 0, cancel: 0 };
-  let items = [], more = false, sel = 0, loading = false, seq = 0;
+  let items = [], more = false, sel = 0, loading = false, seq = 0, wantEval = 0;
 
   const get = params => fetch(API + '?' + new URLSearchParams(params), { cache: 'no-store' }).then(r => r.json());
 
@@ -317,6 +317,12 @@ include "config_ctrl/checksession.php";
     if (sel !== id) return;
     if (!r.success) { $('detail').innerHTML = `<div class="py-16 text-center text-sm text-rose-600">${esc(r.error)}</div>`; return; }
     renderDetail(r.data);
+    // มาจากปุ่ม "ประเมินงานนี้" ในแชท (my_repairs.php?id=&eval=1) => เลื่อนไปช่องประเมินครั้งแรกที่โหลดงานนั้น
+    if (wantEval === id) {
+      wantEval = 0;
+      const ev = $('eval');
+      if (ev) setTimeout(() => { ev.scrollIntoView({ behavior: 'smooth', block: 'center' }); ev.style.boxShadow = '0 0 0 4px rgba(245,158,11,.45)'; setTimeout(() => { ev.style.boxShadow = ''; }, 1800); }, 150);
+    }
   }
   function select(id) {
     sel = id;
@@ -396,6 +402,7 @@ include "config_ctrl/checksession.php";
   load();
   // my_repairs.php?id= (ปุ่ม "ดูงาน" จากหน้าแชท) => เปิดรายละเอียดงานนั้น
   const initId = +new URLSearchParams(location.search).get('id') || 0;
+  wantEval = initId && new URLSearchParams(location.search).get('eval') === '1' ? initId : 0;
   if (initId) select(initId);
 })();
 </script>
