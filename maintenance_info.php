@@ -1405,9 +1405,9 @@ function collectRowMedia(row){
 // ===============================
 const uiColumns = [
       {
-        headerName: "รูป/วิดีโอ",
+        headerName: "รูป", headerTooltip: "รูป/วิดีโอ",
         field: "images",
-        width: 80,
+        width: 80, suppressHeaderMenuButton: true,   // คอลัมน์แคบ: ไม่มีปุ่มเมนู หัวคอลัมน์จะได้ไม่ถูกตัด
         pinned: 'left',
         sortable: false,
         filter: false,
@@ -1510,11 +1510,11 @@ const uiColumns = [
         }
       },
       { headerName:"อาคาร", field:"building_name", width:150, filter:'agSetColumnFilter', filterParams:getFilterParams('building_name') },
-      { headerName:"ชั้น",  field:"floor_name",    width:90, filter:'agSetColumnFilter', filterParams:getFilterParams('floor_name') },
-      { headerName:"ห้อง",  field:"room_name",     width:100, filter:'agSetColumnFilter', filterParams:getFilterParams('room_name') },
+      { headerName:"ชั้น",  field:"floor_name",    width:100, suppressHeaderMenuButton:true, filter:'agSetColumnFilter', filterParams:getFilterParams('floor_name') },
+      { headerName:"ห้อง",  field:"room_name",     width:150, suppressHeaderMenuButton:true, tooltipField:"room_name", filter:'agSetColumnFilter', filterParams:getFilterParams('room_name') },
       {
         headerName: "อาการเสีย/ปัญหา",
-  width: 400,
+  width: 340, minWidth: 240,
         field: "problem_detail",
         filter: 'agTextColumnFilter',
         cellRenderer: (p) => {
@@ -1536,7 +1536,7 @@ const uiColumns = [
       {
         headerName:"สถานะ",
         field:"status",
-        width:150, minWidth:140,   // ป้ายพักงานมี 3 บรรทัด (สถานะ / เหตุผล / วัน-อะไหล่)
+        width:180, minWidth:160,   // ป้ายพักงานมี 3 บรรทัด (สถานะ / เหตุผล / วัน-อะไหล่)
         filter:"agSetColumnFilter",
         filterParams: { ...getFilterParams("status"), valueFormatter:(p)=>statusToThai(p.value) },
         cellRenderer: statusRenderer
