@@ -127,9 +127,17 @@ function phpLintOk(file) {
   const files = listFiles();
   if (GUARD && !files.includes('js/guard.js') && fs.existsSync(path.join(ROOT, 'js/guard.js'))) files.push('js/guard.js');
   let inB = 0, outB = 0;
-  const fallback = [], report = [];
+  const fallback = [], report = [], copied = [];
   for (const f of files) {
     const srcPath = path.join(ROOT, f), dst = path.join(OUT, f);
+    // รูป/ไฟล์อื่นที่ไม่ใช่ .php/.js => คัดลอกตรงตัว (อ่านเป็นข้อความจะทำให้ไฟล์ไบนารีเสีย)
+    if (!/\.(php|js)$/i.test(f)) {
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(srcPath, dst);
+      const n = fs.statSync(srcPath).size; inB += n; outB += n;
+      copied.push(f);
+      continue;
+    }
     const src = fs.readFileSync(srcPath, 'utf8');
     let res = src, note = '';
     const stat = { minScripts: 0, keptScripts: 0 };
@@ -150,5 +158,6 @@ function phpLintOk(file) {
   }
   console.log(`build/ — ${files.length} ไฟล์ · ${(inB / 1024).toFixed(0)} KB -> ${(outB / 1024).toFixed(0)} KB` + (GUARD ? ' · ใส่ js/guard.js' : ''));
   if (report.length) console.log('มี PHP ปนใน <script> แบบย่อไม่ได้ (คงโค้ดเดิมเฉพาะ script นั้น):\n' + report.join('\n'));
+  if (copied.length) console.log('คัดลอกตรงตัว (รูป/ไฟล์อื่น):' + "\n" + '  ' + copied.join("\n" + '  '));
   if (fallback.length) console.log('ใช้ไฟล์ต้นฉบับ:\n  ' + fallback.join('\n  '));
 })();
