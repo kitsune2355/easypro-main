@@ -666,11 +666,11 @@ function repair_form_escape($value)
           <div class="bg-blue-50/50 p-4 rounded-2xl border border-blue-100/50 shadow-sm">
             <div class="flex justify-between items-center mb-2">
               <label class="label-head !mb-0">เบอร์โทรศัพท์ / เบอร์สำนักงาน <span class="text-red-500" id="phone_req">*</span></label>
-              <label class="flex items-center gap-1.5 <?php echo ($login_show_repair && $login_reporter_tel !== '') ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'; ?>">
+              <label class="flex items-center gap-2 -my-1.5 py-1.5 pl-2 <?php echo ($login_show_repair && $login_reporter_tel !== '') ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'; ?>">
                 <input type="checkbox"
                        id="no_phone"
-                       class="w-3.5 h-3.5 text-primary rounded border-slate-300" >
-                <span class="text-[10px] text-slate-500 font-medium">ไม่มีเบอร์โทร</span>
+                       class="w-[18px] h-[18px] text-primary rounded border-slate-300" >
+                <span class="text-[12px] text-slate-600 font-medium">ไม่มีเบอร์โทร</span>
               </label>
             </div>
 
@@ -688,7 +688,7 @@ function repair_form_escape($value)
                      class="input-modern <?php echo $login_reporter_tel !== '' ? 'bg-slate-100 cursor-not-allowed' : ''; ?>"
                      style="padding-left:2.5rem;"
                      placeholder="0xx-xxxxxxx"
-                     inputmode="tel"
+                     inputmode="tel" maxlength="20" autocomplete="tel"
                      <?php echo ($login_show_repair && $login_reporter_tel !== '') ? 'readonly' : ''; ?>>
             </div>
 
@@ -854,7 +854,7 @@ function repair_form_escape($value)
 
       <input id="asset_search" type="text" autocomplete="off"
         class="input-modern pl-10 pr-3 font-semibold bg-white"
-        placeholder="พิมพ์รหัส / ชื่อ / ห้อง / อาคาร..." />
+        placeholder="รหัส / ชื่อเครื่อง" title="พิมพ์รหัส / ชื่อ / ห้อง / อาคาร" aria-label="ค้นหาเครื่อง: รหัส / ชื่อ / ห้อง / อาคาร" />
  
 
                   <!-- Dropdown -->
@@ -2843,6 +2843,17 @@ function isEmptyRequired(el){
   return !v;
 }
 
+// เบอร์โทร: ตัวเลขอย่างน้อย 3 หลัก · ใช้ได้เฉพาะตัวเลข ช่องว่าง + - ( ) / , . # และคำว่า ต่อ / ext (เบอร์ต่อภายใน) — ตรวจซ้ำที่ save_repair_api2.php
+function phoneLooksValid(v){
+  v = String(v || '').trim();
+  const digits = (v.match(/\d/g) || []).length;
+  return digits >= 3 && /^[\d\s+\-()\/,.#]+$/.test(v.replace(/ต่อ|ext\.?|x/gi, ' '));
+}
+// พิมพ์เลขไทย ๐–๙ => แปลงเป็นเลขอารบิก
+document.addEventListener('input', e => {
+  if (e.target && e.target.id === 'phone_input' && /[๐-๙]/.test(e.target.value)) e.target.value = e.target.value.replace(/[๐-๙]/g, c => String('๐๑๒๓๔๕๖๗๘๙'.indexOf(c)));
+});
+
 // ✅ เงื่อนไขเฉพาะของ "เบอร์โทร"
 function validatePhoneSpecial(){
   const noPhone = document.getElementById('no_phone')?.checked;
@@ -2854,6 +2865,9 @@ function validatePhoneSpecial(){
 
   if ((phone.value || '').trim() === '') {
     return { ok:false, el: phone, msg:'กรุณากรอกเบอร์โทรศัพท์ หรือเลือก “ไม่มีเบอร์โทร”' };
+  }
+  if (!phoneLooksValid(phone.value)) {
+    return { ok:false, el: phone, msg:'เบอร์โทรไม่ถูกต้อง — ใส่ได้เฉพาะตัวเลข (เช่น 081-234-5678 หรือ 02-123-4567 ต่อ 12)' };
   }
 
   return { ok:true };
@@ -3055,7 +3069,7 @@ function checkPhone(){
   const phone = document.getElementById('phone_input');
   if (!phone) return true;
   if (noPhone) return true;
-  return phone.value.trim() !== '';
+  return phone.value.trim() !== '' && phoneLooksValid(phone.value);
 }
 
 function checkLocation(){

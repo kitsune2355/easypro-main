@@ -191,6 +191,12 @@ if (empty($createdBy)) {
     ]);
 }
 
+// เบอร์โทร (ถ้ากรอก): ตัวเลขอย่างน้อย 3 หลัก · ใช้ได้เฉพาะตัวเลข ช่องว่าง + - ( ) / , . # และคำว่า ต่อ / ext — ตรงกับ phoneLooksValid() ในฟอร์ม
+$phone = strtr((string)$phone, ['๐' => '0', '๑' => '1', '๒' => '2', '๓' => '3', '๔' => '4', '๕' => '5', '๖' => '6', '๗' => '7', '๘' => '8', '๙' => '9']);
+if ($phone !== '' && (preg_match_all('/\d/', $phone) < 3 || !preg_match('/^[\d\s+\-()\/,.#]+$/u', preg_replace('/ต่อ|ext\.?|x/iu', ' ', $phone)))) {
+    respond_and_exit($connect, 400, ['status' => 'error', 'message' => 'เบอร์โทรไม่ถูกต้อง — ใส่ได้เฉพาะตัวเลข (เช่น 081-234-5678 หรือ 02-123-4567 ต่อ 12)']);
+}
+
 if (empty($reportDate) || empty($reportTime) || empty($name) || empty($problemDetail) || empty($building)) {
     respond_and_exit($connect, 400, [
         'status' => 'error',
