@@ -136,8 +136,9 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // �
       .am-head { display: none; }
       .am-grid.am-r { grid-template-columns: minmax(0, 1fr) auto; row-gap: 10px; padding: 12px 16px; }
       .am-r .am-col-ago, .am-r .am-col-arrow { display: none; }
-      .am-r .am-col-metrics { grid-column: 1 / -1; display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-      .am-r .am-col-metrics .am-n { background: #f8fafc; height: 46px; }
+      .am-r .am-col-metrics { grid-column: 1 / -1; display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+      .am-r .am-col-metrics .am-n { background: #f8fafc; height: auto; min-height: 48px; padding: 4px 2px; }
+      .am-r .am-col-metrics .am-n .lbl, .am-r .am-col-metrics .am-n .x { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .am-r .am-col-metrics .am-n .lbl { display: block !important; }
     }
     .am-col-metrics { display: contents; }
@@ -147,6 +148,16 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // �
     .am-tab.on { background: #005e8e; color: #fff; }
     .am-tab .n { font-size: 11px; padding: 0 6px; border-radius: 999px; background: rgba(15, 23, 42, .07); }
     .am-tab.on .n { background: rgba(255, 255, 255, .2); }
+    .am-tab { flex: none; }
+    .am-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-padding: 0 24px; }
+    .am-tabs::-webkit-scrollbar { display: none; }
+    .am-tabs.fl { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
+    .am-tabs.fr { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
+    .am-tabs.fl.fr { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+    .am-tabs.compact .am-tab { padding: 0 10px; }
+    .am-tabs.compact .am-tab > svg { display: none; }   /* ที่ไม่พอ: ซ่อนไอคอนก่อน ยังไม่พอค่อยเลื่อน */
+    @media (max-width: 639px) { .am-tab { height: 32px; padding: 0 10px; font-size: 12px; } }
+    .swal2-close:focus { box-shadow: none !important; }
     .am-list td { padding: 9px 10px; border-bottom: 1px solid #f1f5f9; font-size: 12.5px; vertical-align: top; }
     /* มือถือ: ตารางรายการในหน้ารายละเอียด => การ์ดเรียงลง (วันเวลา + สถานะ / รายการ / โดย) */
     @media (max-width: 639px) {
@@ -2672,6 +2683,7 @@ return all;
     const a = cur; if (!a) return;
     closeUserPanel();
     document.querySelectorAll('#am-tabs .am-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    const onBtn = document.querySelector('#am-tabs .am-tab.on'); if (onBtn) onBtn.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
     const body = $('am-tabbody');
     if (detailChart) { detailChart.destroy(); detailChart = null; }
     if (tab === 'overview') {
@@ -2846,6 +2858,14 @@ return all;
     finally { btn.disabled = false; btn.innerHTML = label; if (window.lucide) lucide.createIcons(); }
   }
 
+  // แถบแท็บที่เลื่อนได้: ขอบจางด้านที่ยังมีแท็บซ่อนอยู่
+  function tabFade() {
+    const t = $('am-tabs'); if (!t) return;
+    if (!tabFade.lock) { t.classList.remove('compact'); if (t.scrollWidth > t.clientWidth + 1) t.classList.add('compact'); }
+    t.classList.toggle('fl', t.scrollLeft > 4);
+    t.classList.toggle('fr', t.scrollLeft + t.clientWidth < t.scrollWidth - 4);
+  }
+
   function openDetail(agId, tab) {
     const a = DATA.find(x => x.ag_id === agId); if (!a) return;
     cur = a; listCache = {};
@@ -2861,20 +2881,23 @@ return all;
             <button type="button" id="am-viewas" class="h-8 px-2.5 sm:px-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 text-xs font-bold flex items-center gap-1.5 hover:bg-amber-100 flex-none" title="เปิดหน้าจอแบบที่ผู้ใช้ของหน่วยงานนี้เห็น (อ่านอย่างเดียว ไม่บันทึกอะไร)" aria-label="ดูในมุมมองผู้ใช้">${ico('eye', 'w-3.5 h-3.5')}<span class="hidden sm:inline">ดูในมุมมองผู้ใช้</span></button>
             <button type="button" id="am-export-ag" class="h-8 px-2.5 sm:px-3 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-100 flex-none" title="ส่งออกข้อมูลทั้งหมดของหน่วยงานนี้" aria-label="Export Excel">${ico('file-spreadsheet', 'w-3.5 h-3.5')}<span class="hidden sm:inline">Export Excel</span></button></div>
           <div class="text-[12px] text-slate-500 mt-0.5 pl-4">${esc(a.code || '')} · สัญญา ${esc(thD(a.start))} – ${esc(thD(a.end))}${a.expired ? ' (หมดแล้ว)' : ''}${a.contract && a.contract.rounds > 1 ? ` · ${a.contract.rounds} รอบ (ต่อสัญญา ${a.contract.rounds - 1} ครั้ง)` : ''} · เคลื่อนไหวล่าสุด ${esc(thDT(a.last))}</div>
-          <div id="am-tabs" class="flex flex-wrap gap-1 mt-4 pb-1">${tabs.map(t => `<button type="button" class="am-tab" data-tab="${t[0]}">${ico(t[2], 'w-3.5 h-3.5')}${t[1]}${t[3] != null ? `<span class="n">${nf(t[3])}</span>` : ''}</button>`).join('')}</div>
+          <div id="am-tabs" class="am-tabs mt-4 pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">${tabs.map(t => `<button type="button" class="am-tab" data-tab="${t[0]}">${ico(t[2], 'w-3.5 h-3.5')}${t[1]}${t[3] != null ? `<span class="n">${nf(t[3])}</span>` : ''}</button>`).join('')}</div>
         </div>
         <div id="am-tabbody" class="px-4 sm:px-6 pb-5 pt-4 border-t border-slate-100 overflow-y-auto lg:overflow-hidden" style="height: min(580px, calc(100vh - 230px))"></div>
       </div>`,
       didOpen: () => {
         fitDetail();
-        window.addEventListener('resize', fitDetail);
+        window.addEventListener('resize', fitDetail); window.addEventListener('resize', tabFade);
         if (window.lucide) lucide.createIcons();
         $('am-tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
+        $('am-tabs').addEventListener('scroll', () => { tabFade.lock = true; tabFade(); tabFade.lock = false; }, { passive: true }); tabFade();
+        // เมาส์: หมุนล้อ = เลื่อนแท็บซ้าย-ขวา (เมื่อแท็บล้น)
+        $('am-tabs').addEventListener('wheel', e => { const t = e.currentTarget; if (t.scrollWidth <= t.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; t.scrollLeft += e.deltaY; e.preventDefault(); }, { passive: false });
         $('am-export-ag').addEventListener('click', () => exportAgency(a));
         $('am-viewas').addEventListener('click', () => viewAs(a));
         showTab(tab || 'overview');
       },
-      willClose: () => { window.removeEventListener('resize', fitDetail); closeUserPanel(); if (detailChart) { detailChart.destroy(); detailChart = null; } cur = null; }
+      willClose: () => { window.removeEventListener('resize', fitDetail); window.removeEventListener('resize', tabFade); closeUserPanel(); if (detailChart) { detailChart.destroy(); detailChart = null; } cur = null; }
     });
   }
 
