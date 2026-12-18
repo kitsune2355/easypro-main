@@ -135,6 +135,65 @@ if ($action === 'sla_check') {
 }
 
 // ----------------------------------------------------------------
+// ✅ 1.2 ค่าเริ่มต้นของหน่วยงาน = แถวที่ไม่ระบุประเภทงาน (rps_id NULL)
+//  ใช้กับงานที่ไม่ได้ระบุประเภทงาน และประเภทงานที่ยังไม่ได้ตั้ง SLA (config_ctrl/sla_alert.php) · 0 = ไม่ตั้ง (ไม่แจ้งเตือน)
+//  หน่วยงาน/ผู้บันทึกจาก session (ไม่เชื่อค่าจากหน้าเว็บ)
+//  GET ?action=get_default => {default: {sla_step1, sla_step2, sla_step1_hours, sla_step2_hours} | null}
+//  POST ?action=save_default {sla_step1, sla_step2} (ข้อความแบบเดียวกับตาราง เช่น "1 hrs 30 mins")
+// ----------------------------------------------------------------
+if ($action === 'get_default' || $action === 'save_default') {
+    @session_start();
+    $sAg = (string)($_SESSION['sess_user_agency'] ?? '');
+    $sUser = (string)($_SESSION['sess_user_id_es'] ?? '');
+    session_write_close();
+    if ($sAg === '' || $sUser === '') { http_response_code(401); echo json_encode(['success' => false, 'error' => 'กรุณาเข้าสู่ระบบใหม่'], JSON_UNESCAPED_UNICODE); exit; }
+    $agE = mysqli_real_escape_string($connect, $sAg);
+    // แถวค่าเริ่มต้น (ถ้ามีหลายแถว ใช้แถวแรก — แบบเดียวกับ sla_alert)
+    $cur = null;
+    $res = mysqli_query($connect, "SELECT id, sla_step1, sla_step2, sla_step1_hours, sla_step2_hours FROM job_sla_settings WHERE ag_id = '$agE' AND rps_id IS NULL ORDER BY (sla_step1_hours > 0) DESC, id LIMIT 1");
+    if ($res && ($r = mysqli_fetch_assoc($res))) $cur = $r;
+
+    if ($action === 'save_default') {
+        $in = json_decode(file_get_contents('php://input'), true);
+        if (!is_array($in)) $in = [];
+        // แปลงข้อความ => ชั่วโมง (เหมือน calculateHours ในหน้า settings_job_sla.php)
+        $parse = function ($s) {
+            $s = strtolower(trim((string)$s));
+            $txt = []; $h = 0.0;
+            if (preg_match_all('/(\d+)\s*([a-z]+)/', $s, $m, PREG_SET_ORDER)) {
+                foreach ($m as $x) {
+                    $n = (int)$x[1]; $u = $x[2][0];
+                    if ($n <= 0) continue;
+                    if ($u === 'd') { $h += $n * 24; $txt[] = $n . ' days'; }
+                    elseif ($u === 'h') { $h += $n; $txt[] = $n . ' hrs'; }
+                    elseif ($u === 'm') { $h += round($n / 60, 2); $txt[] = $n . ' mins'; }
+                }
+            }
+            return [implode(' ', $txt), round($h, 2)];
+        };
+        list($t1, $h1) = $parse($in['sla_step1'] ?? '');
+        list($t2, $h2) = $parse($in['sla_step2'] ?? '');
+        if ($h1 > 9999 || $h2 > 9999) { echo json_encode(['success' => false, 'error' => 'ระยะเวลานานเกินไป'], JSON_UNESCAPED_UNICODE); exit; }
+        $t1E = mysqli_real_escape_string($connect, $t1); $t2E = mysqli_real_escape_string($connect, $t2);
+        $uE = mysqli_real_escape_string($connect, $sUser);
+        if ($cur) {
+            $id = (int)$cur['id'];
+            $ok = mysqli_query($connect, "UPDATE job_sla_settings SET sla_step1 = '$t1E', sla_step2 = '$t2E', sla_step1_hours = $h1, sla_step2_hours = $h2,
+                updated_by = '$uE', updated_at = NOW() WHERE id = $id AND ag_id = '$agE'");
+        } else {
+            $ok = mysqli_query($connect, "INSERT INTO job_sla_settings (ag_id, rps_id, sla_step1, sla_step2, sla_step1_hours, sla_step2_hours, created_by, created_at)
+                VALUES ('$agE', NULL, '$t1E', '$t2E', $h1, $h2, '$uE', NOW())");
+        }
+        if (!$ok) { echo json_encode(['success' => false, 'error' => 'บันทึกไม่สำเร็จ'], JSON_UNESCAPED_UNICODE); exit; }
+        $cur = ['sla_step1' => $t1, 'sla_step2' => $t2, 'sla_step1_hours' => $h1, 'sla_step2_hours' => $h2];
+    }
+    $out = $cur ? ['sla_step1' => (string)$cur['sla_step1'], 'sla_step2' => (string)$cur['sla_step2'],
+        'sla_step1_hours' => (float)$cur['sla_step1_hours'], 'sla_step2_hours' => (float)$cur['sla_step2_hours']] : null;
+    echo json_encode(['success' => true, 'default' => $out], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// ----------------------------------------------------------------
 // ✅ 2. บันทึก/อัปเดตข้อมูล (SAVE - INSERT/UPDATE)
 // ----------------------------------------------------------------
 if ($action === 'save') {

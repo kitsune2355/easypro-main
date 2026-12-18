@@ -104,6 +104,39 @@ include "config_ctrl/checksession.php";
         </div>
     </header>
 
+    <!-- ค่าเริ่มต้นของหน่วยงาน (handle_job_sla.php get_default / save_default) = แถว rps_id NULL
+         ใช้กับงานที่ไม่ได้ระบุประเภทงาน และประเภทงานที่ยังไม่ได้ตั้ง SLA — config_ctrl/sla_alert.php -->
+    <section id="sla-default" class="shrink-0 mb-3 rounded-xl border border-slate-200 bg-white shadow-sm px-4 py-3">
+        <div class="flex flex-col lg:flex-row lg:items-end gap-3 lg:gap-6">
+            <div class="lg:w-72 shrink-0">
+                <div class="text-sm font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-sliders text-sky-600"></i> ค่าเริ่มต้นของหน่วยงาน</div>
+                <div class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">ใช้กับงานที่<b>ไม่ได้ระบุประเภทงาน</b> และประเภทงานที่ยังไม่ได้ตั้ง SLA ในตารางด้านล่าง</div>
+                <div id="sla-default-state" class="mt-1.5 text-[11px] font-semibold"></div>
+            </div>
+            <div>
+                <div class="text-[11px] font-semibold text-slate-700">SLA 1: ระยะเวลาตอบรับ</div>
+                <div class="text-[10px] text-slate-400 mb-1">แจ้งเรื่อง → รับงาน · เกินแล้วแจ้งเตือนช่าง</div>
+                <div class="flex items-center gap-1.5" data-dur="d1">
+                    <input type="number" min="0" max="365" data-u="d" placeholder="0" class="w-14 h-8 border border-slate-200 rounded-lg text-center text-xs focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400"><span class="text-[11px] text-slate-500">วัน</span>
+                    <input type="number" min="0" max="23" data-u="h" placeholder="0" class="w-14 h-8 border border-slate-200 rounded-lg text-center text-xs focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400"><span class="text-[11px] text-slate-500">ชม.</span>
+                    <input type="number" min="0" max="59" data-u="m" placeholder="0" class="w-14 h-8 border border-slate-200 rounded-lg text-center text-xs focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400"><span class="text-[11px] text-slate-500">นาที</span>
+                </div>
+            </div>
+            <div>
+                <div class="text-[11px] font-semibold text-slate-700">SLA 2: ระยะเวลาแก้ไข</div>
+                <div class="text-[10px] text-slate-400 mb-1">รับงาน → ปิดงาน</div>
+                <div class="flex items-center gap-1.5" data-dur="d2">
+                    <input type="number" min="0" max="365" data-u="d" placeholder="0" class="w-14 h-8 border border-slate-200 rounded-lg text-center text-xs focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400"><span class="text-[11px] text-slate-500">วัน</span>
+                    <input type="number" min="0" max="23" data-u="h" placeholder="0" class="w-14 h-8 border border-slate-200 rounded-lg text-center text-xs focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400"><span class="text-[11px] text-slate-500">ชม.</span>
+                    <input type="number" min="0" max="59" data-u="m" placeholder="0" class="w-14 h-8 border border-slate-200 rounded-lg text-center text-xs focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400"><span class="text-[11px] text-slate-500">นาที</span>
+                </div>
+            </div>
+            <button type="button" id="btn-save-default" class="h-8 px-4 bg-primary text-white rounded-lg text-xs font-semibold hover:bg-primary-dark transition-all shadow-sm flex items-center justify-center gap-2 whitespace-nowrap lg:ml-auto">
+                <i class="fa-solid fa-save"></i> บันทึกค่าเริ่มต้น
+            </button>
+        </div>
+    </section>
+
     <!-- แถบเตือน: ประเภทงานที่ยังไม่ตั้ง SLA 1 (handle_job_sla.php?action=sla_check) — ไม่ตั้ง = ไม่เตือนช่างเมื่อค้างรับงาน -->
     <div id="sla-warn" class="hidden shrink-0 mb-3 rounded-xl border px-4 py-3 text-xs"></div>
 
@@ -590,8 +623,8 @@ include "config_ctrl/checksession.php";
             box.innerHTML = '<div class="flex items-start gap-2"><i class="fa-solid ' + (hasDef ? 'fa-circle-info text-sky-600' : 'fa-triangle-exclamation text-amber-600') + ' mt-0.5"></i><div class="min-w-0">'
                 + '<div class="font-bold">ประเภทงานที่ยังไม่ได้ตั้ง SLA 1 (แจ้งเรื่อง → รับงาน) ' + j.missing.length + ' ประเภท</div>'
                 + '<div class="mt-0.5">' + (hasDef
-                    ? 'จะใช้ค่าเริ่มต้นของหน่วยงาน (แถวที่ไม่ระบุประเภทงาน) <b>' + slaDur(j.default_hours) + '</b> แทน — ตั้งให้ตรงกับแต่ละประเภทได้ที่ตารางด้านล่าง'
-                    : 'งานประเภทนี้ <b>จะไม่มีการแจ้งเตือนช่างเมื่อค้างรับงานเกิน SLA</b> — กรอกช่อง SLA 1 ของประเภทงานในตารางด้านล่างแล้วกดบันทึก') + '</div>'
+                    ? 'จะใช้<b>ค่าเริ่มต้นของหน่วยงาน</b> (กล่องด้านบน) <b>' + slaDur(j.default_hours) + '</b> แทน — ตั้งให้ตรงกับแต่ละประเภทได้ที่ตารางด้านล่าง'
+                    : 'งานประเภทนี้ <b>จะไม่มีการแจ้งเตือนช่างเมื่อค้างรับงานเกิน SLA</b> — ตั้ง <b>ค่าเริ่มต้นของหน่วยงาน</b> ด้านบน หรือกรอกช่อง SLA 1 ของประเภทงานในตารางแล้วกดบันทึก') + '</div>'
                 + '<div class="mt-2 flex flex-wrap gap-1.5">' + j.missing.map(m => '<button type="button" data-sla-find="' + esc(m.rps_name) + '" title="ค้นหาในตาราง" class="px-2 py-0.5 rounded-full bg-white border ' + (hasDef ? 'border-sky-200 hover:border-sky-400' : 'border-amber-300 hover:border-amber-500') + ' font-semibold">' + esc(m.rps_name || '(ไม่มีชื่อ)') + '</button>').join('') + '</div>'
                 + '</div></div>';
         }
@@ -602,7 +635,49 @@ include "config_ctrl/checksession.php";
             fetchSLAData(1);
         });
 
-        function initApp() { fetchSLAData(); lucide.createIcons(); }
+        // ===== ค่าเริ่มต้นของหน่วยงาน (งานไม่ระบุประเภท / ประเภทที่ยังไม่ตั้ง SLA) =====
+        function durSet(key, text) {
+            const box = document.querySelector('[data-dur="' + key + '"]');
+            box.querySelectorAll('input').forEach(i => i.value = '');
+            const re = /(\d+)\s*([a-z]+)/g; let m;
+            while ((m = re.exec(String(text || '').toLowerCase())) !== null) {
+                const i = box.querySelector('[data-u="' + m[2][0] + '"]'); if (i) i.value = m[1];
+            }
+        }
+        function durGet(key) {
+            const box = document.querySelector('[data-dur="' + key + '"]');
+            const v = u => Math.max(0, parseInt(box.querySelector('[data-u="' + u + '"]').value) || 0);
+            return [v('d') ? v('d') + ' days' : '', v('h') ? v('h') + ' hrs' : '', v('m') ? v('m') + ' mins' : ''].filter(Boolean).join(' ');
+        }
+        function paintDefault(d) {
+            const st = document.getElementById('sla-default-state');
+            const h1 = d ? d.sla_step1_hours : 0;
+            st.className = 'mt-1.5 text-[11px] font-semibold ' + (h1 > 0 ? 'text-emerald-700' : 'text-amber-700');
+            st.innerHTML = h1 > 0
+                ? '<i class="fa-solid fa-bell mr-1"></i>ตอนนี้: เตือนเมื่อค้างรับงานเกิน ' + slaDur(h1)
+                : '<i class="fa-solid fa-bell-slash mr-1"></i>ยังไม่ได้ตั้ง SLA 1 — งานที่ไม่ระบุประเภทจะไม่มีการแจ้งเตือน';
+            durSet('d1', d ? d.sla_step1 : ''); durSet('d2', d ? d.sla_step2 : '');
+        }
+        async function loadDefault() {
+            try { const j = (await axios.get('handle_job_sla.php', { params: { action: 'get_default' } })).data; if (j && j.success) paintDefault(j.default); } catch (e) {}
+        }
+        document.getElementById('btn-save-default').addEventListener('click', async function () {
+            const s1 = durGet('d1'), s2 = durGet('d2');
+            if (!s1) {
+                const c = await Swal.fire({ icon: 'warning', title: 'ไม่ตั้ง SLA 1 ?', text: 'งานที่ไม่ระบุประเภทงาน (และประเภทที่ยังไม่ได้ตั้ง SLA) จะไม่มีการแจ้งเตือนช่างเมื่อค้างรับงาน', showCancelButton: true, confirmButtonText: 'บันทึก', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#d97706' });
+                if (!c.isConfirmed) return;
+            }
+            this.disabled = true;
+            try {
+                const j = (await axios.post('handle_job_sla.php?action=save_default', { sla_step1: s1, sla_step2: s2 })).data;
+                if (!j.success) { Swal.fire({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: j.error || '' }); return; }
+                paintDefault(j.default); refreshSlaWarn();
+                Swal.fire({ icon: 'success', title: 'บันทึกค่าเริ่มต้นแล้ว', text: j.default && j.default.sla_step1_hours > 0 ? 'งานที่ไม่ระบุประเภท: แจ้งเตือนเมื่อค้างรับงานเกิน ' + slaDur(j.default.sla_step1_hours) : '', timer: 2200, showConfirmButton: false });
+            } catch (e) { Swal.fire({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: e.message }); }
+            finally { this.disabled = false; }
+        });
+
+        function initApp() { fetchSLAData(); loadDefault(); lucide.createIcons(); }
         initApp();
         window.addEventListener('resize', () => { clearTimeout(window.resizeTimer); window.resizeTimer = setTimeout(() => { hot.render(); }, 200); });
     </script>
