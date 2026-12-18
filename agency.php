@@ -2840,25 +2840,61 @@ return all;
   }
 
   const CAT = [['repair', 'แจ้งซ่อม', '#f59e0b'], ['pm', 'PM', '#0ea5e9'], ['meter', 'มิเตอร์', '#8b5cf6'], ['machine', 'เอกสารเครื่องจักร', '#14b8a6']];
+  let stData = null;
+  const stOn = new Set(CAT.map(c => c[0]));   // หมวดที่เลือกแสดง (กดที่ legend เพื่อเปิด/ปิด แบบกราฟ)
   async function loadStorage() {
     const btn = $('sh-storage-btn'); btn.disabled = true;
     $('sh-storage').innerHTML = '<div class="py-6 text-center">กำลังนับขนาดไฟล์...</div>';
     try {
       const r = await (await fetch('handle_system_health.php?action=storage')).json();
       if (!r.success) throw new Error(r.error || 'คำนวณไม่สำเร็จ');
-      const max = Math.max(1, ...r.agencies.map(a => a.total));
-      const sum = r.agencies.reduce((s, a) => s + a.total, 0) + r.other.bytes;
-      const legend = CAT.map(c => `<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:${c[2]}"></span>${c[1]}</span>`).join('');
-      $('sh-storage').innerHTML = `<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-slate-500 mb-3"><span class="font-bold text-slate-700">รวม ${size(sum)}</span>${legend}</div>
-        <div class="flex flex-col divide-y divide-slate-100">${r.agencies.map(a => `<div class="py-2 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_7rem] items-center gap-x-4 gap-y-1">
-          <div class="min-w-0"><div class="text-[12.5px] font-semibold text-slate-700 truncate" title="${esc(a.name)}">${esc(a.name)}</div><div class="text-[11px] text-slate-400">${esc(a.code || '')} · ${nf(a.files)} ไฟล์</div></div>
-          <div class="order-3 sm:order-none col-span-2 sm:col-span-1 h-2.5 rounded-full bg-slate-100 overflow-hidden flex" title="${CAT.filter(c => a.cats[c[0]]).map(c => c[1] + ' ' + size(a.cats[c[0]])).join(' · ')}">${CAT.map(c => a.cats[c[0]] ? `<div style="width:${(a.cats[c[0]] / max * 100).toFixed(2)}%;background:${c[2]}"></div>` : '').join('')}</div>
-          <div class="text-right text-[12.5px] font-bold text-slate-700">${size(a.total)}</div></div>`).join('')}
-          ${r.other.files ? `<div class="py-2 flex items-center justify-between text-[12px] text-slate-500"><span>ไฟล์อื่นที่ไม่ระบุหน่วยงาน (${nf(r.other.files)} ไฟล์)</span><b class="text-slate-600">${size(r.other.bytes)}</b></div>` : ''}
-          ${!r.agencies.length && !r.other.files ? '<div class="py-6 text-center">ยังไม่มีไฟล์แนบ</div>' : ''}</div>`;
+      stData = r;
+      renderStorage();
     } catch (e) { $('sh-storage').innerHTML = `<div class="py-6 text-center text-red-500">${esc(e.message)}</div>`; }
     finally { btn.disabled = false; }
   }
+  // วาดใหม่ตามหมวดที่เลือก: ความยาวแท่ง/ยอดรวม/ลำดับ คิดเฉพาะหมวดที่เปิดอยู่ — เลือกหมวดเดียวก็เห็นหมวดเล็กชัด
+  function renderStorage() {
+    const r = stData; if (!r) return;
+    const cats = CAT.filter(c => stOn.has(c[0]));
+    const all = cats.length === CAT.length;
+    const selTotal = a => cats.reduce((s, c) => s + Number(a.cats[c[0]] || 0), 0);
+    // แถว/ลำดับคงที่ (เรียงตามขนาดรวมทุกหมวด) — เปลี่ยนหมวดแล้วกล่องไม่ย่อ/ขยาย ไม่สลับแถว
+    const rows = r.agencies.slice().sort((x, y) => y.total - x.total).map(a => ({ a, t: all ? Number(a.total) : selTotal(a) }));
+    const max = Math.max(1, ...rows.map(x => x.t));
+    const catSum = k => r.agencies.reduce((s, a) => s + Number(a.cats[k] || 0), 0);
+    const sum = all ? r.agencies.reduce((s, a) => s + Number(a.total), 0) + r.other.bytes : cats.reduce((s, c) => s + catSum(c[0]), 0);
+    const legend = CAT.map(c => {
+      const on = stOn.has(c[0]);
+      return `<button type="button" data-cat="${c[0]}" title="กดเพื่อ${on ? 'ซ่อน' : 'แสดง'} · ดับเบิลคลิกเพื่อดูหมวดนี้หมวดเดียว" class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-[11.5px] select-none transition ${on ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50' : 'border-dashed border-slate-200 bg-slate-50 text-slate-400 line-through'}">
+        <span class="w-2.5 h-2.5 rounded-sm" style="background:${on ? c[2] : '#cbd5e1'}"></span>${c[1]} <b class="font-semibold ${on ? 'text-slate-500' : ''}">${size(catSum(c[0]))}</b></button>`;
+    }).join('');
+    const pct = (v, t) => t ? Math.round(v / t * 100) : 0;
+    $('sh-storage').innerHTML = `<div class="flex flex-wrap items-center gap-2 mb-1.5"><span class="text-[12.5px] font-bold text-slate-700 mr-1 min-w-[11rem]">${all ? 'รวมทั้งหมด' : 'รวมที่เลือก'} ${size(sum)}</span>${legend}</div>
+      <div class="flex items-start gap-3 text-[11px] text-slate-400 mb-2 min-h-[20px]"><span class="flex-1">กดที่ชื่อหมวดเพื่อซ่อน/แสดง · ดับเบิลคลิกเพื่อดูหมวดเดียว — แท่งจะขยายตามหมวดที่เลือก</span>
+        <button type="button" data-cat="*" class="flex-none font-bold text-sky-600 hover:underline ${all ? 'invisible' : ''}">แสดงทั้งหมด</button></div>
+      <div class="flex flex-col divide-y divide-slate-100">${rows.map(({ a, t }) => `<div class="py-2 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_7rem] items-center gap-x-4 gap-y-1">
+        <div class="min-w-0"><div class="text-[12.5px] font-semibold text-slate-700 truncate" title="${esc(a.name)}">${esc(a.name)}</div><div class="text-[11px] text-slate-400">${esc(a.code || '')} · ${nf(a.files)} ไฟล์</div></div>
+        <div class="order-3 sm:order-none col-span-2 sm:col-span-1 min-w-0">
+          <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden flex">${cats.map(c => a.cats[c[0]] ? `<div title="${c[1]} ${size(a.cats[c[0]])}" style="width:${(a.cats[c[0]] / max * 100).toFixed(2)}%;background:${c[2]}"></div>` : '').join('')}</div>
+          <div class="flex gap-x-3 mt-1 h-4 overflow-hidden whitespace-nowrap text-[10.5px] text-slate-400">${cats.filter(c => a.cats[c[0]]).map(c => `<span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full" style="background:${c[2]}"></span>${c[1]} ${size(a.cats[c[0]])}${cats.length > 1 ? ` <span class="text-slate-300">${pct(a.cats[c[0]], t)}%</span>` : ''}</span>`).join('')}</div></div>
+        <div class="text-right text-[12.5px] font-bold ${t ? 'text-slate-700' : 'text-slate-300'}">${t ? size(t) : '-'}</div></div>`).join('')}
+        ${r.other.files ? `<div class="py-2 flex ${all ? '' : 'opacity-40'} items-center justify-between text-[12px] text-slate-500"><span>ไฟล์อื่นที่ไม่ระบุหน่วยงาน (${nf(r.other.files)} ไฟล์)</span><b class="text-slate-600">${size(r.other.bytes)}</b></div>` : ''}
+        ${!rows.length && !r.other.files ? '<div class="py-6 text-center">ยังไม่มีไฟล์แนบ</div>' : ''}</div>`;
+  }
+  let stClickT = null;
+  $('sh-storage').addEventListener('click', e => {
+    const b = e.target.closest('[data-cat]'); if (!b) return;
+    const k = b.dataset.cat;
+    if (k === '*') { CAT.forEach(c => stOn.add(c[0])); renderStorage(); return; }
+    clearTimeout(stClickT);   // รอแยกคลิกเดียว/ดับเบิลคลิก
+    stClickT = setTimeout(() => { stOn.has(k) ? stOn.delete(k) : stOn.add(k); renderStorage(); }, 220);
+  });
+  $('sh-storage').addEventListener('dblclick', e => {
+    const b = e.target.closest('[data-cat]'); if (!b || b.dataset.cat === '*') return;
+    clearTimeout(stClickT);
+    stOn.clear(); stOn.add(b.dataset.cat); renderStorage();
+  });
 
   window.shOpen = () => { if (!loaded) load(); };
   $('sh-reload').addEventListener('click', load);
