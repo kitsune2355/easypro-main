@@ -1334,6 +1334,33 @@ if ($action === 'get_all') {
       }
       mysqli_stmt_close($stmtP);
     }
+
+    // ----- ผลประเมินความพึงพอใจ (tb_repair_evaluation) — เฉพาะหน้าที่ขอ (repair_report_print.php: with_eval=1) -----
+    //  รอบล่าสุดที่ประเมินแล้วของแต่ละใบงาน · ไม่มีตาราง/ยังไม่ประเมิน => evaluation = null
+    if (!empty($_GET['with_eval'])) {
+      $evLabels = [5 => 'ดีมาก', 4 => 'ดี', 3 => 'ปานกลาง', 2 => 'พอใช้', 1 => 'ควรปรับปรุง'];
+      $stmtE = mysqli_prepare($connect, "SELECT rp_id, ag_id, round_no, score, comment, submitted_at FROM tb_repair_evaluation
+        WHERE rp_id IN ($in) AND status = 'completed' AND score IS NOT NULL ORDER BY id ASC");
+      if ($stmtE) {
+        mysqli_stmt_bind_param($stmtE, $typesIn, ...$ids);
+        if (mysqli_stmt_execute($stmtE)) {
+          $resE = mysqli_stmt_get_result($stmtE);
+          $evMap = [];
+          while ($re = mysqli_fetch_assoc($resE)) {   // เรียง id น้อยไปมาก => รอบหลังทับรอบก่อน
+            $sc = (int)$re['score'];
+            $evMap[(int)$re['rp_id'] . '|' . (string)$re['ag_id']] = [
+              'score' => $sc, 'label' => $evLabels[$sc] ?? '', 'round' => (int)$re['round_no'],
+              'comment' => (string)($re['comment'] ?? ''), 'at' => (string)($re['submitted_at'] ?? ''),
+            ];
+          }
+          foreach ($rows as &$r) {
+            $r['evaluation'] = $evMap[(int)$r['id'] . '|' . (string)$r['ag_id']] ?? null;
+          }
+          unset($r);
+        }
+        mysqli_stmt_close($stmtE);
+      }
+    }
   }
 
   echo json_encode([

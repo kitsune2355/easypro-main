@@ -131,6 +131,11 @@ $query = [
   .rt .rtph:last-child { margin-bottom: 0; }
   .rt .no-ph { padding: 8px 0; color: var(--muted); font-size: 11px; text-align: center; }
 
+  /* ผลประเมินความพึงพอใจ */
+  .ev-stars { color: #d97706; letter-spacing: 1px; white-space: nowrap; }
+  .ev-stars.ev-1, .ev-stars.ev-2 { color: #dc2626; }
+  .ev-c { display: block; color: var(--muted); font-style: italic; white-space: pre-line; }
+
   .msg { padding: 40px 10px; text-align: center; color: var(--muted); }
   .msg.err { color: #dc2626; }
 
@@ -223,6 +228,19 @@ $query = [
   const partsTotal = (r) => (r.parts || []).reduce((s, p) => s + (Number(p.rpd_sum_money) || 0), 0);
   const isDone = (r) => r.status === 'completed' || r.status === 'feedback';
   const isCanceled = (r) => ['cancel', 'canceled', 'cancelled'].includes(r.status);
+  // ผลประเมินความพึงพอใจของผู้แจ้ง (รอบล่าสุด) — r.evaluation จาก get_all&with_eval=1
+  const EVAL_LABEL = { 5: 'ดีมาก', 4: 'ดี', 3: 'ปานกลาง', 2: 'พอใช้', 1: 'ควรปรับปรุง' };
+  const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+  const evalText = (r) => {
+    const e = r.evaluation;
+    if (!e || !e.score) return '';
+    return `${e.score}/5 ${e.label || EVAL_LABEL[e.score] || ''}${thDate(e.at) ? ' · ' + thDate(e.at) : ''}${e.round > 1 ? ` (ครั้งที่ ${e.round})` : ''}`;
+  };
+  const evalHtml = (r, cls, label) => {
+    const e = r.evaluation;
+    if (!e || !e.score) return '';
+    return `<div class="${cls}"><small>${label || 'ผลประเมินความพึงพอใจ'}</small><span class="ev-stars ev-${e.score}">${stars(e.score)}</span> ${esc(evalText(r))}${e.comment ? `<span class="ev-c">“${esc(e.comment)}”</span>` : ''}</div>`;
+  };
 
   const field = (label, value, cls) => `<div class="f ${cls || ''}"><small>${label}</small>${esc(value || '-')}</div>`;
   const photoBlock = (title, cls, urls) => !urls.length ? '' : `
@@ -266,6 +284,7 @@ $query = [
         </div>
         <div class="text"><small>ปัญหา</small>${esc(r.problem_detail || '-')}</div>
         ${r.completed_solution ? `<div class="text"><small>การแก้ไข</small>${esc(r.completed_solution)}</div>` : ''}
+        ${evalHtml(r, 'text ev')}
         ${partsHtml}
         ${hold ? `<div class="note">${esc(hold)}</div>` : ''}
         <div class="sides">
@@ -297,7 +316,7 @@ $query = [
         ${thDate(r.completed_date) ? item('ซ่อมเสร็จ', when(r.completed_date, r.completed_time)) : ''}</td>
       <td class="c2">${item('สถานที่', place || '-')}${item('ประเภทงาน', [r.service_type_name, r.job_type_name].filter(Boolean).join(' / '))}${item('ผู้แจ้ง', [r.name, r.phone].filter(Boolean).join(' โทร '))}${item('อุปกรณ์', [r.asset_code, r.asset_name].filter(Boolean).join(' '))}</td>
       <td class="c3">${item('ปัญหา', r.problem_detail || '-')}${item('การแก้ไข', r.completed_solution)}${item('อะไหล่', parts)}${item('พักงาน', hold)}${r.video_url ? '<div class="it note">มีวิดีโอประกอบ ดูได้ในระบบ</div>' : ''}</td>
-      <td class="c4">${item('ช่าง', tech || '-')}${(r.status === 'inprogress' || r.status === 'pending') && ageDays(r) !== null ? item('ค้างมาแล้ว', num(ageDays(r)) + ' วัน') : ''}${h !== null ? item('แจ้งถึงเสร็จ', durationText(h)) : ''}${cost ? item('ค่าอะไหล่ (บาท)', num(cost, 2)) : ''}</td>
+      <td class="c4">${item('ช่าง', tech || '-')}${(r.status === 'inprogress' || r.status === 'pending') && ageDays(r) !== null ? item('ค้างมาแล้ว', num(ageDays(r)) + ' วัน') : ''}${h !== null ? item('แจ้งถึงเสร็จ', durationText(h)) : ''}${cost ? item('ค่าอะไหล่ (บาท)', num(cost, 2)) : ''}${evalHtml(r, 'it ev', 'ผลประเมิน')}</td>
       ${photoCell((r.images || []).filter(Boolean), 'รูปก่อนซ่อม')}
       ${photoCell((r.completed_images || []).filter(Boolean), 'รูปหลังซ่อม')}
     </tr>`;
@@ -339,7 +358,19 @@ $query = [
         ${sumTable('ประเภทงาน', groupRows(rows.map((r) => r.job_type_name)), total)}
         ${sumTable('อาคาร', groupRows(rows.map((r) => r.building_name)), total)}
         ${sumTable('ช่างผู้ดำเนินงาน', groupRows(techs), total, 'งานที่มีช่างหลายคนนับให้ทุกคน')}
+        ${evalSummary(rows)}
       </div>`;
+  }
+
+  // ผลประเมิน: นับเฉพาะงานที่เสร็จแล้ว เรียง ดีมาก → ควรปรับปรุง · ยังไม่ประเมิน · คะแนนเฉลี่ย
+  function evalSummary(rows) {
+    const done = rows.filter(isDone);
+    const scored = done.filter((r) => r.evaluation && r.evaluation.score);
+    const list = [5, 4, 3, 2, 1].map((s) => [`${stars(s)} ${EVAL_LABEL[s]}`, scored.filter((r) => r.evaluation.score === s).length]).filter((x) => x[1]);
+    if (done.length > scored.length) list.push(['ยังไม่ประเมิน', done.length - scored.length]);
+    const avg = scored.length ? scored.reduce((t, r) => t + r.evaluation.score, 0) / scored.length : null;
+    const note = `งานที่เสร็จแล้ว ${num(done.length)} งาน · ประเมินแล้ว ${num(scored.length)} งาน` + (avg !== null ? ` · คะแนนเฉลี่ย <b>${num(avg, 2)}</b> / 5` : '');
+    return sumTable('ผลประเมินความพึงพอใจ', list, done.length, note);
   }
 
   function periodText(rows) {
@@ -412,6 +443,7 @@ $query = [
     try {
       const url = new URL('handle_repair_requests.php', location.href);
       url.searchParams.set('action', 'get_all');
+      url.searchParams.set('with_eval', 1);   // แนบผลประเมินความพึงพอใจ
       url.searchParams.set('ag_id', AG_ID);
       url.searchParams.set('startRow', 0);
       url.searchParams.set('endRow', 100000);
