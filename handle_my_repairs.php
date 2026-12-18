@@ -53,15 +53,25 @@ if ($action === 'list') {
 
     $rows = tk_rows($connect, "SELECT r.id, r.rp_format, r.status, r.received_date, r.report_date, r.report_time, TRIM(r.name) AS name,
             LEFT(r.problem_detail, 120) AS detail,
-            EXISTS(SELECT 1 FROM repair_holds h WHERE h.rp_id = r.id AND h.ended_at IS NULL) AS on_hold
-        FROM repair_requests r WHERE $where
+            EXISTS(SELECT 1 FROM repair_holds h WHERE h.rp_id = r.id AND h.ended_at IS NULL) AS on_hold,
+            ta.area_name AS building_name, tac.ac_name AS floor_name, tar.ar_name AS room_name,
+            (SELECT GROUP_CONCAT(DISTINCT TRIM(rr.user_name) ORDER BY rr.id SEPARATOR ', ') FROM repair_request_responsible rr
+              WHERE rr.repair_request_id = r.id AND TRIM(rr.user_name) <> '') AS techs
+        FROM repair_requests r
+            LEFT JOIN tb_area ta ON r.building = ta.area_id
+            LEFT JOIN tb_area_class tac ON r.floor = tac.ac_id
+            LEFT JOIN tb_area_room tar ON r.room = tar.ar_id
+        WHERE $where
         ORDER BY r.report_date DESC, r.report_time DESC, r.id DESC LIMIT " . ($LIMIT + 1) . " OFFSET $offset", $types, $params);
     $more = count($rows) > $LIMIT;
     $items = [];
     foreach (array_slice($rows, 0, $LIMIT) as $r) {
         $s = rt_status($r, (int)$r['on_hold'] === 1);
         $items[] = ['id' => (int)$r['id'], 'rp' => $r['rp_format'], 'status' => $s['key'], 'label' => $s['label'],
-                    'detail' => $r['detail'], 'name' => $r['name'], 'date' => tk_thdate($r['report_date'], $r['report_time'])];
+                    'detail' => $r['detail'], 'name' => $r['name'], 'date' => tk_thdate($r['report_date'], $r['report_time']),
+                    // สถานที่ อาคาร / ชั้น / ห้อง · ช่าง (ชื่อตามที่มอบหมาย — เหมือนหน้ารายละเอียด)
+                    'loc' => implode(' · ', array_filter([trim((string)$r['building_name']), trim((string)$r['floor_name']), trim((string)$r['room_name'])], 'strlen')),
+                    'techs' => (string)$r['techs']];
     }
     mr_out(['success' => true, 'items' => $items, 'more' => $more, 'counts' => $counts]);
 }

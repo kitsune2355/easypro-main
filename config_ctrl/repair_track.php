@@ -119,7 +119,16 @@ if (!function_exists('rt_ensure')) {
 
     function tk_holds($connect, $rp_id) {
         rh_ensure($connect);
-        return tk_rows($connect, "SELECT id, reason, eta, started_at, ended_at FROM repair_holds WHERE rp_id = ? ORDER BY started_at ASC, id ASC", 'i', [$rp_id]);
+        return tk_rows($connect, "SELECT id, reason, eta, detail_json, started_at, ended_at FROM repair_holds WHERE rp_id = ? ORDER BY started_at ASC, id ASC", 'i', [$rp_id]);
+    }
+
+    // รายละเอียดการพักงานที่แสดงต่อผู้แจ้งได้: อื่นๆ = เหตุผลที่ช่างพิมพ์ · รอเข้าพื้นที่ = วันนัด
+    function tk_hold_why($h) {
+        $d = json_decode((string)(isset($h['detail_json']) ? $h['detail_json'] : ''), true);
+        if (!is_array($d)) return '';
+        if ($h['reason'] === 'other' && !empty($d['why'])) return trim((string)$d['why']);
+        if ($h['reason'] === 'access' && !empty($d['appt'])) return 'นัดเข้าพื้นที่ ' . tk_thdate($d['appt']);
+        return '';
     }
 
     // วันที่ไทย เช่น "16 ธ.ค. 2569 09:04 น." (ไม่มีเวลา / 00:00 => เฉพาะวันที่)
@@ -199,7 +208,8 @@ if (!function_exists('rt_ensure')) {
             $steps[] = $step('ช่างกำลังดำเนินการ', $started ? tk_thdate($job['process_date'], $job['process_time']) : '',
                              $techs ? 'ช่าง: ' . implode(', ', $techs) : '', $started ? ($key === 'inprogress' ? 'current' : 'done') : 'todo');
             foreach ($holds as $h) {
-                $det = empty($h['ended_at']) ? ('ยังพักอยู่' . (!empty($h['eta']) ? ' · คาดว่ากลับมาทำ ' . tk_thdate($h['eta']) : '')) : 'กลับมาดำเนินการ ' . tk_thdate($h['ended_at']);
+                $why = tk_hold_why($h);
+                $det = ($why !== '' ? $why . ' · ' : '') . (empty($h['ended_at']) ? ('ยังพักอยู่' . (!empty($h['eta']) ? ' · คาดว่ากลับมาทำ ' . tk_thdate($h['eta']) : '')) : 'กลับมาดำเนินการ ' . tk_thdate($h['ended_at']));
                 $steps[] = $step('พักงาน — ' . (isset($reasons[$h['reason']]) ? $reasons[$h['reason']] : $h['reason']), tk_thdate($h['started_at']), $det, empty($h['ended_at']) ? 'current' : 'done');
             }
             $steps[] = $step('ซ่อมเสร็จแล้ว', $key === 'completed' ? tk_thdate($job['completed_date'], $job['completed_time']) : '', '', $key === 'completed' ? 'done' : 'todo');
@@ -243,6 +253,10 @@ if (!function_exists('rt_ensure')) {
             'report' => tk_thdate($job['report_date'], $job['report_time']), 'report_date' => $job['report_date'],
             'agency' => $ag ? $ag[0]['ag_contract'] : '', 'logo' => $agLogo,
             'techs' => $techs, 'before' => $before, 'after' => $after,
+            // งานที่พักอยู่: เหตุผล + รายละเอียดที่ผู้แจ้งควรรู้ + วันที่คาดว่ากลับมาทำ (ไม่ส่ง ผู้รับเหมา/ค่าใช้จ่าย/PO/หมายเหตุภายใน)
+            'hold' => $activeHold ? ['reason' => isset($reasons[$activeHold['reason']]) ? $reasons[$activeHold['reason']] : $activeHold['reason'],
+                                     'why' => tk_hold_why($activeHold), 'since' => tk_thdate($activeHold['started_at']),
+                                     'eta' => !empty($activeHold['eta']) ? tk_thdate($activeHold['eta']) : ''] : null,
             'solution' => $key === 'completed' ? ((string)$job['completed_solution'] ?: 'ซ่อมเสร็จเรียบร้อย') : '',
             'steps' => $steps,
             'remind' => $remind,

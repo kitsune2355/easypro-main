@@ -28,10 +28,15 @@ include "config_ctrl/checksession.php";
     .seg button b { font-weight: 600; margin-left: 3px; color: #94a3b8; }
     .seg button.on { background: #fff; color: #0f172a; font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.12); }
     .seg button.on b { color: var(--c, #006B9F); }
-    .row { position: relative; padding: 10px 12px 10px 16px; border-bottom: 1px solid #f1f5f9; cursor: pointer; }
-    .row::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c, #cbd5e1); }
-    .row:active, .row:hover { background: #f8fafc; }
-    .row.on { background: #f0f9ff; }
+    /* รายการงาน: การ์ดแยกกล่อง เว้นระยะ · ส่วนบน = งานอะไร · เส้นประ · ส่วนล่าง = ที่ไหน / ใคร / เมื่อไร */
+    #list { background: #f8fafc; padding: 10px; }
+    .row { position: relative; padding: 12px 14px 11px 16px; margin-bottom: 8px; background: #fff; border: 1px solid #e8edf3; border-radius: 14px; cursor: pointer; overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+    .row-sub { margin-top: 9px; padding-top: 8px; border-top: 1px dashed #e8edf3; display: grid; gap: 3px; font-size: 11.5px; color: #64748b; }
+    .row-sub .ln { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .row::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c, #cbd5e1); }
+    .row:active, .row:hover { border-color: #cbd5e1; box-shadow: 0 2px 8px rgba(15,23,42,.05); }
+    .row.on { border-color: #7dd3fc; box-shadow: 0 0 0 3px rgba(14,165,233,.12); }
     .pill { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 9999px; white-space: nowrap; }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; }
     .tl-dot { width: 12px; height: 12px; border-radius: 9999px; flex-shrink: 0; margin-top: 4px; }
@@ -51,7 +56,7 @@ include "config_ctrl/checksession.php";
   </style>
 </head>
 <body>
-<div id="app" class="h-full flex flex-col lg:grid lg:grid-cols-[360px_1fr]">
+<div id="app" class="h-full flex flex-col lg:grid lg:grid-cols-[380px_1fr]">
   <!-- รายการ -->
   <section id="left" class="flex-1 min-h-0 flex flex-col lg:border-r border-slate-200">
     <div class="flex-none px-3 pt-3 pb-2.5 border-b border-slate-200 space-y-2">
@@ -115,6 +120,13 @@ include "config_ctrl/checksession.php";
     if (!append && wide() && (!sel || !items.some(i => i.id === sel)) && items[0]) select(items[0].id);
     if (!append && wide() && !items.length) { sel = 0; emptyDetail(); }
   }
+  // การ์ด: สถานที่ (บรรทัดของตัวเอง) · ช่างอยู่ท้ายบรรทัดผู้แจ้ง/วันที่ — สีเทาทั้งหมดให้อ่านสบาย (สถานะดูจากป้ายสีมุมขวา)
+  const svg = d => `<svg viewBox="0 0 24 24" class="w-3.5 h-3.5 flex-none text-slate-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const IC_PIN = svg('<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>');
+  const IC_TECH = svg('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>');
+  const IC_USER = svg('<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>');
+  const cardLoc = it => it.loc ? `<div class="ln card-loc" title="สถานที่">${IC_PIN}<span class="truncate">${esc(it.loc)}</span></div>` : '';
+  const cardTech = it => it.techs ? `<span class="card-tech flex items-center gap-1.5 min-w-0 max-w-[45%]" title="ช่าง: ${esc(it.techs)}">${IC_TECH}<span class="truncate">${esc(it.techs)}</span></span>` : '';
   function renderList() {
     if (!items.length) {
       $('list').innerHTML = `<div class="py-14 px-6 text-center text-slate-500"><i data-lucide="inbox" class="w-9 h-9 mx-auto text-slate-300"></i>
@@ -122,9 +134,12 @@ include "config_ctrl/checksession.php";
       icons(); return;
     }
     $('list').innerHTML = items.map(it => `<div class="row${sel === it.id ? ' on' : ''}" data-id="${it.id}" style="--c:${(ST[it.status] || [])[2] || '#cbd5e1'}">
-        <div class="flex items-center justify-between gap-2"><b class="text-[15px]">${esc(it.rp)}</b>${pill(it.status, it.label)}</div>
-        <div class="text-sm text-slate-600 truncate mt-0.5">${esc(it.detail)}</div>
-        <div class="text-xs text-slate-400 mt-0.5 truncate"><span class="text-slate-500">${esc(it.name || '-')}</span> · ${esc(it.date)}</div>
+        <div class="flex items-center justify-between gap-2"><b class="text-[14px] font-semibold tracking-tight">${esc(it.rp)}</b>${pill(it.status, it.label)}</div>
+        <div class="text-[13.5px] leading-snug text-slate-700 mt-1 clamp2">${esc(it.detail)}</div>
+        <div class="row-sub">
+          ${cardLoc(it)}
+          <div class="ln justify-between gap-3"><span class="flex items-center gap-1.5 min-w-0">${IC_USER}<span class="truncate">${esc(it.name || '-')} <span class="text-slate-400">· ${esc(it.date)}</span></span></span>${cardTech(it)}</div>
+        </div>
       </div>`).join('') + (more ? '<button type="button" id="more" class="w-full py-3 text-sm text-slate-400">กำลังโหลดเพิ่ม...</button>'
         : `<div class="py-3 text-center text-xs text-slate-300">แสดงครบ ${items.length} งาน</div>`);
     watchMore();
@@ -164,6 +179,16 @@ include "config_ctrl/checksession.php";
     slot.appendChild(chatEl);
     chatFor = id;
     chat = RepairChat.mount(chatEl, { id, as: 'reporter' });
+  }
+  // งานพัก: เหตุผลที่ช่างระบุ · พักตั้งแต่ · วันที่คาดว่ากลับมาทำ (h จาก tk_detail)
+  function holdInfo(h) {
+    if (!h) return '';
+    const row = (k, v, strong) => `<div class="flex gap-2"><span class="text-violet-500 shrink-0 w-[6.5rem]">${k}</span><span class="min-w-0 break-words ${strong ? 'font-semibold' : ''}">${v}</span></div>`;
+    return `<div class="text-xs mt-1.5 text-violet-800 space-y-0.5">
+        ${h.why ? row('รายละเอียด', esc(h.why)) : ''}
+        ${row('พักตั้งแต่', esc(h.since))}
+        ${row('คาดว่ากลับมาทำ', h.eta ? esc(h.eta) : '<span class="text-violet-500">ช่างยังไม่ได้ระบุ</span>', !!h.eta)}
+      </div>`;
   }
   // งานพัก => ปุ่ม "เตือนช่าง" (handle_repair_remind.php · กดได้ทุก r.hours ชม.)
   function remindHtml(r) {
@@ -206,7 +231,8 @@ include "config_ctrl/checksession.php";
     const isOpen = !['completed', 'cancel'].includes(d.status);
     // ข้อมูลใบงาน: ตารางกะทัดรัด (บรรทัดละช่อง: ไอคอน | หัวข้อ | ค่า) — ไม่ซ้ำกับหัวใบงาน (ผู้แจ้ง/วันที่แจ้ง) และไทม์ไลน์ (รับเรื่อง/เริ่ม/เสร็จ)
     const cx = d.status === 'cancel';
-    const URG = { 'ต่ำ': ['#ecfdf5', '#047857'], 'ปานกลาง': ['#eff6ff', '#1d4ed8'], 'สูง': ['#fff7ed', '#c2410c'], 'เร่งด่วนมาก': ['#fef2f2', '#b91c1c'] };
+    // สีเดียวกับหน้าแจ้งซ่อม / ข้อมูลแจ้งซ่อม: ต่ำ เขียว · ปานกลาง น้ำเงิน · สูง เหลืองอำพัน · เร่งด่วนมาก แดง
+    const URG = { 'ต่ำ': ['#ecfdf5', '#047857'], 'ปานกลาง': ['#eff6ff', '#1d4ed8'], 'สูง': ['#fffbeb', '#b45309'], 'เร่งด่วนมาก': ['#fef2f2', '#b91c1c'] };
     const val = (v, empty) => v ? esc(v) : none(empty);
     const prop = (icon, label, html) => `<div class="pr"><i data-lucide="${icon}" class="w-4 h-4 text-slate-400 shrink-0 mt-0.5"></i><span class="pr-l">${label}</span><span class="pr-v">${html}</span></div>`;
     const urg = d.urgency ? `<span class="px-2 py-px rounded-full text-xs font-semibold" style="background:${(URG[d.urgency] || ['#f1f5f9'])[0]};color:${(URG[d.urgency] || [, '#475569'])[1]}">${esc(d.urgency)}</span>` : none('—');
@@ -236,8 +262,8 @@ include "config_ctrl/checksession.php";
       : d.status === 'cancel'
       ? `<div class="rounded-2xl bg-rose-50 border border-rose-100 p-4 flex gap-2 text-sm text-rose-800"><i data-lucide="circle-x" class="w-4 h-4 mt-0.5 shrink-0"></i><div><b>งานนี้ถูกยกเลิก</b><div class="text-xs mt-0.5">หากยังมีปัญหา กรุณาแจ้งซ่อมใหม่ที่เมนู "แจ้งซ่อม"</div></div></div>`
       : d.status === 'hold'
-      ? `<div class="rounded-2xl bg-violet-50 border border-violet-100 p-4 text-sm text-violet-900"><div class="flex gap-2"><i data-lucide="pause-circle" class="w-4 h-4 mt-0.5 shrink-0"></i><div><b>งานพักไว้ชั่วคราว</b>
-         <div class="text-xs mt-0.5 text-violet-800">ดูเหตุผลและวันที่คาดว่าจะกลับมาทำได้ที่ "ความคืบหน้า"</div></div></div>${remindHtml(d.remind)}</div>`
+      ? `<div class="rounded-2xl bg-violet-50 border border-violet-100 p-4 text-sm text-violet-900"><div class="flex gap-2"><i data-lucide="pause-circle" class="w-4 h-4 mt-0.5 shrink-0"></i><div class="min-w-0"><b>งานพักไว้ชั่วคราว${d.hold ? ' — ' + esc(d.hold.reason) : ''}</b>
+         ${holdInfo(d.hold)}</div></div>${remindHtml(d.remind)}</div>`
       : `<div class="rounded-2xl bg-sky-50 border border-sky-100 p-4 flex gap-2 text-sm text-sky-900"><i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i><div><b>${d.status === 'pending' ? 'รอเจ้าหน้าที่รับเรื่อง' : 'กำลังดำเนินการ'}</b>
          <div class="text-xs mt-0.5 text-sky-800">ผลการซ่อมและรูปหลังซ่อมจะแสดงที่นี่เมื่อช่างปิดงาน · หน้านี้อัปเดตเองเมื่อกลับมาเปิด</div></div></div>`;
 

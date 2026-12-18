@@ -216,8 +216,8 @@ $udChatOn = !empty($connect) && ur_chat_on($connect, $ag_id, (string)($_SESSION[
   color:#0f172a;
 }
 .urg-dot{ width:10px; height:10px; border-radius:999px; }
-.urg-low{ background:#94a3b8; }
-.urg-med{ background:#0ea5e9; }
+.urg-low{ background:#10b981; }
+.urg-med{ background:#3b82f6; }
 .urg-high{ background:#f59e0b; }
 .urg-crit{ background:#ef4444; }
 
@@ -804,15 +804,16 @@ DocDateUrgencyFilter.prototype.destroy = function() {};
 DocDateUrgencyFilter.prototype.onNewRowsLoaded = function() {};
 	
 	
+// สีความเร่งด่วนตามหน้าแจ้งซ่อม (maintenance_request.php): ต่ำ เขียว · ปานกลาง น้ำเงิน · สูง เหลืองอำพัน · เร่งด่วนมาก แดง
 function urgencyMeta(code) {
   const c = String(code ?? '').trim();
   switch (c) {
     case 'low':
       return { label: 'ต่ำ',        dotClass: 'bg-emerald-500' };
     case 'medium':
-      return { label: 'ปานกลาง',   dotClass: 'bg-amber-500' };
+      return { label: 'ปานกลาง',   dotClass: 'bg-blue-500' };
     case 'high':
-      return { label: 'สูง',        dotClass: 'bg-orange-500' };
+      return { label: 'สูง',        dotClass: 'bg-amber-500' };
     case 'critical':
       return { label: 'เร่งด่วนมาก', dotClass: 'bg-rose-500' };
     default:

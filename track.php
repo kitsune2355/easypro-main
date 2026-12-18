@@ -96,7 +96,14 @@ $BADGE = ['pending' => 'bg-amber-100 text-amber-800', 'received' => 'bg-sky-100 
             <?php if ($key === 'hold' && !empty($d['remind'])): $rm = $d['remind']; ?>
             <!-- งานพัก: ปุ่ม "เตือนช่าง" (handle_repair_remind.php · กดได้ทุก <?php echo (int)$rm['hours']; ?> ชม.) -->
             <div class="mt-1 rounded-2xl bg-violet-50 border border-violet-100 p-4">
-                <div class="text-sm font-bold text-violet-900">⏸ งานพักไว้ชั่วคราว</div>
+                <div class="text-sm font-bold text-violet-900">⏸ งานพักไว้ชั่วคราว<?php echo !empty($d['hold']) ? ' — ' . $e($d['hold']['reason']) : ''; ?></div>
+                <?php if (!empty($d['hold'])): $hd = $d['hold']; ?>
+                <div class="text-xs text-violet-800 mt-1 space-y-0.5">
+                    <?php if ($hd['why'] !== ''): ?><div>รายละเอียด: <?php echo $e($hd['why']); ?></div><?php endif; ?>
+                    <div>พักตั้งแต่: <?php echo $e($hd['since']); ?></div>
+                    <div>คาดว่ากลับมาทำ: <?php echo $hd['eta'] !== '' ? '<b>' . $e($hd['eta']) . '</b>' : 'ช่างยังไม่ได้ระบุ'; ?></div>
+                </div>
+                <?php endif; ?>
                 <div class="text-xs text-violet-800 mt-0.5">ต้องการให้ช่างกลับมาติดตามงานนี้? กดเตือนช่างได้วันละ 1 ครั้ง</div>
                 <div class="mt-3 flex items-center gap-3">
                     <?php if ($rm['can']): ?>

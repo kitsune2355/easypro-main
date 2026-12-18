@@ -233,14 +233,14 @@ $urgencyStyles = [
         'border'     => '#fecaca'
     ],
     'high' => [
-        'background' => '#fff7ed',
-        'color'      => '#c2410c',
-        'border'     => '#fed7aa'
+        'background' => '#fffbeb',
+        'color'      => '#b45309',
+        'border'     => '#fde68a'
     ],
     'medium' => [
-        'background' => '#fffbeb',
-        'color'      => '#a16207',
-        'border'     => '#fde68a'
+        'background' => '#eff6ff',
+        'color'      => '#1d4ed8',
+        'border'     => '#bfdbfe'
     ],
     'low' => [
         'background' => '#ecfdf5',
