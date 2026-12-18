@@ -55,13 +55,17 @@ $pwaV = @filemtime(dirname(__DIR__) . '/sw.js');
         //  ใช้ visualViewport (ไม่รวมส่วนที่คีย์บอร์ดบัง — iPhone ไม่ย่อ innerHeight ตอนคีย์บอร์ดเปิด)
         //  html.kb-open = คีย์บอร์ดเปิด (พื้นที่มองเห็นเหลือน้อยกว่า 75% ของความสูงเต็ม) — main / main2 ซ่อนแถบล่าง + หัวหน้าจอ
         var vv = window.visualViewport, root = document.documentElement, fullH = window.innerHeight, lastH = 0, wasKb = false;
-        // เปิดเป็นแอปจากหน้าโฮม: ความสูงจอคงที่ (ไม่มีแถบเครื่องมือเบราว์เซอร์ยืดหด)
-        var standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+        // แอปบนหน้าโฮมของ iPhone/iPad: ความสูงจอคงที่ (ไม่มีแถบเครื่องมือเบราว์เซอร์ยืดหด · หน้าต่างย่อ/ขยายไม่ได้)
+        //  แอปที่ติดตั้งบน PC/Mac ไม่นับ — หน้าต่างปรับขนาดได้ ต้องใช้ความสูงจริงเสมอ
+        var iosLike = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        var standalone = iosLike && (window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+        // แป้นพิมพ์บนจอมีเฉพาะอุปกรณ์จอสัมผัส — PC ย่อหน้าต่างให้เตี้ยลงไม่ใช่แป้นพิมพ์เปิด (เดิมซ่อนแถบล่าง/หัวหน้าจอผิด)
+        var touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
         function setAppH() {
           var h = vv ? vv.height : window.innerHeight;
           if (window.innerHeight > fullH) fullH = window.innerHeight;
           if (h > fullH) fullH = h;
-          var kb = h < fullH * 0.75;
+          var kb = touch && h < fullH * 0.75;
           if (kb && Math.round(h) !== lastH) revealSoon();   // คีย์บอร์ดเพิ่งเปิด / สูงขึ้น-ลง (ไม่ใช่แค่เลื่อนจอ)
           lastH = Math.round(h);
           root.classList.toggle('kb-open', kb);

@@ -841,7 +841,9 @@ document.getElementById('qr-close').addEventListener('click', closeQrScan);
     const check = function () {
         if (!document.documentElement.classList.contains('bn-mode')) return;
         if (vv.height > base.h) base.h = vv.height;
-        document.getElementById('bottom-nav').classList.toggle('kb-open', vv.height < base.h * 0.75);
+        // เฉพาะจอสัมผัส — PC ย่อหน้าต่างให้เตี้ยลงไม่ใช่แป้นพิมพ์เปิด
+        const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+        document.getElementById('bottom-nav').classList.toggle('kb-open', !!touch && vv.height < base.h * 0.75);
     };
     vv.addEventListener('resize', check);
     window.addEventListener('orientationchange', function () { setTimeout(function () { base.h = window.innerHeight; check(); }, 400); });
