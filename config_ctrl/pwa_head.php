@@ -54,7 +54,9 @@ $pwaV = @filemtime(dirname(__DIR__) . '/sw.js');
         // ความสูงที่มองเห็นจริง (px) => --app-h — อัปเดตเมื่อหมุนจอ / แถบเครื่องมือเบราว์เซอร์ยืดหด / คีย์บอร์ดเปิด-ปิด
         //  ใช้ visualViewport (ไม่รวมส่วนที่คีย์บอร์ดบัง — iPhone ไม่ย่อ innerHeight ตอนคีย์บอร์ดเปิด)
         //  html.kb-open = คีย์บอร์ดเปิด (พื้นที่มองเห็นเหลือน้อยกว่า 75% ของความสูงเต็ม) — main / main2 ซ่อนแถบล่าง + หัวหน้าจอ
-        var vv = window.visualViewport, root = document.documentElement, fullH = window.innerHeight, lastH = 0;
+        var vv = window.visualViewport, root = document.documentElement, fullH = window.innerHeight, lastH = 0, wasKb = false;
+        // เปิดเป็นแอปจากหน้าโฮม: ความสูงจอคงที่ (ไม่มีแถบเครื่องมือเบราว์เซอร์ยืดหด)
+        var standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
         function setAppH() {
           var h = vv ? vv.height : window.innerHeight;
           if (window.innerHeight > fullH) fullH = window.innerHeight;
@@ -63,6 +65,11 @@ $pwaV = @filemtime(dirname(__DIR__) . '/sw.js');
           if (kb && Math.round(h) !== lastH) revealSoon();   // คีย์บอร์ดเพิ่งเปิด / สูงขึ้น-ลง (ไม่ใช่แค่เลื่อนจอ)
           lastH = Math.round(h);
           root.classList.toggle('kb-open', kb);
+          // iPhone หลังปิดแป้นพิมพ์: บางครั้งคืนความสูงไม่ครบ (สั้นกว่าจอ) และค้างตำแหน่งเลื่อนหน้าไว้ => แถบว่างบน-ล่าง
+          //  แอปบนหน้าโฮม + แป้นพิมพ์ปิด => ใช้ความสูงเต็มจอที่เคยวัดได้ · ปิดแป้นพิมพ์แล้วเลื่อนหน้ากลับบนสุด
+          if (!kb && standalone) h = fullH;
+          if (wasKb && !kb) resetScroll();
+          wasKb = kb;
           root.style.setProperty('--app-h', Math.round(h) + 'px');
           root.style.setProperty('--vv-top', (kb && vv ? Math.max(0, Math.round(vv.offsetTop)) : 0) + 'px');
         }
@@ -82,12 +89,34 @@ $pwaV = @filemtime(dirname(__DIR__) . '/sw.js');
             if (el && el.scrollIntoView) { try { el.scrollIntoView({ block: 'nearest' }); } catch (e) { el.scrollIntoView(false); } }
           }, 150);
         }
-        function watchFocus(doc) { doc.addEventListener('focusin', function () { if (root.classList.contains('kb-open')) revealSoon(); }); }
+        // หน้าโครงหลัก (แถบเมนูล่าง) ไม่ได้ออกแบบให้ทั้งหน้าเลื่อน — iOS เลื่อนให้ตอนแตะช่องกรอก แล้วบางครั้งไม่เลื่อนกลับหลังปิดแป้นพิมพ์
+        function resetScroll() {
+          if (!root.classList.contains('bn-mode')) return;
+          [0, 120, 400].forEach(function (ms) {
+            setTimeout(function () {
+              if (root.classList.contains('kb-open')) return;
+              if (window.scrollY || window.pageYOffset) window.scrollTo(0, 0);
+              if (document.scrollingElement && document.scrollingElement.scrollTop) document.scrollingElement.scrollTop = 0;
+            }, ms);
+          });
+        }
+        // แป้นพิมพ์ปิด (ช่องกรอกเสียโฟกัส) — iOS บางครั้งไม่แจ้งว่าขนาดจอเปลี่ยน => วัดใหม่เองอีก 2-3 ครั้ง
+        var blurT = [];
+        function recheckSoon() {
+          blurT.forEach(clearTimeout);
+          blurT = [100, 350, 800].map(function (ms) { return setTimeout(setAppH, ms); });
+        }
+        function watchFocus(doc) {
+          doc.addEventListener('focusin', function () { if (root.classList.contains('kb-open')) revealSoon(); });
+          doc.addEventListener('focusout', recheckSoon);
+        }
         watchFocus(document);
         setAppH();
         window.addEventListener('resize', setAppH);
         if (vv) { vv.addEventListener('resize', setAppH); vv.addEventListener('scroll', setAppH); }
         window.addEventListener('orientationchange', function () { setTimeout(function () { fullH = window.innerHeight; setAppH(); }, 300); });
+        window.addEventListener('pageshow', recheckSoon);   // กลับเข้าแอปหลังพับไว้
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) recheckSoon(); });
         // iOS ไม่สน user-scalable=no => ยกเลิกท่าทางซูมเอง (หน้านี้ + หน้าในกรอบ)
         function blockZoom(doc) {
           ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { doc.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
