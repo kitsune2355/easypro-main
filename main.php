@@ -443,9 +443,6 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
                   <button type="button" role="menuitem" id="menu-change-password" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-sky-50 hover:text-sky-700 text-left">
                       <span class="material-symbols-rounded text-[18px]">lock_reset</span> เปลี่ยนรหัสผ่าน
                   </button>
-                  <button type="button" role="menuitem" id="menu-email" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-sky-50 hover:text-sky-700 text-left">
-                      <span class="material-symbols-rounded text-[18px]">alternate_email</span> อีเมลสำหรับลืมรหัสผ่าน
-                  </button>
                   <a role="menuitem" href="install.php" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-sky-50 hover:text-sky-700 text-left">
                       <span class="material-symbols-rounded text-[18px]">install_mobile</span> ติดตั้งแอปบนมือถือ
                   </a>
@@ -525,6 +522,7 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
             <span class="material-symbols-rounded text-easy-primary bg-sky-50 rounded-full p-2" style="font-size:24px">person</span>
             <div class="min-w-0 flex-1">
                 <p class="text-sm font-semibold text-slate-800 truncate"><?php echo isset($sess_user_name) ? htmlspecialchars($sess_user_name) : 'ผู้ใช้งาน'; ?></p>
+                <p class="text-xs text-slate-500 truncate">ชื่อผู้ใช้: <span class="font-semibold text-slate-700"><?php echo htmlspecialchars((string)($_SESSION['sess_user_id_es'] ?? '')); ?></span></p>
                 <p class="text-xs text-slate-400 truncate"><?php echo htmlspecialchars(isset($sess_agency_name) ? (string)$sess_agency_name : ''); ?></p>
             </div>
             <button type="button" class="p-2 rounded-full text-slate-400 hover:bg-slate-100" data-close-sheet aria-label="ปิด"><span class="material-symbols-rounded">close</span></button>
@@ -532,8 +530,7 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
         <div id="more-grid" class="grid grid-cols-4 gap-1"></div>
         <div class="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-100">
             <button type="button" onclick="window.easyTestPush && easyTestPush(this)" class="col-span-2 flex items-center justify-center gap-2 h-11 rounded-xl bg-sky-50 text-sky-700 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">notifications_active</span><span data-label>ทดสอบแจ้งเตือน</span></button>
-            <button type="button" id="ms-change-password" class="flex items-center justify-center gap-2 h-11 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">lock_reset</span>เปลี่ยนรหัสผ่าน</button>
-            <button type="button" id="ms-email" class="flex items-center justify-center gap-2 h-11 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">alternate_email</span>อีเมลกู้รหัส</button>
+            <button type="button" id="ms-change-password" class="col-span-2 flex items-center justify-center gap-2 h-11 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">lock_reset</span>เปลี่ยนรหัสผ่าน</button>
             <button type="button" onclick="window.location.href='config_ctrl/logout.php'" class="col-span-2 flex items-center justify-center gap-2 h-11 rounded-xl bg-red-50 text-red-600 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">logout</span>ออกจากระบบ</button>
         </div>
     </div>
@@ -981,10 +978,6 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { cl
 document.getElementById('ms-change-password').addEventListener('click', function () {
     closeMoreSheet();
     if (window.EasyAccount) EasyAccount.changePassword();
-});
-document.getElementById('ms-email').addEventListener('click', function () {
-    closeMoreSheet();
-    if (window.EasyAccount) EasyAccount.editEmail();
 });
 
 // คีย์บอร์ดบนมือถือเปิด (ความสูงจอที่มองเห็นลดลงมาก) => ซ่อนแถบล่าง ไม่ให้ดันขึ้นมาบังช่องกรอก
@@ -1792,9 +1785,8 @@ document.addEventListener('DOMContentLoaded', function() {
     document.addEventListener('click', (e) => { if (!menu.contains(e.target)) close(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
 
-    // เปลี่ยนรหัสผ่าน / อีเมลสำหรับลืมรหัสผ่าน => js/account.js (ใช้ร่วมกับ main2.php)
+    // เปลี่ยนรหัสผ่าน => js/account.js (ใช้ร่วมกับ main2.php)
     document.getElementById('menu-change-password').addEventListener('click', () => { close(); if (window.EasyAccount) EasyAccount.changePassword(); });
-    document.getElementById('menu-email').addEventListener('click', () => { close(); if (window.EasyAccount) EasyAccount.editEmail(); });
 })();
 </script>
 
