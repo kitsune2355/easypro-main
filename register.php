@@ -138,6 +138,11 @@ $e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
       <div class="rounded-2xl bg-sky-50 border border-sky-100 px-4 py-3 text-sm text-sky-900">
         ส่งรหัสยืนยัน 6 หลักไปที่ <b id="otp-email" class="break-all"></b> แล้ว — กรอกรหัสเพื่อยืนยันว่าอีเมลนี้ใช้ได้จริง (รหัสใช้ได้ <span id="otp-min">10</span> นาที)
       </div>
+      <div id="otp-ref-wrap" class="hidden flex items-center justify-between gap-3 rounded-xl bg-white border border-slate-200 px-4 py-2.5 text-sm">
+        <span class="text-slate-500">รหัสอ้างอิง (Ref)</span>
+        <b id="otp-ref" class="text-lg tracking-[.2em] text-slate-900 font-mono"></b>
+      </div>
+      <p id="otp-ref-hint" class="hidden -mt-2 text-xs text-slate-500">ใช้รหัสจากอีเมลที่มี <b>Ref ตรงกับหน้าจอนี้</b> — ขอรหัสใหม่แล้ว รหัสในอีเมลฉบับก่อนใช้ไม่ได้</p>
       <div>
         <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="f-code">รหัสยืนยันจากอีเมล</label>
         <input id="f-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"
@@ -234,10 +239,17 @@ $e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
     };
     tick(); timer = setInterval(tick, 1000);
   }
+  // รหัสอ้างอิงของรหัสล่าสุด (ตรงกับในอีเมล) — ขอรหัสหลายรอบจะได้รู้ว่าต้องใช้อีเมลฉบับไหน
+  function setRef(r) {
+    if (!r) return;
+    $('otp-ref').textContent = r;
+    $('otp-ref-wrap').classList.remove('hidden'); $('otp-ref-hint').classList.remove('hidden');
+  }
   function showOtp(d, j) {
     pending = d;
     $('otp-email').textContent = j.email || d.email;
     $('otp-min').textContent = j.expires_min || 10;
+    setRef(j.ref);
     $('f-code').value = ''; otpErr('');
     form.classList.add('hidden'); otp.classList.remove('hidden');
     cooldown(j.cooldown || 60);
@@ -256,7 +268,7 @@ $e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
   $('otp-resend').addEventListener('click', async function () {
     otpErr(''); this.disabled = true; this.textContent = 'กำลังส่ง...';
     const j = await post(pending);
-    if (j.success && j.otp_sent) { cooldown(j.cooldown || 60); return; }
+    if (j.success && j.otp_sent) { setRef(j.ref); $('f-code').value = ''; cooldown(j.cooldown || 60); return; }
     otpErr(j.error || 'ส่งรหัสไม่สำเร็จ');
     if (j.wait) cooldown(j.wait); else { this.disabled = false; this.textContent = 'ส่งรหัสอีกครั้ง'; }
   });
@@ -292,7 +304,7 @@ $e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
     busy(true, 'กำลังส่งรหัสยืนยันไปที่อีเมล...');
     const j = await post(d);
     if (j && j.success && j.otp_sent) { showOtp(d, j); return; }
-    if (j && j.wait && pending && pending.email === d.email) { showOtp(d, { email: d.email, cooldown: j.wait }); otpErr(j.error); return; }
+    if (j && j.wait && pending && pending.email === d.email) { showOtp(d, { email: d.email, cooldown: j.wait, ref: j.ref }); otpErr(j.error); return; }
     busy(false); showError((j && j.error) || 'สมัครสมาชิกไม่สำเร็จ', j && j.field);
   });
 })();

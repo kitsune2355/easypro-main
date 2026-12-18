@@ -77,13 +77,13 @@ if ($code === '') {
     $cfg = pr_mail_cfg($connect);
     if (!$cfg) rg_fail('ระบบยังส่งอีเมลยืนยันไม่ได้ — กรุณาติดต่อผู้ดูแลระบบของหน่วยงาน');
     $iss = pr_otp_issue($connect, 'signup', $email, $ip);
-    if (!$iss['ok']) rg_out(['success' => false, 'error' => $iss['error'], 'field' => '', 'wait' => $iss['wait'] ?? 0]);
-    $otp = $iss['code'];
+    if (!$iss['ok']) rg_out(['success' => false, 'error' => $iss['error'], 'field' => '', 'wait' => $iss['wait'] ?? 0, 'ref' => $iss['ref'] ?? '']);
+    $otp = $iss['code']; $ref = $iss['ref']; $exp = $iss['expires'];
     $agName = (string)$chk['agency']['name'];
-    wp_defer($connect, function ($db) use ($cfg, $email, $otp, $agName, $agId) {
-        pr_send($db, $cfg, $email, 'รหัสยืนยันอีเมล EasyPro: ' . $otp, pr_mail_signup($otp, $agName), $agId, 'signup_otp');
+    wp_defer($connect, function ($db) use ($cfg, $email, $otp, $ref, $exp, $agName, $agId) {
+        pr_send($db, $cfg, $email, '[EasyPro] รหัส OTP สำหรับยืนยันอีเมลสมัครสมาชิก (Ref: ' . $ref . ')', pr_mail_signup($otp, $ref, $exp, $agName), $agId, 'signup_otp');
     });
-    rg_out(['success' => true, 'otp_sent' => true, 'email' => $email, 'cooldown' => PR_COOLDOWN_SEC, 'expires_min' => PR_OTP_MIN]);
+    rg_out(['success' => true, 'otp_sent' => true, 'email' => $email, 'cooldown' => PR_COOLDOWN_SEC, 'expires_min' => PR_OTP_MIN, 'ref' => $ref]);
 }
 if (strlen($code) !== 6) rg_fail('กรุณากรอกรหัส OTP 6 หลัก', 'code');
 $v = pr_otp_check($connect, 'signup', $email, $code);

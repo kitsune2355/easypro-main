@@ -38,15 +38,15 @@ if ($action === 'request') {
 
     // บันทึกคำขอทุกครั้ง (มีบัญชีหรือไม่ก็ตาม — นับจำกัดจำนวนได้เท่ากัน)
     $iss = pr_otp_issue($connect, 'reset', $email, $ip);
-    if (!$iss['ok']) pr_fail($iss['error'], '', isset($iss['wait']) ? ['wait' => $iss['wait']] : []);
-    $code = $iss['code'];
+    if (!$iss['ok']) pr_fail($iss['error'], '', isset($iss['wait']) ? ['wait' => $iss['wait'], 'ref' => $iss['ref']] : []);
+    $code = $iss['code']; $ref = $iss['ref']; $exp = $iss['expires'];
 
-    wp_defer($connect, function ($db) use ($email, $code, $cfg) {
+    wp_defer($connect, function ($db) use ($email, $code, $ref, $exp, $cfg) {
         $acc = pr_accounts($db, $email);
         if (!$acc) return;   // ไม่มีบัญชี => ไม่ส่ง (ผู้ขอเห็นข้อความเดียวกัน)
-        pr_send($db, $cfg, $email, 'รหัส OTP ตั้งรหัสผ่านใหม่ EasyPro: ' . $code, pr_mail_otp($code, $acc), (int)$acc[0]['user_agency'], 'pw_otp');
+        pr_send($db, $cfg, $email, '[EasyPro] รหัส OTP สำหรับตั้งรหัสผ่านใหม่ (Ref: ' . $ref . ')', pr_mail_otp($code, $ref, $exp, $acc), (int)$acc[0]['user_agency'], 'pw_otp');
     });
-    pr_out(['success' => true, 'expires_min' => PR_OTP_MIN, 'cooldown' => PR_COOLDOWN_SEC]);
+    pr_out(['success' => true, 'expires_min' => PR_OTP_MIN, 'cooldown' => PR_COOLDOWN_SEC, 'ref' => $ref]);
 }
 
 // ---------- 2) ยืนยัน OTP ----------
@@ -114,7 +114,7 @@ if ($action === 'reset') {
         $when = pr_thnow();
         $agId = (int)$acc['user_agency'];
         wp_defer($connect, function ($db) use ($cfg, $email, $uid, $when, $agId) {
-            pr_send($db, $cfg, $email, 'รหัสผ่าน EasyPro ของคุณถูกเปลี่ยนแล้ว', pr_mail_changed($uid, $when), $agId, 'pw_changed');
+            pr_send($db, $cfg, $email, '[EasyPro] แจ้งการเปลี่ยนรหัสผ่าน', pr_mail_changed($uid, $when), $agId, 'pw_changed');
         });
     }
     pr_out(['success' => true, 'user_id' => $uid]);

@@ -62,6 +62,11 @@
       <div class="rounded-2xl bg-sky-50 border border-sky-100 px-4 py-3 text-sm text-sky-900">
         ถ้าอีเมล <b id="to-email" class="break-all"></b> ลงทะเบียนไว้ในระบบ จะได้รับรหัส OTP ภายใน 1–2 นาที · รหัสใช้ได้ <span id="otp-min">10</span> นาที
       </div>
+      <div id="otp-ref-wrap" class="hidden flex items-center justify-between gap-3 rounded-xl bg-white border border-slate-200 px-4 py-2.5 text-sm">
+        <span class="text-slate-500">รหัสอ้างอิง (Ref)</span>
+        <b id="otp-ref" class="text-lg tracking-[.2em] text-slate-900 font-mono"></b>
+      </div>
+      <p id="otp-ref-hint" class="hidden -mt-2 text-xs text-slate-500">ใช้รหัสจากอีเมลที่มี <b>Ref ตรงกับหน้าจอนี้</b> — ขอรหัสใหม่แล้ว รหัสในอีเมลฉบับก่อนใช้ไม่ได้</p>
       <div>
         <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="f-code">รหัส OTP</label>
         <input id="f-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="••••••" class="inp h-14">
@@ -159,14 +164,21 @@
     tick(); timer = setInterval(tick, 1000);
   }
 
+  // รหัสอ้างอิงของรหัสล่าสุด (ตรงกับในอีเมล) — ขอรหัสหลายรอบจะได้รู้ว่าต้องใช้อีเมลฉบับไหน
+  function setRef(r) {
+    if (!r) return;
+    $('otp-ref').textContent = r;
+    $('otp-ref-wrap').classList.remove('hidden'); $('otp-ref-hint').classList.remove('hidden');
+  }
   async function sendCode(form) {
     const j = await api('request', { email: email });
     if (!j.success) {
-      if (j.wait) { step(2); $('to-email').textContent = email; cooldown(j.wait); }
+      if (j.wait) { step(2); $('to-email').textContent = email; setRef(j.ref); cooldown(j.wait); }
       return j.error || 'ส่งรหัสไม่สำเร็จ';
     }
     $('to-email').textContent = email;
     $('otp-min').textContent = j.expires_min || 10;
+    setRef(j.ref);
     $('f-code').value = '';
     step(2);
     cooldown(j.cooldown || 60);
