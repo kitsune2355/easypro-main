@@ -65,8 +65,8 @@
         .pmd-batchbar::-webkit-scrollbar { display: none; }
         .pmd-batchbar button { flex: 0 0 auto; justify-content: center; padding: .7rem 1rem; font-size: 13.5px; border-radius: .75rem; }
         .pmd-batchbar button:only-child { flex: 1 1 auto; }
-        #pmd-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -.75rem; padding: 0 .75rem; }
-        #pmd-chips::-webkit-scrollbar { display: none; }
+        /* ตัวกรอง: ขึ้นบรรทัดใหม่ได้ เห็นครบทุกตัว (เดิมเลื่อนข้างและถูกตัดที่ขอบ) */
+        #pmd-chips { flex-wrap: wrap; gap: .4rem; }
         #tab-daily:not(.adv-open) .pmd-adv { display: none !important; }
     }
 </style>
@@ -245,10 +245,11 @@
 
     function render() {
         const c = summary.counts;
-        const chip = (key, label, cls) => `<button type="button" data-f="${key}" class="pmd-chip ${cls} ${filter === key ? 'is-on' : ''}">${label} <b>${fmt(c[key])}</b></button>`;
-        $('pmd-chips').innerHTML = chip('todo', 'ต้องทำ', 'bg-amber-50 text-amber-700')
-            + (c.overdue || filter === 'overdue' ? chip('overdue', 'เลยกำหนด', STATE.overdue.cls) : '')
-            + (c.waiting || filter === 'waiting' ? chip('waiting', 'รอตรวจรับ', STATE.waiting.cls) : '')
+        const chip = (key, label, cls, tip) => `<button type="button" data-f="${key}" title="${tip || ''}" class="pmd-chip ${cls} ${filter === key ? 'is-on' : ''}">${label} <b>${fmt(c[key])}</b></button>`;
+        $('pmd-chips').innerHTML = chip('todo', 'ยังไม่ทำ', 'bg-amber-50 text-amber-700', 'งานที่ยังไม่ได้บันทึกผล (รวมงานที่เลยกำหนดแล้ว)')
+            // เลยกำหนด = ส่วนหนึ่งของ ยังไม่ทำ (ตัวเลขเท่ากันได้ ถ้างานที่ยังไม่ทำเลยกำหนดหมด)
+            + (c.overdue || filter === 'overdue' ? chip('overdue', 'ในนั้นเลยกำหนด', STATE.overdue.cls, 'งานที่ยังไม่ทำ และเลยวันกำหนดทำแล้ว') : '')
+            + (c.waiting || filter === 'waiting' ? chip('waiting', 'รอตรวจรับ', STATE.waiting.cls, 'บันทึกผลแล้ว รอหัวหน้าช่างตรวจรับ') : '')
             + chip('done', 'ทำแล้ว', STATE.done.cls)
             + chip('all', 'ทั้งหมด', 'bg-slate-100 text-slate-700');
 
@@ -294,7 +295,7 @@
                 <span class="text-[11px] text-slate-500 flex-none">${fmt(g.done)}/${fmt(g.total)}</span>
                 ${g.overdue ? `<span class="pmd-badge ${STATE.overdue.cls} flex-none">เลยกำหนด ${fmt(g.overdue)}</span>` : ''}
             </div>
-            ${batch ? `<div class="lg:hidden flex gap-2 mt-2.5 pl-6 overflow-x-auto" style="scrollbar-width:none">${batch}</div>` : ''}
+            ${batch ? `<div class="lg:hidden flex flex-wrap gap-2 mt-2.5 pl-6">${batch}</div>` : ''}
         </div>`;
     }
     // กลุ่มที่เลือก (จอคอม: ฝั่งขวา, มือถือ: หน้าถัดไปพร้อมปุ่มกลับ) — ใช้ renderGroup เดิม
