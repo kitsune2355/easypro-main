@@ -749,6 +749,7 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // �
           <option value="pm">เรียงตาม: PM มากสุด</option>
         </select>
       </div>
+      <div id="am-alert" class="hidden"></div>
       <div class="flex-1 overflow-auto lg:min-h-0" style="min-height: 320px">
         <div id="am-list"></div>
       </div>
@@ -2149,11 +2150,38 @@ return all;
     return `<svg width="${w}" height="${h}" class="overflow-visible"><path d="${line} L${w} ${h} L0 ${h} Z" fill="${color}" fill-opacity=".1"/><path d="${line}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
   }
 
+  // สัญญา: เหลือกี่วัน (รอบล่าสุดในประวัติสัญญา หรือวันสิ้นสุดของหน่วยงาน) · ใกล้หมด = ≤ 30 วัน · เพิ่งหมด = หมดภายใน 30 วันที่ผ่านมา
+  const CTR_WARN = 30;
+  function daysLeft(a) {
+    if (a.contract && a.contract.days_left != null) return a.contract.days_left;
+    if (!a.end || a.end === '0000-00-00') return null;
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    return Math.round((new Date(a.end + 'T00:00:00') - t) / 86400000);
+  }
+  const isExpiring = a => a.enabled && !a.expired && (d => d != null && d >= 0 && d <= CTR_WARN)(daysLeft(a));
+  const isRecentExpired = a => a.expired && (d => d != null && d < 0 && d >= -CTR_WARN)(daysLeft(a));
+
+  // แถบเตือนสัญญาเหนือรายการ — กดเพื่อกรองเฉพาะหน่วยงานนั้น
+  function renderAlert() {
+    const soon = DATA.filter(isExpiring).sort((x, y) => daysLeft(x) - daysLeft(y));
+    const gone = DATA.filter(isRecentExpired).sort((x, y) => daysLeft(y) - daysLeft(x));
+    const box = $('am-alert');
+    if (!soon.length && !gone.length) { box.className = 'hidden'; box.innerHTML = ''; return; }
+    const names = (list, fn) => list.slice(0, 4).map(a => `<b>${esc(a.name)}</b> <span class="opacity-80">(${fn(a)})</span>`).join(', ') + (list.length > 4 ? ` และอีก ${list.length - 4} หน่วยงาน` : '');
+    const line = (cls, icon, title, list, fn, f) => `<div class="flex items-start gap-2.5 px-4 py-2.5 ${cls}">${ico(icon, 'w-4 h-4 mt-0.5 flex-none')}
+      <div class="min-w-0 flex-1 text-[12.5px] leading-relaxed"><span class="font-bold">${title} ${list.length} หน่วยงาน</span> — ${names(list, fn)}</div>
+      <button type="button" data-filter="${f}" class="flex-none h-7 px-2.5 rounded-lg bg-white/70 border border-current/20 text-[12px] font-bold hover:bg-white">${filter === f ? 'แสดงอยู่' : 'ดูรายการ'}</button></div>`;
+    box.className = 'border-b border-slate-100';
+    box.innerHTML = (soon.length ? line('bg-amber-50 text-amber-800', 'calendar-clock', 'สัญญาใกล้หมดภายใน ' + CTR_WARN + ' วัน', soon, a => { const d = daysLeft(a); return d === 0 ? 'หมดวันนี้' : 'เหลือ ' + d + ' วัน'; }, 'expiring') : '')
+      + (gone.length ? line('bg-rose-50 text-rose-800', 'calendar-x', 'เพิ่งหมดสัญญา (' + CTR_WARN + ' วันที่ผ่านมา) ผู้ใช้เข้าระบบไม่ได้แล้ว', gone, a => 'หมด ' + thD(a.end), 'expired') : '');
+  }
+
   function renderFilters() {
     const c = { '': DATA.length, active: 0, quiet: 0, idle: 0, expired: 0 };
-    DATA.forEach(a => { c[a.state === 'never' ? 'idle' : a.state]++; if (a.expired) c.expired++; });
+    c.expiring = 0;
+    DATA.forEach(a => { c[a.state === 'never' ? 'idle' : a.state]++; if (a.expired) c.expired++; if (isExpiring(a)) c.expiring++; });
     const f = (k, label, color) => `<button type="button" class="am-filter ${filter === k ? 'on' : ''}" data-filter="${k}">${color ? `<span class="am-dot" style="background:${color}"></span>` : ''}${label} <b>${c[k]}</b></button>`;
-    $('am-filters').innerHTML = f('', 'ทั้งหมด') + f('active', 'ใช้งานปกติ', '#10b981') + f('quiet', 'เงียบ', '#f59e0b') + f('idle', 'ไม่เคลื่อนไหว', '#ef4444') + (c.expired ? f('expired', 'สัญญาหมด', '#64748b') : '');
+    $('am-filters').innerHTML = f('', 'ทั้งหมด') + f('active', 'ใช้งานปกติ', '#10b981') + f('quiet', 'เงียบ', '#f59e0b') + f('idle', 'ไม่เคลื่อนไหว', '#ef4444') + (c.expiring ? f('expiring', 'สัญญาใกล้หมด', '#d97706') : '') + (c.expired ? f('expired', 'สัญญาหมด', '#64748b') : '');
   }
 
   // ตัวเลข 1 ช่อง (กดเพื่อดูข้อมูลจริง) — 0 = สีจาง ไม่ต้องกด
@@ -2207,7 +2235,7 @@ return all;
 
   function currentRows() {
     const q = $('am-q').value.trim().toLowerCase();
-    const rows = DATA.filter(a => (!filter || (filter === 'expired' ? a.expired : filter === 'idle' ? (a.state === 'idle' || a.state === 'never') : a.state === filter))
+    const rows = DATA.filter(a => (!filter || (filter === 'expired' ? a.expired : filter === 'expiring' ? isExpiring(a) : filter === 'idle' ? (a.state === 'idle' || a.state === 'never') : a.state === filter))
       && (!q || (a.name || '').toLowerCase().includes(q) || (a.code || '').toLowerCase().includes(q)));
     const num = f => (x, y) => f(y) - f(x);
     const ORD = { active: 0, quiet: 1, idle: 2, never: 3 };
@@ -2223,6 +2251,7 @@ return all;
 
   function render() {
     renderFilters();
+    renderAlert();
     const rows = currentRows();
     $('am-list').innerHTML = (rows.length ? headHtml() + rows.map(row).join('')
       : `<div class="py-16 text-center text-slate-400 text-sm">ไม่พบหน่วยงานตามเงื่อนไข</div>`);
@@ -2653,6 +2682,7 @@ return all;
     load();
   });
   $('am-filters').addEventListener('click', e => { const b = e.target.closest('[data-filter]'); if (b) { filter = b.dataset.filter; render(); } });
+  $('am-alert').addEventListener('click', e => { const b = e.target.closest('[data-filter]'); if (b) { filter = filter === b.dataset.filter ? '' : b.dataset.filter; render(); } });
   $('am-q').addEventListener('input', render);
   $('am-sort').addEventListener('change', e => { sortKey = e.target.value; render(); });
   $('am-reload').addEventListener('click', load);
