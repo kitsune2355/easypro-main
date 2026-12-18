@@ -272,6 +272,11 @@ $rolePerms = array();
         .ms-tile .ms-ico svg { width: 22px; height: 22px; }
         .ms-tile.active .ms-ico { background: #005a87; color: #fff; }
         .ms-tile:active { background: #f8fafc; }
+        /* สแกน QR เครื่องจักร (ปุ่มในแถบล่าง) => แจ้งซ่อมเครื่องนั้น · เหนือแผ่นเมนู/แถบแจ้งเตือน */
+        #qr-scan { position: fixed; inset: 0; z-index: 10000; background: #0f172a; display: none; flex-direction: column; }
+        #qr-scan.open { display: flex; }
+        #qr-reader { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        #qr-reader video { width: 100% !important; height: 100% !important; object-fit: cover; }
         #more-grid.hidden + div { border-top: 0; margin-top: 0; padding-top: 4px; }   /* ไม่มีเมนูเพิ่ม => ไม่ให้เส้นคั่นซ้อน 2 เส้น */
     </style>
 <?php $pwaPush = true; include __DIR__ . "/config_ctrl/pwa_head.php"; /* PWA: ติดตั้งเป็นแอป + แจ้งเตือน */ ?>
@@ -463,7 +468,17 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
     <nav id="bottom-nav" aria-label="เมนูหลัก"></nav>
 </main>
 
-<!-- มือถือ: แผ่นบัญชี (เปิดจากชื่อผู้ใช้มุมขวาบน) — ติดตั้งแอป / ออกจากระบบ -->
+<!-- สแกน QR เครื่องจักรของระบบ (ป้าย QR จาก machine_info_print.php) => หน้าแจ้งซ่อมที่เลือกเครื่อง + สถานที่ไว้ให้ -->
+<div id="qr-scan" role="dialog" aria-label="สแกน QR เครื่องจักร">
+    <div class="flex items-center gap-3 px-4 pt-[calc(12px+env(safe-area-inset-top))] pb-3 text-white">
+        <button type="button" id="qr-close" class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center" aria-label="ปิด"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <div class="min-w-0"><div class="font-semibold">สแกน QR เครื่องจักร</div><div class="text-xs text-white/60">ส่องกล้องไปที่ป้าย QR บนเครื่อง เพื่อแจ้งซ่อมเครื่องนั้น</div></div>
+    </div>
+    <div id="qr-reader"></div>
+    <div id="qr-msg" class="px-4 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] text-center text-sm text-white/80 min-h-[56px]"></div>
+</div>
+
+<!-- มือถือ: แผ่นเมนู (ปุ่ม "เมนู" ในแถบล่าง หรือแตะชื่อผู้ใช้มุมขวาบน) — คู่มือ / การแสดงผล / ติดตั้งแอป / ออกจากระบบ -->
 <div id="more-sheet" aria-hidden="true">
     <div class="ms-backdrop" data-close-sheet></div>
     <div class="ms-panel" role="dialog" aria-label="เมนูทั้งหมด">
@@ -681,12 +696,12 @@ window.navigate = function(href, queryString) {
 };
 
 // ===== มือถือ: แถบเมนูด้านล่าง (แบบเดียวกับ main.php) =====
-// ติดตามงาน · แชท · [แจ้งซ่อม ตรงกลาง] · คู่มือ · การแสดงผล (ไม่มีปุ่ม "เมนู" — แตะชื่อผู้ใช้มุมขวาบนเพื่อเปิดแผ่นบัญชี)
-// ไม่มีปุ่มสแกน QR — หน้าประวัติเครื่องจักรไม่เปิดให้ผู้ใช้ main2
+// ติดตามงาน · แชท · [แจ้งซ่อม ตรงกลาง] · สแกน · เมนู (คู่มือ / การแสดงผล / บัญชี — แบบเดียวกับ main.php)
+//  สแกน = ป้าย QR เครื่องจักร => หน้าแจ้งซ่อมที่เลือกเครื่องไว้ให้ (ผู้ใช้ main2 ไม่เปิดหน้าประวัติเครื่องจักร) · มีเฉพาะผู้ที่แจ้งซ่อมได้
 const BN_MAIN = 'maintenance_request.php';
 const BN_PRIORITY = ['my_repairs.php', 'my_chats.php'];          // ช่องก่อนปุ่มแจ้งซ่อม
-const BN_AFTER = ['tutorial.php', 'display_settings.php'];        // ช่องหลังปุ่มแจ้งซ่อม
-const BN_SHORT = { 'my_repairs.php': 'ติดตามงาน', 'tutorial.php': 'คู่มือ', 'display_settings.php': 'แสดงผล' };
+const BN_SHORT = { 'my_repairs.php': 'ติดตามงาน' };
+const MY_AG_ID = '<?php echo (int)$sess_user_agency_es; ?>';      // ป้าย QR ของหน่วยงานอื่น => ไม่เปิด
 
 function bnEsc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
@@ -697,8 +712,7 @@ function renderBottomNav(activeHref) {
     const item = function (href) { return menuItems.find(function (m) { return m.href === href; }); };
     const side = BN_PRIORITY.filter(allowed).slice(0, 2).map(item);
     const main = allowed(BN_MAIN) ? item(BN_MAIN) : null;
-    const after = BN_AFTER.filter(allowed).map(item);
-    const inBar = side.map(function (m) { return m.href; }).concat(main ? [main.href] : [], after.map(function (m) { return m.href; }));
+    const inBar = side.map(function (m) { return m.href; }).concat(main ? [main.href] : []);
     const rest = menuItems.filter(function (m) { return inBar.indexOf(m.href) === -1; });
     const btn = function (m, extra) {
         return '<a href="#' + m.href + '" onclick="navigate(\'' + m.href + '\'); return false;" class="bn-item ' + (extra || '') + (m.href === activeHref ? ' active' : '') + '"' + (m.href === activeHref ? ' aria-current="page"' : '') + '>' +
@@ -712,8 +726,13 @@ function renderBottomNav(activeHref) {
     };
     const cells = side.map(cell);
     if (main) cells.push(btn(main, 'bn-main'));   // แจ้งซ่อมไว้ตรงกลาง
-    after.forEach(function (m) { cells.push(cell(m)); });
-    nav.innerHTML = cells.join('');   // ไม่มีปุ่ม "เมนู" — บัญชี/ติดตั้งแอป/ออกจากระบบ เปิดจากชื่อผู้ใช้มุมขวาบน
+    if (main) cells.push('<button type="button" id="bn-scan" class="bn-item"><span class="bn-ico"><i data-lucide="scan-line"></i></span><span class="bn-label">สแกน</span></button>');
+    const restActive = rest.some(function (m) { return m.href === activeHref; });
+    cells.push('<button type="button" id="bn-more" class="bn-item' + (restActive ? ' active' : '') + '" aria-haspopup="dialog">' +
+        '<span class="bn-ico"><i data-lucide="layout-grid"></i></span><span class="bn-label">เมนู</span></button>');
+    nav.innerHTML = cells.join('');
+    document.getElementById('bn-more').addEventListener('click', openMoreSheet);
+    if (main) document.getElementById('bn-scan').addEventListener('click', openQrScan);
 
     const grid = document.getElementById('more-grid');
     grid.innerHTML = rest.map(function (m) {
@@ -737,7 +756,82 @@ document.getElementById('user-chip').addEventListener('click', function () {
     if (document.documentElement.classList.contains('bn-mode')) openMoreSheet();
 });
 document.querySelectorAll('[data-close-sheet]').forEach(function (el) { el.addEventListener('click', closeMoreSheet); });
-document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMoreSheet(); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMoreSheet(); closeQrScan(); } });
+
+// ===== สแกน QR เครื่องจักร => แจ้งซ่อมเครื่องนั้น =====
+//  ป้าย QR ของระบบ = .../machine_history_view.php?asset_id=รหัสเครื่อง&ag_id=หน่วยงาน
+//  ถามตำแหน่งเครื่อง (handle_machine_info.php?action=get_public_history — ตัวเดียวกับหน้าประวัติเครื่อง) แล้วเปิดหน้าแจ้งซ่อมพร้อม
+//  asset_code / area_id / ac_id / ar_id ให้หน้าแจ้งซ่อมเลือกสถานที่ + เครื่องให้เอง · กล้องใช้ได้เฉพาะ https (หรือ localhost)
+let qrScanner = null;
+function qrMsg(html) { document.getElementById('qr-msg').innerHTML = html; }
+function loadQrLib() {
+    if (window.Html5Qrcode) return Promise.resolve();
+    return new Promise(function (res, rej) {
+        const s = document.createElement('script');
+        s.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
+        s.onload = res; s.onerror = rej;
+        document.head.appendChild(s);
+    });
+}
+function machineFromQr(text) {
+    let u;
+    try { u = new URL(String(text).trim(), window.location.href); } catch (e) { return null; }
+    if (!/machine_history_view\.php$/i.test(u.pathname)) return null;
+    const code = u.searchParams.get('asset_id') || u.searchParams.get('id');
+    return code ? { code: code, ag: u.searchParams.get('ag_id') || '' } : null;
+}
+async function repairQueryFor(qr) {
+    const url = new URL('handle_machine_info.php', window.location.href);
+    url.searchParams.set('action', 'get_public_history');
+    url.searchParams.set('asset_id', qr.code);
+    url.searchParams.set('ag_id', MY_AG_ID);
+    url.searchParams.set('per_page', 1);
+    const json = await (await fetch(url.toString(), { cache: 'no-store' })).json();
+    if (!json || !json.success || !json.data || !json.data.machine) return null;
+    const m = json.data.machine, p = new URLSearchParams();
+    p.set('asset_code', m.asset_id || qr.code);
+    if (m.area_id) p.set('area_id', m.area_id);
+    if (m.ac_id) p.set('ac_id', m.ac_id);
+    if (m.ar_id) p.set('ar_id', m.ar_id);
+    return { query: '?' + p.toString(), name: m.machine_name || m.asset_id || qr.code };
+}
+async function openQrScan() {
+    const box = document.getElementById('qr-scan');
+    box.classList.add('open');
+    if (window.lucide) lucide.createIcons();
+    qrMsg('กำลังเปิดกล้อง...');
+    if (!window.isSecureContext) { qrMsg('เปิดกล้องไม่ได้ — ต้องเข้าเว็บผ่าน https'); return; }
+    try { await loadQrLib(); } catch (e) { qrMsg('โหลดตัวสแกนไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'); return; }
+    let busy = false;
+    qrScanner = new Html5Qrcode('qr-reader');
+    try {
+        await qrScanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: function (w, h) { const s = Math.floor(Math.min(w, h) * 0.7); return { width: s, height: s }; } },
+            async function (text) {
+                if (busy) return;
+                const qr = machineFromQr(text);
+                if (!qr) { qrMsg('<span class="text-amber-300">QR นี้ไม่ใช่ป้ายเครื่องจักรของระบบ</span>'); return; }
+                if (qr.ag && String(qr.ag) !== String(MY_AG_ID)) { qrMsg('<span class="text-amber-300">ป้ายนี้เป็นเครื่องจักรของหน่วยงานอื่น</span>'); return; }
+                busy = true;
+                qrMsg('<span class="text-emerald-400">✓</span> พบป้ายเครื่องจักร กำลังเปิดหน้าแจ้งซ่อม...');
+                let r = null;
+                try { r = await repairQueryFor(qr); } catch (e) { r = null; }
+                if (!r) { busy = false; qrMsg('<span class="text-amber-300">ไม่พบเครื่องจักรนี้ในหน่วยงานของคุณ</span>'); return; }
+                await closeQrScan();
+                navigate(BN_MAIN, r.query);
+            });
+        qrMsg('ส่องกล้องไปที่ป้าย QR บนเครื่องจักร');
+    } catch (e) {
+        qrMsg('เปิดกล้องไม่ได้ — อนุญาตให้เว็บใช้กล้องในการตั้งค่าเบราว์เซอร์แล้วลองใหม่');
+    }
+}
+async function closeQrScan() {
+    document.getElementById('qr-scan').classList.remove('open');
+    if (qrScanner) {
+        try { if (qrScanner.isScanning) await qrScanner.stop(); qrScanner.clear(); } catch (e) {}
+        qrScanner = null;
+    }
+}
+document.getElementById('qr-close').addEventListener('click', closeQrScan);
 
 // คีย์บอร์ดบนมือถือเปิด (ความสูงจอที่มองเห็นลดลงมาก) => ซ่อนแถบล่าง ไม่ให้ดันขึ้นมาบังช่องกรอก
 (function () {
