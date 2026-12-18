@@ -27,7 +27,7 @@ $BADGE = ['pending' => 'bg-amber-100 text-amber-800', 'received' => 'bg-sky-100 
     <meta name="robots" content="noindex, nofollow">
     <title><?php echo $d ? 'ติดตามงาน ' . $e($d['rp']) : 'ติดตามงานแจ้งซ่อม'; ?> - EasyPro</title>
     <link rel="icon" type="image/png" href="../es/logo-easypro-256.png">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="js/repair_chat.js?v=<?php echo (int)@filemtime(__DIR__ . '/js/repair_chat.js'); ?>"></script>
     <script>tailwind.config = { theme: { extend: { fontFamily: { prompt: ['Prompt', 'sans-serif'] }, colors: { 'easy-primary': '#006b9f' } } } };</script>

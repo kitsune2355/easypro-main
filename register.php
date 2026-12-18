@@ -44,7 +44,7 @@ $e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 </head>
 <body class="min-h-screen flex items-start sm:items-center justify-center p-4">
 <div id="boot"><img src="img/pwa/icon-192.png" alt=""><div class="spin"></div><div>กำลังโหลด...</div></div>
-<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <div id="app" class="w-full max-w-[440px]">
   <div class="bg-white rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,.4)] p-6 sm:p-8">
     <div class="flex items-center gap-4">

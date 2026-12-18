@@ -55,7 +55,7 @@ if ($u !== '') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>QR Login - แจ้งซ่อม EasyPro</title>
     
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <link rel='stylesheet' href='https://use.fontawesome.com/releases/v5.15.4/css/all.css'>
     <link rel="icon" type="image/png" href="../es/logo-easypro-256.png">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>

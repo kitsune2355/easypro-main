@@ -38,7 +38,7 @@ $qrImg = function ($size) use ($regUrl) {
   <title>QR สมัครสมาชิก<?php echo $agName !== '' ? ' — ' . $e($agName) : ''; ?></title>
   <link rel="icon" type="image/png" href="img/pwa/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
     body { font-family: 'Prompt', sans-serif; }
     .bg-page { background: linear-gradient(rgba(0,50,75,.86), rgba(0,25,40,.96)), url('../es/bg_easypro1.jpg') center/cover fixed; }

@@ -101,7 +101,7 @@ function pmr_signs($labels) { ?>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 <?php if ($attach): ?>
-<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <style type="text/tailwindcss">
     /* ใบงานที่แนบ: สไตล์เดียวกับ pm_worksheet_print.php (เฉพาะภายใน .ws) */
     .ws { font-family: Arial, "TH Sarabun New", Tahoma, sans-serif; }

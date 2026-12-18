@@ -13,11 +13,11 @@ $udChatOn = !empty($connect) && ur_chat_on($connect, $ag_id, (string)($_SESSION[
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Repair Requests - List</title>
 
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
   <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/lucide@1.94.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdn.jsdelivr.net/npm/ag-grid-enterprise/dist/ag-grid-enterprise.min.js"></script> 
   <!-- ✅ ต่อท้ายด้วย filemtime กันเบราว์เซอร์ cache ไฟล์ตัวเก่า (แก้ไฟล์เมื่อไหร่ URL เปลี่ยนเอง) -->

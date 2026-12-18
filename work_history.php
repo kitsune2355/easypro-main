@@ -15,13 +15,13 @@ include "config_ctrl/checksession.php";
       rel="stylesheet"
     />
     <link rel="stylesheet" href="css/style.css" />
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/lucide@1.94.0/dist/umd/lucide.min.js"></script>
     <script src="js/search-select.js?v=<?php echo @filemtime(__DIR__ . '/js/search-select.js'); ?>"></script>   <!-- เลือกช่าง: พิมพ์ค้นหาชื่อได้ -->
 
     <script>

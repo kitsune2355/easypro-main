@@ -26,7 +26,7 @@ if (!empty($_SESSION['login_error'])) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=no">
     <title>EasyPro - Building Management System</title>
     
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <link rel="stylesheet" href="css/style.css"> 
     <link rel='stylesheet' href='https://use.fontawesome.com/releases/v5.15.4/css/all.css'>
     <link rel="icon" type="image/png" href="../es/logo-easypro-256.png">

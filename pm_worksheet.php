@@ -18,7 +18,7 @@ $mode = isset($_GET['mode']) ? $_GET['mode'] : '';
         //  เปิดเป็น dialog (iframe ในหน้าวางแผน PM) => กรอบนอกถูกขยายตามขนาดตัวอักษรอยู่แล้ว ไม่ต้องขยายซ้ำ
         (function () { if (window.parent !== window) return; let z = 1; try { z = parseFloat(localStorage.getItem('easypro_font_scale')) || 1; } catch (e) {} if (z !== 1) document.documentElement.style.zoom = Math.min(1.5, Math.max(0.8, z)); })();
     </script>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -38,7 +38,7 @@ $mode = isset($_GET['mode']) ? $_GET['mode'] : '';
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
     <script src="js/pm_approve_sign.js"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/lucide@1.94.0/dist/umd/lucide.min.js"></script>
     <script src="js/img-carousel.js"></script>
     
     <style>

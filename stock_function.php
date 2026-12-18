@@ -8,8 +8,8 @@ $ag_id = (int)($sess_user_agency_es ?? 0); // ✅ กันว่างแล้
 <!-- =========================
      REQUIRED LIBRARIES
      ========================= -->
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://unpkg.com/lucide@latest"></script>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://unpkg.com/lucide@1.94.0/dist/umd/lucide.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <script>

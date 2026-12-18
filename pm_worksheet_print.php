@@ -59,7 +59,7 @@ $doc_no = $record['doc_no'] ?? '-';
     <title>PM Print - <?php echo h($doc_no); ?></title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     
     <style type="text/tailwindcss">
         @layer base {
