@@ -115,3 +115,67 @@ $pwaV = @filemtime(dirname(__DIR__) . '/sw.js');
         window.addEventListener('load', function () { navigator.serviceWorker.register(window.EASYPRO_SW).catch(function () {}); });
       }
     </script>
+    <script>
+      // iPhone/iPad เปิดจากไอคอนหน้าโฮม แต่แอปไม่เต็มจอ (แถบขาวบน-ล่าง): ไอคอนถูกติดตั้งด้วยการตั้งค่าเก่า
+      //  iOS จำแบบแถบสถานะไว้ตอนกด "เพิ่มไปยังหน้าจอโฮม" — เว็บเปลี่ยนให้ไม่ได้ ต้องลบไอคอนแล้วเพิ่มใหม่ => แนะนำผู้ใช้ทีละขั้น
+      //  ตรวจ: เต็มจอจริง => ระยะเว้นแถบสถานะ (safe-area-inset-top) ≥ 20px ตอนจอแนวตั้ง · เป็น 0 = ไม่เต็มจอ
+      //  เฉพาะหน้าหลัก (main / main2 — html.bn-mode) · "ภายหลัง" = ถามใหม่ใน 3 วัน · "ไม่ต้องแสดงอีก" = ไม่ถามอีก · เต็มจอแล้วล้างค่าที่จำไว้
+      (function () {
+        var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        var standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+        if (!ios || !standalone) return;
+        var KEY = 'easypro_reinstall_hint';
+        function insetTop() {
+          var d = document.createElement('div');
+          d.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top)';
+          document.body.appendChild(d);
+          var v = parseFloat(getComputedStyle(d).paddingTop) || 0;
+          d.remove();
+          return v;
+        }
+        function check() {
+          if (!document.documentElement.classList.contains('bn-mode') || window.innerWidth > window.innerHeight) return;
+          var saved = ''; try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
+          if (insetTop() >= 20) { if (saved) try { localStorage.removeItem(KEY); } catch (e) {} return; }   // เต็มจอแล้ว
+          if (saved === 'never' || (saved && Date.now() < +saved)) return;
+          show();
+        }
+        function show() {
+          if (document.getElementById('ep-reinstall')) return;
+          var link = location.href.replace(/[?#].*$/, '').replace(/[^\/]*$/, '') + 'install.php';
+          var w = document.createElement('div');
+          w.id = 'ep-reinstall';
+          w.innerHTML =
+            '<style>#ep-reinstall{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:flex-end;justify-content:center;background:rgba(2,6,23,.55);font-family:Prompt,Sarabun,sans-serif}' +
+            '#ep-reinstall .s{width:100%;max-width:480px;max-height:90%;overflow:auto;background:#fff;color:#1e293b;border-radius:20px 20px 0 0;padding:20px 20px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25)}' +
+            '#ep-reinstall h3{margin:0 0 6px;font-size:17px;color:#006b9f}#ep-reinstall p{margin:0 0 10px;font-size:14px;line-height:1.5;color:#475569}' +
+            '#ep-reinstall ol{list-style:decimal;margin:0 0 12px;padding-left:22px;font-size:14px;line-height:1.55}#ep-reinstall li{margin-bottom:6px}#ep-reinstall b{color:#0f172a}' +
+            '#ep-reinstall .lk{display:flex;gap:8px;margin-bottom:14px}#ep-reinstall .lk input{flex:1;min-width:0;height:40px;padding:0 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;color:#334155;background:#f8fafc}' +
+            '#ep-reinstall button{height:40px;padding:0 14px;border-radius:10px;border:0;font:inherit;font-size:14px;font-weight:600;cursor:pointer}' +
+            '#ep-reinstall .cp{background:#006b9f;color:#fff}#ep-reinstall .row{display:flex;gap:8px}#ep-reinstall .row button{flex:1;height:44px}' +
+            '#ep-reinstall .later{background:#006b9f;color:#fff}#ep-reinstall .never{background:#f1f5f9;color:#475569}</style>' +
+            '<div class="s" role="dialog" aria-modal="true" aria-labelledby="ep-ri-t">' +
+            '<h3 id="ep-ri-t">ทำให้แอปแสดงเต็มจอ</h3>' +
+            '<p>ไอคอน EasyPro บน iPhone เครื่องนี้ติดตั้งไว้ด้วยการตั้งค่าเดิม จึงมีแถบขาวด้านบนและด้านล่าง ติดตั้งไอคอนใหม่ครั้งเดียวก็หาย:</p>' +
+            '<ol><li>กด <b>คัดลอกลิงก์</b> ด้านล่าง</li>' +
+            '<li>ที่หน้าโฮม กดค้างที่ไอคอน EasyPro → <b>ลบแอป</b> → <b>ลบออกจากหน้าจอโฮม</b></li>' +
+            '<li>เปิด <b>Safari</b> วางลิงก์ แล้วกดปุ่ม <b>แชร์</b> → <b>เพิ่มไปยังหน้าจอโฮม</b></li>' +
+            '<li>เปิดแอปจากไอคอนใหม่ แล้วเข้าสู่ระบบอีกครั้ง</li></ol>' +
+            '<div class="lk"><input type="text" readonly aria-label="ลิงก์ติดตั้งแอป"><button type="button" class="cp">คัดลอกลิงก์</button></div>' +
+            '<div class="row"><button type="button" class="never">ไม่ต้องแสดงอีก</button><button type="button" class="later">ภายหลัง</button></div></div>';
+          var inp = w.querySelector('input'); inp.value = link;
+          function close(v) { try { localStorage.setItem(KEY, v); } catch (e) {} w.remove(); }
+          w.querySelector('.later').onclick = function () { close(String(Date.now() + 3 * 86400000)); };
+          w.querySelector('.never').onclick = function () { close('never'); };
+          w.querySelector('.cp').onclick = function () {
+            var b = this, done = function () { b.textContent = 'คัดลอกแล้ว ✓'; };
+            inp.select(); inp.setSelectionRange(0, 9999);
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () { try { document.execCommand('copy'); done(); } catch (e) {} });
+            else { try { document.execCommand('copy'); done(); } catch (e) {} }
+          };
+          document.body.appendChild(w);
+        }
+        // รอหน้าวาดเสร็จ (ค่า safe-area พร้อม) แล้วค่อยตรวจ
+        window.addEventListener('load', function () { setTimeout(check, 1500); });
+      })();
+    </script>
