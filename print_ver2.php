@@ -147,6 +147,34 @@ if ($num_rows >= 1) {
 } else {
     $text      = 'รายละเอียดแจ้งซ่อม';
 }
+
+// ----------------------
+//  ผลประเมินความพึงพอใจ (tb_repair_evaluation) — รอบล่าสุดที่ประเมินแล้ว => ติ๊กช่อง Conclusion
+//  คะแนน 5 ดีมาก · 4 ดี · 3 ปานกลาง · 2 พอใช้ · 1 ควรปรับปรุง (เหมือนแบบประเมิน) · ยังไม่ประเมิน => ไม่ติ๊ก
+// ----------------------
+$evScore = 0; $evAt = ''; $evComment = ''; $evRound = 0;
+if (!empty($rs['id'])) {
+    $stE = mysqli_prepare($connect, "SELECT score, comment, submitted_at, round_no FROM tb_repair_evaluation
+        WHERE rp_id = ? AND ag_id = ? AND status = 'completed' AND score IS NOT NULL ORDER BY id DESC LIMIT 1");
+    if ($stE) {
+        $evRp = (int)$rs['id']; $evAg = (string)$rs['ag_id'];
+        mysqli_stmt_bind_param($stE, 'is', $evRp, $evAg);
+        if (mysqli_stmt_execute($stE)) {
+            $resE = mysqli_stmt_get_result($stE);
+            if ($resE && ($rowE = mysqli_fetch_assoc($resE))) {
+                $evScore = (int)$rowE['score']; $evAt = (string)$rowE['submitted_at'];
+                $evComment = trim((string)$rowE['comment']); $evRound = (int)$rowE['round_no'];
+            }
+        }
+        mysqli_stmt_close($stE);
+    }
+}
+$jobDone = isset($rs['status']) && in_array($rs['status'], array('completed', 'feedback'), true);   // เสร็จสมบูรณ์
+$jobFollow = isset($rs['status']) && in_array($rs['status'], array('pending', 'inprogress'), true); // ต้องดำเนินการต่อ
+// ช่องติ๊ก (พิมพ์อย่างเดียว กดเปลี่ยนไม่ได้)
+function pv2_box($on, $label) {
+    return '<input class="inputtr" type="checkbox" onclick="return false"' . ($on ? ' checked="checked"' : '') . ' /> ' . $label;
+}
 ?> 
 
 <link rel="stylesheet" href="fonts/thsarabunnew.css" />
@@ -389,7 +417,7 @@ if ($num_rows >= 1) {
         </table>
       </td>
 
-      <td width="11%">
+      <td width="11%" rowspan="4" valign="middle">
         <span class="style7">
           <style>
             .inputtr {
@@ -397,37 +425,30 @@ if ($num_rows >= 1) {
               height: 10px;
             }
           </style>
-          <input class="inputtr" type="checkbox" name="cb22" id="cb2" value="4" <?php if($rs['cb']=='3'){?>checked="checked"<?php } ?> required="required"/> ดีมาก
+          <?php /* ผลประเมิน 5 ระดับ (ตรงกับแบบประเมินของระบบ) ในช่องเดียว สูง 4 แถว */ ?>
+          <?php foreach (array(5 => 'ดีมาก', 4 => 'ดี', 3 => 'ปานกลาง', 2 => 'พอใช้', 1 => 'ควรปรับปรุง') as $evS => $evL) { ?>
+          <div style="white-space:nowrap;"><?php echo pv2_box($evScore === $evS, $evL); ?></div>
+          <?php } ?>
         </span>
       </td>
       <td width="12%" rowspan="2">
         <div align="center"><span class="style7">
-          <input class="inputtr" type="checkbox" name="cb243" id="cb242" value="4" <?php if($rs['cb']=='3'){?>checked="checked"<?php } ?> required="required"/> Completed  เสร็จสมบูรณ์
+          <?php echo pv2_box($jobDone, 'Completed  เสร็จสมบูรณ์'); ?>
         </span></div>
       </td>
     </tr>
+    <tr></tr>
     <tr>
-      <td width="11%"><span class="style7">
-        <input class="inputtr" type="checkbox" name="cb23" id="cb22" value="4" <?php if($rs['cb']=='3'){?>checked="checked"<?php } ?> required="required"/> ดี
-      </span></td>
-    </tr>
-    <tr>
-      <td width="11%"><span class="style7">
-        <input class="inputtr" type="checkbox" name="cb24" id="cb23" value="4" <?php if($rs['cb']=='3'){?>checked="checked"<?php } ?> required="required"/> พอใช้
-      </span></td>
       <td width="12%" rowspan="2">
         <div align="center"><span class="style7">
-          <input class="inputtr" type="checkbox" name="cb244" id="cb243" value="4" <?php if($rs['cb']=='3'){?>checked="checked"<?php } ?> required="required"/> To Follow Up  ต้องดำเนินการต่อ
+          <?php echo pv2_box($jobFollow, 'To Follow Up  ต้องดำเนินการต่อ'); ?>
         </span></div>
       </td>
     </tr>
+    <tr></tr>
     <tr>
-      <td width="11%"><span class="style7">
-        <input class="inputtr" type="checkbox" name="cb242" id="cb24" value="4" <?php if($rs['cb']=='3'){?>checked="checked"<?php } ?> required="required"/> ปรับปรุง
-      </span></td>
-    </tr>
-    <tr>
-      <td colspan="2" rowspan="2"><span class="style7">Date : </span></td>
+      <td colspan="2" rowspan="2" valign="top"><span class="style7">Date : <?php echo $evScore ? thDate($evAt) . ($evRound > 1 ? ' (ประเมินครั้งที่ ' . $evRound . ')' : '') : ''; ?>
+        <?php if ($evComment !== '') { ?><br />ความเห็น : <?php echo htmlspecialchars($evComment, ENT_QUOTES, 'UTF-8'); ?><?php } ?></span></td>
     </tr>
     <tr>
       <td colspan="4"><div align="center" class="style7">Grand Total </div></td>
