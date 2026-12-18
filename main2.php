@@ -82,7 +82,7 @@ $rolePerms = array();
             window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { if (saved() !== 1) window.applyFontScale(saved()); }, 150); });
         })();
     </script>
-    <link rel="icon" type="image/png" href="logo-easypro-256.png">
+    <link rel="icon" type="image/png" href="logo-easypro-256.png?v=<?php echo (int)@filemtime(__DIR__ . '/logo-easypro-256.png'); ?>">
     <!-- <link rel="icon" type="image/png" href="../es/Pro_EP1.jpg"> -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.0.1/dist/driver.css"/>
     <script src="https://cdn.jsdelivr.net/npm/driver.js@1.0.1/dist/driver.js.iife.js"></script>
