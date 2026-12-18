@@ -62,7 +62,7 @@ $rolePerms = ur_perms($connect, (int)$sess_user_agency, (string)$_SESSION['sess_
             window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { if (saved() !== 1) window.applyFontScale(saved()); }, 150); });
         })();
     </script>
-    <link rel="icon" type="image/png" href="../es/logo - easypro2.png">
+    <link rel="icon" type="image/png" href="../es/logo-easypro-256.png">
     <!-- <link rel="icon" type="image/png" href="../es/Pro_EP1.jpg"> -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.0.1/dist/driver.css"/>
     <script src="https://cdn.jsdelivr.net/npm/driver.js@1.0.1/dist/driver.js.iife.js"></script>
@@ -96,7 +96,7 @@ $rolePerms = ur_perms($connect, (int)$sess_user_agency, (string)$_SESSION['sess_
         }
         .bg-overlay {
             background: linear-gradient(rgba(0, 74, 111, 0.6), rgba(0, 42, 63, 0.7)), 
-                        url('../es/bg_easypro1.png');
+                        url('../es/bg_easypro1.jpg');
             background-size: cover;
             background-position: center;
         }
@@ -376,7 +376,7 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
     <div class="px-4 py-3 flex items-center gap-3 border-b border-white/10 cursor-pointer">
         <div class="bg-white rounded-lg flex items-center justify-center shadow-md overflow-hidden w-10 h-10 shrink-0" onClick="window.location.href='main.php'">
             <!-- <img src="../es/Pro_EP1.jpg" alt="logo" class="w-full h-full object-contain" /> -->
-             <img src="../es/logo - easypro2.png" alt="logo" class="w-full h-full object-contain" />
+             <img src="../es/logo-easypro-256.png" alt="logo" class="w-full h-full object-contain" />
         </div>
         <span id="logo-text" class="sidebar-text font-bold text-lg tracking-tight whitespace-nowrap overflow-hidden transition-all duration-300" onClick="window.location.href='main.php'">
             EasyPro
@@ -1547,7 +1547,7 @@ async function fetchNotifications(isAppend = false) {
                         if ((typeof isFirstLoad !== 'undefined' && !isFirstLoad) || isToday) {
                             const osNotif = new Notification(item.title_plain, {
                                 body: item.body_plain || item.detail,
-                                icon: "../es/logo - easypro2.png", 
+                                icon: "../es/logo-easypro-256.png", 
                                 requireInteraction: false 
                             });
                             

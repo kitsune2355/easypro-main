@@ -57,7 +57,7 @@ if ($u !== '') {
     
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel='stylesheet' href='https://use.fontawesome.com/releases/v5.15.4/css/all.css'>
-    <link rel="icon" type="image/png" href="../es/logo - easypro2.png">
+    <link rel="icon" type="image/png" href="../es/logo-easypro-256.png">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
@@ -81,7 +81,7 @@ if ($u !== '') {
 
     <div class="fixed inset-0 z-0" style="
         background: linear-gradient(rgba(0, 50, 75, 0.85), rgba(0, 25, 40, 0.95)), 
-                    url('../es/bg_easypro1.png');
+                    url('../es/bg_easypro1.jpg');
         background-size: cover;
         background-position: center;
         background-attachment: fixed;
@@ -138,7 +138,7 @@ if ($u !== '') {
                                  class="rounded-xl shadow-sm mix-blend-multiply w-full h-full">
                             <!-- โลโก้ตรงกลาง QR Code -->
                             <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white rounded-full p-1.5 shadow-md flex items-center justify-center">
-                                <img src="../es/logo - easypro2.png" 
+                                <img src="../es/logo-easypro-256.png" 
                                      alt="Logo" 
                                      onerror="this.parentElement.style.display='none';"
                                      class="w-10 h-10 object-contain rounded-full">

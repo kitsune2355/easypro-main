@@ -20,7 +20,7 @@ $isQr = !empty($_SESSION['is_qr_user']);
   <title>ติดตั้งแอป EasyPro</title>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    body { font-family: 'Prompt', sans-serif; background: linear-gradient(rgba(0,50,75,.88), rgba(0,25,40,.96)), url('../es/bg_easypro1.png') center/cover fixed; }
+    body { font-family: 'Prompt', sans-serif; background: linear-gradient(rgba(0,50,75,.88), rgba(0,25,40,.96)), url('../es/bg_easypro1.jpg') center/cover fixed; }
     .step { display: flex; gap: 12px; align-items: flex-start; }
     .step b.n { flex-shrink: 0; width: 26px; height: 26px; border-radius: 9999px; background: #006B9F; color: #fff; font-size: 13px; display: flex; align-items: center; justify-content: center; }
     .ic { display: inline-flex; vertical-align: -3px; width: 18px; height: 18px; color: #0284c7; }

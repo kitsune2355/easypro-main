@@ -41,7 +41,7 @@ $qrImg = function ($size) use ($regUrl) {
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { font-family: 'Prompt', sans-serif; }
-    .bg-page { background: linear-gradient(rgba(0,50,75,.86), rgba(0,25,40,.96)), url('../es/bg_easypro1.png') center/cover fixed; }
+    .bg-page { background: linear-gradient(rgba(0,50,75,.86), rgba(0,25,40,.96)), url('../es/bg_easypro1.jpg') center/cover fixed; }
     .dots { background-image: radial-gradient(#fff 1px, transparent 1px); background-size: 32px 32px; opacity: .08; }
     .qr-frame { background: conic-gradient(from 210deg, #0ea5e9, #006b9f, #7c3aed, #0ea5e9); }
     /* พิมพ์: พื้นขาว ป้ายเต็มหน้า A4 ไม่มีปุ่ม */

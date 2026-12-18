@@ -12,7 +12,7 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // เน
   <title>EasyPro - Management Portal</title>
 
   <!-- 1. Assets & Libraries -->
-  <link rel="icon" type="image/png" href="../es/logo - easypro2.png">
+  <link rel="icon" type="image/png" href="../es/logo-easypro-256.png">
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
