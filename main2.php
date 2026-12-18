@@ -54,7 +54,7 @@ $rolePerms = array();
         })();
     </script>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><!-- viewport-fit=cover ตั้งแต่แรก: iPhone วาดหน้าเต็มจอใต้แถบสถานะ/ขีดปุ่มโฮม (ตั้งทีหลังด้วย JS บางรุ่นไม่รับ => ขอบขาวบน-ล่าง) -->
     <script>/* iPhone/iPad: ไม่ซูมเองเวลาแตะช่องกรอก (หน้าใน iframe ซูมที่หน้านี้) · ยังถ่างนิ้วซูมได้ */(function(){var ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);var m=document.querySelector('meta[name="viewport"]');if(ios&&m&&!/maximum-scale/.test(m.content))m.content+=", maximum-scale=1";})();</script>
     <title>EasyPro</title>
     <script>

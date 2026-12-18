@@ -25,6 +25,8 @@ $pwaV = @filemtime(dirname(__DIR__) . '/sw.js');
       /* หน้าโครงที่มีแถบเมนูล่าง (main / main2): สูงเท่าพื้นที่ที่มองเห็นจริง — --app-h = innerHeight (สำรองให้เบราว์เซอร์ที่ไม่รู้จัก 100dvh:
          iOS ก่อน 15.4 / Chrome Android ก่อน 108 ใช้ 100vh ที่รวมแถบเครื่องมือ ทำให้แถบล่างโดนบังหรือไม่ชิดขอบล่าง) */
       @media (max-width: 1024px) {
+        /* พื้นหลังนอกตัวแอป (แถบสถานะ / ขีดปุ่มโฮม / ช่วงที่แถบเครื่องมือ Safari ยืดหด) เป็นสีน้ำเงินเข้มเดียวกับพื้นหลังแอป ไม่เป็นแถบขาว */
+        html.bn-mode { background-color: #002a3f; }
         html.bn-mode body, html.bn-mode main, html.bn-mode #sidebar { height: var(--app-h, 100dvh) !important; min-height: 0 !important; }
         /* คีย์บอร์ดเปิด (html.kb-open): ทั้งแอปย่อลงเหลือเท่าพื้นที่เหนือคีย์บอร์ด (--app-h = visualViewport.height)
            ซ่อนหัวหน้าจอ ให้รายการข้อความ (เช่น แชท) เหลือที่มากที่สุดและยังเลื่อนดูข้อความก่อนหน้าได้
