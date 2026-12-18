@@ -26,13 +26,13 @@ $BADGE = ['pending' => 'bg-amber-100 text-amber-800', 'received' => 'bg-sky-100 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
     <title><?php echo $d ? 'ติดตามงาน ' . $e($d['rp']) : 'ติดตามงานแจ้งซ่อม'; ?> - EasyPro</title>
-    <link rel="icon" type="image/png" href="../es/logo-easypro-256.png">
+    <link rel="icon" type="image/png" href="logo-easypro-256.png">
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="js/repair_chat.js?v=<?php echo (int)@filemtime(__DIR__ . '/js/repair_chat.js'); ?>"></script>
     <script>tailwind.config = { theme: { extend: { fontFamily: { prompt: ['Prompt', 'sans-serif'] }, colors: { 'easy-primary': '#006b9f' } } } };</script>
     <style>
-        body { background: linear-gradient(rgba(0,50,75,.88), rgba(0,25,40,.96)), url('../es/bg_easypro1.jpg') center/cover fixed; }
+        body { background: linear-gradient(rgba(0,50,75,.88), rgba(0,25,40,.96)), url('bg_easypro1.jpg') center/cover fixed; }
         .tl-dot { width: 14px; height: 14px; border-radius: 9999px; flex-shrink: 0; margin-top: 4px; }
         .tl-done { background: #10b981; } .tl-current { background: #0ea5e9; box-shadow: 0 0 0 4px rgba(14,165,233,.2); }
         .tl-todo { background: #e2e8f0; } .tl-cancel { background: #f43f5e; }
