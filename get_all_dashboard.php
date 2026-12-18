@@ -10,7 +10,7 @@ date_default_timezone_set('Asia/Bangkok');
 
 function json_exit($connect, $arr) {
     if ($connect) { $connect->close(); }
-    echo json_encode($arr, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+    echo json_encode($arr, JSON_UNESCAPED_UNICODE);
     exit();
 }
 
