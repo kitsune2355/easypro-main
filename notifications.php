@@ -11,7 +11,7 @@ include "config_ctrl/checksession.php";
     <title>การแจ้งเตือนทั้งหมด</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=chevron_left,chevron_right,close,corporate_fare,done_all,expand_more,install_mobile,lock_reset,logout,menu,notifications,notifications_active,notifications_off,person,visibility&display=block" />
     <script>
         tailwind.config = {
             theme: {
