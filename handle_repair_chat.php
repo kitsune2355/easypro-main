@@ -72,7 +72,7 @@ if ($token !== '') $rpId = (int)rt_rp_id($connect, $token);
 else $rpId = (int)($P['id'] ?? 0);
 if ($rpId <= 0) rc_fail('ไม่พบใบงาน', 404);
 
-$rows = tk_rows($connect, "SELECT id, ag_id, rp_format, name, created_by, status, completed_date, completed_time, updated_at, created_at
+$rows = tk_rows($connect, "SELECT id, ag_id, rp_format, name, phone, created_by, status, completed_date, completed_time, updated_at, created_at
     FROM repair_requests WHERE id = ?", 'i', [$rpId]);
 $rp = $rows ? $rows[0] : null;
 if (!$rp) rc_fail('ไม่พบใบงาน', 404);
@@ -132,6 +132,7 @@ if ($action === 'list') {
         'closed' => $win['closed_at'] !== null,
         'rp_format' => $rp['rp_format'],
         'reporter' => $rp['name'],
+        'reporter_phone' => $as === 'staff' ? trim((string)$rp['phone']) : null,   // ปุ่มโทรหาผู้แจ้ง (เฉพาะฝั่งเจ้าหน้าที่)
         // สถานะส่งแล้ว/อ่านแล้ว ของข้อความฝั่งเดียวกับคนที่เปิดดู (อัปเดตทุกครั้งที่ดึง)
         'receipts' => (object)rc_receipts($connect, $rpId, $as, (string)$rp['name']),
     ]);

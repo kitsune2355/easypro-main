@@ -170,6 +170,7 @@ $isRep = $chatAs === 'reporter';
           <div class="flex items-center gap-2"><b class="truncate" id="d-rp">${esc(it.rp)}</b><span id="d-pill">${it.status ? pill(it.status, it.label) : ''}</span></div>
           <div class="text-xs text-slate-500 truncate" id="d-sub">${esc(it.name ? 'ผู้แจ้ง ' + it.name : '')}${it.problem ? ' · ' + esc(it.problem) : ''}</div>
         </div>
+        <a id="d-call" href="#" class="hidden flex-none h-9 px-3 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white text-sm font-semibold inline-flex items-center gap-1.5 transition-colors" aria-label="โทรหาผู้แจ้ง"><i data-lucide="phone" class="w-4 h-4"></i><span class="hidden sm:inline">โทร</span></a>
         <button type="button" id="open-job" class="flex-none h-9 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5" title="<?php echo $isRep ? 'ดูรายละเอียดงานในหน้าติดตามงานแจ้งซ่อม' : 'เปิดใบงานในหน้าข้อมูลแจ้งซ่อม'; ?>"><i data-lucide="file-text" class="w-4 h-4"></i><span class="hidden sm:inline"><?php echo $isRep ? 'ดูงาน' : 'เปิดใบงาน'; ?></span></button>
       </div>
       <div id="chat-box" class="flex-1 min-h-0 flex flex-col p-3 sm:p-4 max-w-3xl w-full mx-auto"></div>`;
@@ -180,6 +181,9 @@ $isRep = $chatAs === 'reporter';
       // ข้อมูลหัวแชท (งานที่ยังไม่อยู่ในรายการ เช่น เปิดจากแจ้งเตือน) + ข้อความถูกอ่านแล้ว => อัปเดตตัวเลข
       onLoad: j => {
         if (!$('d-rp').textContent && j.rp_format) fillHead({ rp: j.rp_format, name: j.reporter });
+        // โทรหาผู้แจ้ง (API ส่งเบอร์เฉพาะฝั่งเจ้าหน้าที่)
+        const tel = String(j.reporter_phone || '').replace(/[^\d+]/g, ''), call = $('d-call');
+        if (call && tel.length >= 3) { call.classList.remove('hidden'); call.href = 'tel:' + tel; call.title = 'โทรหาผู้แจ้ง ' + j.reporter_phone; }
         const li = items.find(x => x.id === id);
         if (li && li.unread) { counts.unread = Math.max(0, counts.unread - 1); li.unread = 0; renderFilter(); renderList(); }
         badge();

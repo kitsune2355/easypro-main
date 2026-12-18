@@ -97,8 +97,12 @@
 #chat_dock .cd-tab.on .cd-tx:hover{background:rgba(255,255,255,.2)}
 #chat_dock .cd-all{flex:none;font-size:12px;font-weight:600;color:#0369a1;padding:0 6px;height:28px;display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 #chat_dock .cd-all:hover{text-decoration:underline}
-#chat_dock .cd-foot{flex:none;display:flex;justify-content:flex-end;padding:0 12px 6px;background:#f8fafc}
-#chat_dock.multi .cd-foot{display:none}
+#chat_dock .cd-foot{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0 12px 6px;background:#f8fafc}
+#chat_dock.multi .cd-foot:not(.tel){display:none}
+#chat_dock.multi .cd-foot .cd-all{display:none}
+#chat_dock .cd-call{margin-right:auto;min-width:0;height:28px;padding:0 10px 0 8px;border-radius:999px;background:#ecfdf5;color:#047857;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s}
+#chat_dock .cd-call:hover{background:#10b981;color:#fff}
+#chat_dock .cd-call[hidden]{display:none}
 html.fs-scaled #chat_dock > *{zoom:var(--fs)}
 @media (min-width:768px){
   #chat_dock{border:1px solid #e2e8f0;border-bottom:0;border-radius:14px 14px 0 0;box-shadow:0 10px 40px rgba(15,23,42,.30)}
@@ -139,7 +143,7 @@ html.fs-scaled #chat_dock > *{zoom:var(--fs)}
         <button type="button" class="cd-all" data-a="all">แชททั้งหมด <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i></button>
       </div>
       <div class="cd-body flex-1 min-h-0 flex flex-col p-3 pb-1 bg-slate-50"></div>
-      <div class="cd-foot"><button type="button" class="cd-all" data-a="all">แชททั้งหมด <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i></button></div>`;
+      <div class="cd-foot"><a class="cd-call" hidden href="#" aria-label="โทรหาผู้แจ้ง"><i data-lucide="phone" class="w-3.5 h-3.5 shrink-0"></i><span class="truncate"></span></a><button type="button" class="cd-all" data-a="all">แชททั้งหมด <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i></button></div>`;
     document.body.appendChild(el);
     box = el.querySelector('.cd-body');
     // แท็บเกินความกว้าง: ลูกศร ‹ › · ล้อเมาส์ (ขึ้น-ลง => ซ้าย-ขวา) · ปัดนิ้ว (มือถือ/ทัชแพดเลื่อนได้อยู่แล้ว)
@@ -270,12 +274,19 @@ html.fs-scaled #chat_dock > *{zoom:var(--fs)}
     el.querySelector('.cd-title').textContent = c && c.rp_format ? c.rp_format : 'แชท';
     el.querySelector('.cd-sub').textContent = c ? (c.name ? 'ผู้แจ้ง ' + c.name : 'แชทกับผู้แจ้ง') : '';
     el.querySelector('.cd-job').style.display = !c || showingJob() ? 'none' : '';
+    // โทรหาผู้แจ้ง: เบอร์จาก API แชท (โหลดแล้วจำไว้ในแท็บ)
+    const tel = c && c.tel ? String(c.tel).replace(/[^\d+]/g, '') : '', call = el.querySelector('.cd-call');
+    call.hidden = tel.length < 3; call.href = tel.length >= 3 ? 'tel:' + tel : '#';
+    call.title = 'โทรหาผู้แจ้ง ' + (c && c.tel ? c.tel : '');
+    call.querySelector('span').textContent = 'โทรหาผู้แจ้ง ' + (c && c.tel ? c.tel : '');
+    el.querySelector('.cd-foot').classList.toggle('tel', tel.length >= 3);
     layout();
     const h = host(); if (h && h.onSync) { try { h.onSync(); } catch (e) {} }
   }
   function mount() {
     const c = cur(); if (chat || !c) return;
-    chat = RepairChat.mount(box, { id: c.id, as: 'staff', onLoad: () => {
+    chat = RepairChat.mount(box, { id: c.id, as: 'staff', onLoad: j => {
+      if (j && j.reporter_phone != null && c.tel !== j.reporter_phone) { c.tel = j.reporter_phone; sync(); }
       try { const rb = window.refreshChatBadge || (window.parent !== window && window.parent.refreshChatBadge); if (rb) rb(); } catch (e) {}
     } });
   }

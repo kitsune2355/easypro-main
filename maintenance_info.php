@@ -446,6 +446,16 @@ $udChatOn = !empty($connect) && ur_chat_on($connect, $ag_id, (string)($_SESSION[
 
     const safeIcons = () => window.lucide?.createIcons?.();
 
+    // ปุ่ม "โทร" ข้างเบอร์ผู้แจ้งในหน้ารายละเอียด — ตามเบอร์ในช่อง (แก้เบอร์แล้วลิงก์เปลี่ยนตาม)
+    function edCallSync() {
+      const inp = document.getElementById('ed_phone'), a = document.getElementById('ed_call');
+      if (!inp || !a) return;
+      const tel = String(inp.value || '').replace(/[^\d+]/g, '');
+      a.classList.toggle('hidden', tel.length < 3);
+      a.href = tel.length >= 3 ? 'tel:' + tel : '#';
+      a.title = 'โทรหาผู้แจ้ง ' + String(inp.value || '').trim();
+    }
+
     const escapeHtml = (s) => (s ?? '').toString()
       .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
       .replaceAll('"','&quot;').replaceAll("'","&#039;");
@@ -1488,11 +1498,12 @@ const uiColumns = [
         filter: 'agTextColumnFilter',
         cellRenderer: (p) => {
           const name = p.data?.name || '-';
-          const phone = p.data?.phone || '-';
+          const phone = String(p.data?.phone || '').trim() || '-';
+          const tel = phone.replace(/[^\d+]/g, '');   // ลิงก์โทรออก (ตัดขีด/ช่องว่าง)
           return `
             <div class="leading-tight py-2">
               <div class="font-bold text-slate-800">${escapeHtml(name)}</div>
-              <div class="text-[11px] text-slate-400 font-semibold">ติดต่อ ${escapeHtml(phone)}</div>
+              <div class="text-[11px] text-slate-400 font-semibold flex items-center gap-1 min-w-0"><span class="truncate">ติดต่อ ${escapeHtml(phone)}</span>${tel.length >= 3 ? `<a href="tel:${escapeHtml(tel)}" title="โทรหาผู้แจ้ง ${escapeHtml(phone)}" aria-label="โทรหาผู้แจ้ง" class="flex-none w-5 h-5 rounded-md bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white inline-flex items-center justify-center transition-colors"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>` : ''}</div>
             </div>
           `;
         }
@@ -2363,7 +2374,7 @@ let CL = { keepUrls: [], newFiles: [] };
 		  setVal('ed_report_date', row?.report_date);
 		  setVal('ed_report_time', row?.report_time);
 		  setVal('ed_name', row?.name);
-		  setVal('ed_phone', row?.phone);
+		  setVal('ed_phone', row?.phone); edCallSync();
 		
 		  // ✅ ต้อง set building ก่อน (AssetSelector ใช้ building)
 		  setVal('ed_building', row?.building_id || row?.area_id || row?.building || '');
@@ -4564,9 +4575,15 @@ const MobileList = (() => {
                   <input type="text" id="ed_name"
                     class="w-full text-sm font-bold text-slate-700 bg-transparent border-none p-0 focus:ring-0 placeholder-slate-300"
                     placeholder="ระบุชื่อผู้แจ้ง">
-                  <input type="text" id="ed_phone"
-                    class="w-full text-xs text-slate-400 bg-transparent border-none p-0 focus:ring-0 placeholder-slate-300"
-                    placeholder="เบอร์โทรศัพท์">
+                  <div class="flex items-center gap-1.5">
+                    <input type="text" id="ed_phone" oninput="edCallSync()"
+                      class="min-w-0 flex-1 text-xs text-slate-400 bg-transparent border-none p-0 focus:ring-0 placeholder-slate-300"
+                      placeholder="เบอร์โทรศัพท์">
+                    <!-- โทรหาผู้แจ้ง (ซ่อนเมื่อไม่มีเบอร์) -->
+                    <a id="ed_call" href="#" title="โทรหาผู้แจ้ง" aria-label="โทรหาผู้แจ้ง"
+                      class="hidden flex-none h-6 px-2 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-500 hover:text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors">
+                      <i data-lucide="phone" class="w-3 h-3"></i>โทร</a>
+                  </div>
                 </div>
               </div>
             </div>
