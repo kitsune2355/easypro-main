@@ -31,6 +31,7 @@ include_once __DIR__ . '/config_ctrl/connect.php';
 require_once __DIR__ . '/config_ctrl/repair_track.php';
 require_once __DIR__ . '/config_ctrl/user_roles.php';    // ur_chat_on (เปิด/ปิดแชทต่อหน่วยงาน ต่อระดับ — agency.php)
 require_once __DIR__ . '/config_ctrl/repair_chat.php';   // ตาราง + rc_window / rc_thtime (ใช้ร่วมกับ handle_chat_inbox.php)
+require_once __DIR__ . '/config_ctrl/repair_eval_request.php';   // ช่างขอให้ผู้แจ้งประเมิน (ปุ่มในกล่องแชท / ข้อความทวงที่มีปุ่มประเมิน)
 if (empty($connect)) rc_fail('เชื่อมต่อฐานข้อมูลไม่ได้', 500);
 mysqli_set_charset($connect, 'utf8mb4');
 
@@ -72,7 +73,7 @@ if ($token !== '') $rpId = (int)rt_rp_id($connect, $token);
 else $rpId = (int)($P['id'] ?? 0);
 if ($rpId <= 0) rc_fail('ไม่พบใบงาน', 404);
 
-$rows = tk_rows($connect, "SELECT id, ag_id, rp_format, name, phone, created_by, status, completed_date, completed_time, updated_at, created_at
+$rows = tk_rows($connect, "SELECT id, ag_id, rp_format, name, phone, created_by, status, has_feedback, completed_date, completed_time, updated_at, created_at
     FROM repair_requests WHERE id = ?", 'i', [$rpId]);
 $rp = $rows ? $rows[0] : null;
 if (!$rp) rc_fail('ไม่พบใบงาน', 404);
@@ -105,6 +106,7 @@ if ($action === 'list') {
     }
     $out = [];
     $last = 0;
+    $evWait = er_waiting($connect, $rp);
     foreach ($msgs as $m) {
         $last = max($last, (int)$m['id']);
         $out[] = [
@@ -118,6 +120,8 @@ if ($action === 'list') {
             'time' => rc_thtime($m['created_at']),
             // รหัสจากเครื่องที่ส่ง (เฉพาะฝั่งเดียวกัน) — ให้เครื่องที่ค้าง "ส่งไม่สำเร็จ" รู้ว่าจริงๆ ส่งถึงแล้ว
             'ck' => ($m['sender_type'] === $as && $m['client_key'] !== null) ? $m['client_key'] : null,
+            // ข้อความทวงประเมินจากช่าง (handle_repair_eval_request.php) => ฝั่งผู้แจ้งมีปุ่ม "ประเมินงานนี้"
+            'kind' => ($m['sender_type'] === 'staff' && strpos((string)$m['client_key'], ER_CK_PREFIX) === 0) ? 'eval' : null,
         ];
     }
     // Super Admin เปิดดู (ตรวจระบบ) => นับว่าอ่านเฉพาะตัวเอง (ตัวเลขของตัวเองหาย) — ไม่นับเป็นอ่านของทีม/ไม่ขึ้นใน อ่านแล้ว N
@@ -135,6 +139,9 @@ if ($action === 'list') {
         'reporter_phone' => $as === 'staff' ? trim((string)$rp['phone']) : null,   // ปุ่มโทรหาผู้แจ้ง (เฉพาะฝั่งเจ้าหน้าที่)
         // สถานะส่งแล้ว/อ่านแล้ว ของข้อความฝั่งเดียวกับคนที่เปิดดู (อัปเดตทุกครั้งที่ดึง)
         'receipts' => (object)rc_receipts($connect, $rpId, $as, (string)$rp['name']),
+        // รอผู้แจ้งประเมิน (ซ่อมเสร็จ ยังไม่ประเมิน) — ผู้แจ้ง: ปุ่มประเมินใต้ข้อความทวง · เจ้าหน้าที่: ปุ่ม "ขอให้ประเมิน" + ทวงแล้วกี่ครั้ง
+        'eval_wait' => $evWait,
+        'evalreq' => ($as === 'staff' && $evWait) ? er_state_out(er_state($connect, $rpId)) : null,
     ]);
 }
 

@@ -941,11 +941,17 @@ iframe.onload = function() {
     loader.classList.add('hidden');
 };
 
-window.onload = function() {
+// #หน้า?query (เช่น แจ้งเตือน "มีหลายงานรอประเมิน" => #my_repairs.php?status=completed) => เปิดหน้าใน iframe พร้อม query
+function navigateFromHash() {
     const hash = window.location.hash.replace('#', '');
+    const q = hash.indexOf('?');
     const defaultHref = menuItems.length ? menuItems[0].href : '';
-    navigate(hash || defaultHref);
-};
+    if (q > 0) navigate(hash.slice(0, q), hash.slice(q));
+    else navigate(hash || defaultHref);
+}
+window.onload = navigateFromHash;
+// แอปเปิดค้างอยู่แล้วกดแจ้งเตือน (service worker เปลี่ยนแค่ #) => เปิดหน้านั้นด้วย · navigate() ตั้ง # เดิมซ้ำไม่โหลดใหม่
+window.addEventListener('hashchange', function () { if (window.location.hash.indexOf('?') > 0) navigateFromHash(); });
 
 const agencyTrigger = document.getElementById('agency-selector-trigger');
 const isSuperAdmin = <?php echo (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] == 'super_admin' || $_SESSION['sess_user_level_es_check'] == '1')) ? 'true' : 'false'; ?>;

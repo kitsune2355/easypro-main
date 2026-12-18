@@ -92,7 +92,9 @@ include "config_ctrl/checksession.php";
   const wide = () => matchMedia('(min-width: 1024px)').matches;
   const pill = (k, l) => { const c = ST[k] || ['#f1f5f9', '#475569']; return `<span class="pill" style="background:${c[0]};color:${c[1]}">${esc(l)}</span>`; };
 
-  let f = { status: 'all', q: '' }, counts = { all: 0, open: 0, completed: 0, cancel: 0 };
+  // ?status=completed (แจ้งเตือน มีหลายงานรอประเมิน) => เปิดที่แท็บนั้น
+  const initSt = new URLSearchParams(location.search).get('status');
+  let f = { status: STATUS.some(x => x[0] === initSt) ? initSt : 'all', q: '' }, counts = { all: 0, open: 0, completed: 0, cancel: 0 };
   let items = [], more = false, sel = 0, loading = false, seq = 0;
 
   const get = params => fetch(API + '?' + new URLSearchParams(params), { cache: 'no-store' }).then(r => r.json());

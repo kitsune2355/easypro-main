@@ -52,6 +52,14 @@ window.RepairChat = (function () {
 .rc-rcpt.read{color:#0284c7;cursor:pointer}
 .rc-rcpt .rc-by{display:none;width:100%;text-align:right;color:#64748b}
 .rc-rcpt.open .rc-by{display:block}
+/* ช่างขอให้ประเมิน (handle_repair_eval_request.php): ผู้แจ้ง = ปุ่มใต้ข้อความทวง · ช่าง = แถบ "ขอให้ประเมิน" */
+.rc-evbtn{display:none;margin:5px 4px 0;font:inherit;font-size:13px;font-weight:600;color:#fff;background:#f59e0b;border:0;border-radius:99px;padding:6px 14px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.rc-evbtn:hover{background:#d97706}.rc.ev-on .rc-evbtn{display:inline-flex;gap:4px;align-items:center}
+.rc-evq{flex:none;font-size:12px;padding:6px 10px;border-radius:10px;margin-bottom:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fffbeb;color:#92400e;border:1px solid #fde68a}
+.rc-evq[hidden]{display:none}.rc-evq span{flex:1;min-width:150px}
+.rc-evq button{flex:none;font:inherit;font-size:12px;font-weight:600;color:#fff;background:#f59e0b;border:0;border-radius:99px;padding:4px 12px;cursor:pointer}
+.rc-evq button:disabled{background:#fcd34d;cursor:default}
+@keyframes rcFlash{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,0)}50%{box-shadow:0 0 0 6px rgba(245,158,11,.45)}}
 .rc-rcpt.fail{color:#e11d48}
 .rc-rcpt button{font:inherit;font-weight:600;color:#0369a1;background:none;border:0;padding:0 2px;cursor:pointer;text-decoration:underline}
 .rc-row.failed .rc-b{opacity:.75;outline:1.5px solid #fda4af;outline-offset:1px}
@@ -69,6 +77,7 @@ window.RepairChat = (function () {
 
     el.innerHTML = `<div class="rc">
       <div class="rc-note ok" hidden></div>
+      <div class="rc-evq" hidden></div>
       <div class="rc-list"><div class="rc-empty">กำลังโหลด...</div></div>
       <form class="rc-form" autocomplete="off">
         <textarea rows="1" maxlength="1000" placeholder="${as === 'staff' ? 'พิมพ์ข้อความถึงผู้แจ้ง...' : 'พิมพ์ข้อความถึงช่าง...'}"></textarea>
@@ -76,7 +85,7 @@ window.RepairChat = (function () {
       </form>
       <div class="rc-err"></div>
     </div>`;
-    const note = el.querySelector('.rc-note'), list = el.querySelector('.rc-list'),
+    const note = el.querySelector('.rc-note'), evq = el.querySelector('.rc-evq'), list = el.querySelector('.rc-list'),
       form = el.querySelector('.rc-form'), ta = form.querySelector('textarea'), btn = form.querySelector('.rc-send'),
       err = el.querySelector('.rc-err');
 
@@ -146,7 +155,9 @@ window.RepairChat = (function () {
       const tag = `<span class="rc-tag ${side}">${side === 'staff' ? 'ช่าง' : 'ผู้แจ้ง'}</span>`;
       const meta = m.mine ? `${hhmm(m) ? esc(hhmm(m)) + ' · ' : ''}<b>${esc(name)}</b>${tag}` : `<b>${esc(name)}</b>${tag} · ${esc(hhmm(m))}`;
       d.innerHTML = (m.mine ? '' : `<div class="rc-av ${side}">${esc((name.trim().replace(/^[เแโใไ]/, '') || '?').charAt(0))}</div>`)
-        + `<div class="rc-col"><div class="rc-meta">${meta}</div><div class="rc-b">${linkify(m.body)}</div>${m.mine ? '<div class="rc-rcpt"></div>' : ''}</div>`;
+        + `<div class="rc-col"><div class="rc-meta">${meta}</div><div class="rc-b">${linkify(m.body)}</div>`
+        + (m.kind === 'eval' && as === 'reporter' ? '<button type="button" class="rc-evbtn" data-rce="eval">⭐ ประเมินงานนี้</button>' : '')
+        + `${m.mine ? '<div class="rc-rcpt"></div>' : ''}</div>`;
       if (m.mine) setRcpt(d, pending ? { k: 'wait' } : rcptOf(receipts[m.id]));
       return d;
     }
@@ -191,6 +202,40 @@ window.RepairChat = (function () {
       sync();
     }
 
+    // ซ่อมเสร็จ ยังไม่ประเมิน: ผู้แจ้ง => ปุ่ม "ประเมินงานนี้" ใต้ข้อความทวงของช่าง (ประเมินแล้ว => ปุ่มหาย)
+    //  ช่าง => แถบ "ขอให้ประเมิน" (ทวงได้วันละครั้ง สูงสุด 3 ครั้ง — นับรวมทุกคน)
+    let evBusy = false;
+    function setEval(j) {
+      el.querySelector('.rc').classList.toggle('ev-on', !!j.eval_wait);
+      if (as !== 'staff' || evBusy) return;
+      const s = j.evalreq;
+      evq.hidden = !s;
+      if (!s) return;
+      const done = s.count ? `ทวงแล้ว ${s.count}/${s.max}` + (s.log.length ? ` · ล่าสุด ${esc(s.log[s.log.length - 1].by)} ${esc(s.last)}` : '') : '';
+      const msg = s.full ? `⭐ ผู้แจ้งยังไม่ประเมิน · ${done} — ครบแล้ว ไม่ส่งเพิ่ม`
+        : !s.can ? `⭐ ผู้แจ้งยังไม่ประเมิน · ${done} · ทวงได้อีก ${esc(s.next)}`
+        : `⭐ ผู้แจ้งยังไม่ประเมินงานนี้` + (done ? ` · ${done}` : '');
+      evq.innerHTML = `<span>${msg}</span>` + (s.can ? '<button type="button" data-rce="req">ขอให้ประเมิน</button>' : '');
+    }
+    evq.addEventListener('click', async e => {
+      const b = e.target.closest('[data-rce="req"]'); if (!b || evBusy) return;
+      if (!confirm('ส่งแจ้งเตือนขอให้ผู้แจ้งช่วยประเมินงานนี้?\n(ทวงได้วันละ 1 ครั้ง สูงสุด 3 ครั้งต่องาน — ข้อความจะขึ้นในแชทนี้ด้วย)')) return;
+      evBusy = true; b.disabled = true; b.textContent = 'กำลังส่ง...';
+      let j = null;
+      try { j = await fetch('handle_repair_eval_request.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: opt.id }) }).then(r => r.json()); }
+      catch (x) { j = { success: false, error: 'เชื่อมต่อไม่ได้' }; }
+      evBusy = false;
+      if (!j.success) { err.textContent = j.error || 'ส่งไม่สำเร็จ'; b.disabled = false; b.textContent = 'ขอให้ประเมิน'; }
+      if (opt.onEvalReq) opt.onEvalReq(j);
+      poll();
+    });
+    // ผู้แจ้งแตะ "ประเมินงานนี้" => เลื่อนไปที่ช่องประเมินในหน้าเดียวกัน (track.php / my_repairs.php) · ไม่มี => เปิดหน้าติดตามงาน
+    function goEval() {
+      const t = document.getElementById('eval');
+      if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.style.animation = 'none'; void t.offsetWidth; t.style.animation = 'rcFlash 1s ease 2'; }
+      else if (opt.t) location.href = 'track.php?t=' + encodeURIComponent(opt.t) + '#eval';
+    }
+
     async function poll() {
       if (dead || busy) return;
       if (!document.body.contains(el)) { destroy(); return; }
@@ -211,6 +256,7 @@ window.RepairChat = (function () {
           list.querySelectorAll('.rc-row.me[data-id]').forEach(row => setRcpt(row, rcptOf(receipts[row.dataset.id])));
         }
         setOpen(j);
+        setEval(j);
         if (opt.onLoad && (!loaded || j.messages.length)) opt.onLoad(j);   // โหลดครั้งแรก / มีข้อความใหม่ (ถูกทำเครื่องหมายอ่านแล้ว)
         loaded = true; err.textContent = '';
       } catch (e) {
@@ -261,6 +307,7 @@ window.RepairChat = (function () {
     }
     // ส่งอีกครั้ง / ลบ ข้อความที่ส่งไม่สำเร็จ · แตะ "อ่านแล้ว N" => ดูชื่อคนที่อ่าน
     list.addEventListener('click', e => {
+      if (e.target.closest('[data-rce="eval"]')) { goEval(); return; }
       const b = e.target.closest('[data-rc]');
       if (b) { const row = b.closest('.rc-row'); if (b.dataset.rc === 'retry') deliver(row); else row.remove(); return; }
       const rr = e.target.closest('.rc-rcpt.read'); if (rr) rr.classList.toggle('open');

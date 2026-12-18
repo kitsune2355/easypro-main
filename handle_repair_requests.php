@@ -831,6 +831,7 @@ if ($action === 'get_all') {
         //   hold_<key>  = พักงานอยู่ด้วยเหตุผล <key> ตาม rh_reasons() เช่น hold_parts, hold_supplier, hold_access, hold_other
         //   inhouse     = กำลังดำเนินการโดยทีมช่าง (ไม่ได้พักงาน)
         //   sla_overdue = รอดำเนินการ ที่ค้างรับงานเกิน SLA (แจ้งเตือนในกระดิ่ง)
+        //   eval_wait   = ซ่อมเสร็จแล้ว แต่ผู้แจ้งยังไม่ประเมิน (ช่างกด "ขอให้ผู้แจ้งประเมิน" — handle_repair_eval_request.php)
         $activeHold = "SELECT 1 FROM repair_holds rh WHERE rh.rp_id = r.id AND rh.ended_at IS NULL";
         $virtual = []; $plain = []; $vParams = [];
         foreach ((array)($info['values'] ?? []) as $v) {
@@ -840,6 +841,8 @@ if ($action === 'get_all') {
           } elseif ($v === 'sla_overdue') {   // ค้างรับงานเกิน SLA = ชุดเดียวกับแจ้งเตือนสรุปในกระดิ่ง (config_ctrl/sla_alert.php sla_alert_bell)
             $slaStop = defined('SLA_ALERT_STOP_HOURS') ? (int)SLA_ALERT_STOP_HOURS : 24;
             $virtual[] = "(LOWER(TRIM(r.status)) = 'pending' AND r.received_date IS NULL AND EXISTS (SELECT 1 FROM repair_sla_alerts al WHERE al.rp_id = r.id AND al.created_at >= NOW() - INTERVAL $slaStop HOUR))";
+          } elseif ($v === 'eval_wait') {   // เงื่อนไขเดียวกับ er_waiting (config_ctrl/repair_eval_request.php)
+            $virtual[] = "(LOWER(TRIM(r.status)) = 'completed' AND COALESCE(r.has_feedback, 0) <> 1 AND NOT EXISTS (SELECT 1 FROM tb_repair_evaluation ev WHERE ev.rp_id = r.id AND ev.ag_id = r.ag_id AND ev.status = 'completed'))";
           } elseif ($v === 'inhouse') {
             $virtual[] = "(LOWER(TRIM(r.status)) = 'inprogress' AND NOT EXISTS ($activeHold))";
           } elseif (strpos($v, 'hold_') === 0 && isset(rh_reasons()[substr($v, 5)])) {

@@ -403,6 +403,10 @@ $udChatOn = !empty($connect) && ur_chat_on($connect, $ag_id, (string)($_SESSION[
       <div id="row-count-wrap" class="flex items-center gap-2 text-xs font-bold text-slate-500">
         <!-- ปุ่มส่งออก Excel (เดิมมีแค่คลิกขวาที่ตาราง ผู้ใช้หาไม่เจอ) -->
         <div class="flex items-center gap-2">
+            <!-- ตัวกรอง รอผู้แจ้งประเมิน => ทวงทุกงานในครั้งเดียว (miEvalRequestAll) -->
+            <button type="button" id="evalAllBtn" onclick="miEvalRequestAll()" title="ส่งคำขอประเมินถึงผู้แจ้งของทุกงานที่รอประเมิน (ผู้แจ้งคนเดียวหลายงานได้แจ้งเตือนเดียว)" aria-label="ขอให้ประเมินทั้งหมด" class="hidden items-center justify-center gap-1.5 p-3 sm:px-3 sm:py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs font-bold shadow-sm transition-colors whitespace-nowrap">
+                <i data-lucide="star" class="w-4 h-4"></i><span class="hidden sm:inline">ขอให้ประเมินทั้งหมด</span>
+            </button>
             <button type="button" onclick="openRepairReportPrint()" title="เปิดหน้าพิมพ์รายงานตามตัวกรองที่แสดงอยู่" aria-label="พิมพ์รายงาน" class="inline-flex items-center justify-center gap-1.5 p-3 sm:px-3 sm:py-2 rounded-xl border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs font-bold shadow-sm transition-colors whitespace-nowrap">
                 <i data-lucide="printer" class="w-4 h-4"></i><span class="hidden sm:inline">พิมพ์รายงาน</span>
             </button>
@@ -427,7 +431,8 @@ $udChatOn = !empty($connect) && ur_chat_on($connect, $ag_id, (string)($_SESSION[
       </div>
       <div class="flex items-center justify-between text-[12px] text-slate-500 px-0.5">
         <span>ทั้งหมด <b id="mTotal" class="text-sky-700">0</b> รายการ</span>
-        <span class="text-slate-400">แตะการ์ดเพื่อเปิดใบงาน</span>
+        <span id="mTapHint" class="text-slate-400">แตะการ์ดเพื่อเปิดใบงาน</span>
+        <button type="button" id="mEvalAll" onclick="miEvalRequestAll()" class="hidden items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 px-2.5 py-1 font-semibold"><i data-lucide="star" class="w-3.5 h-3.5"></i>ขอให้ประเมินทั้งหมด</button>
       </div>
       <div id="mScroll" class="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 pb-4">
         <div id="mCards" class="flex flex-col gap-2.5"></div>
@@ -510,6 +515,9 @@ $udChatOn = !empty($connect) && ur_chat_on($connect, $ag_id, (string)($_SESSION[
 			  // ค้างรับงานเกิน SLA ไว้ใต้ "รอดำเนินการ"
 			  const pd = normalized.indexOf('pending');
 			  normalized.splice(pd === -1 ? 0 : pd + 1, 0, ...Object.keys(PENDING_FILTER_VALUES));
+			  // รอผู้แจ้งประเมิน ไว้ใต้ "เสร็จสิ้น"
+			  const cp = normalized.indexOf('completed');
+			  normalized.splice(cp === -1 ? normalized.length : cp + 1, 0, ...Object.keys(COMPLETED_FILTER_VALUES));
 
 			  params.success(normalized);
 			})
@@ -519,7 +527,7 @@ $udChatOn = !empty($connect) && ur_chat_on($connect, $ag_id, (string)($_SESSION[
 		valueFormatter: (p) => statusToThai(p.value),
 		// คงลำดับตามสถานะงาน (ตัวกรองย่อยอยู่ใต้ "กำลังดำเนินการ") — ค่าเริ่มต้นของ AG Grid เรียงตามตัวอักษรของรหัส
 		comparator: (a, b) => {
-		  const order = ['pending', ...Object.keys(PENDING_FILTER_VALUES), 'inprogress', ...Object.keys(HOLD_FILTER_VALUES), 'completed', 'feedback', 'cancel'];
+		  const order = ['pending', ...Object.keys(PENDING_FILTER_VALUES), 'inprogress', ...Object.keys(HOLD_FILTER_VALUES), 'completed', ...Object.keys(COMPLETED_FILTER_VALUES), 'feedback', 'cancel'];
 		  const ia = order.indexOf(a), ib = order.indexOf(b);
 		  return (ia === -1 ? order.length : ia) - (ib === -1 ? order.length : ib);
 		},
@@ -631,8 +639,10 @@ $udChatOn = !empty($connect) && ur_chat_on($connect, $ag_id, (string)($_SESSION[
 
     // ค่าเสมือนใต้ "รอดำเนินการ" (กรองฝั่ง server) — กดแจ้งเตือน "ค้างรับงานเกิน SLA N งาน" => ?status=sla_overdue
     const PENDING_FILTER_VALUES = { sla_overdue: '└ ⏰ ค้างรับงานเกิน SLA' };
+    // ค่าเสมือนใต้ "เสร็จสิ้น" (กรองฝั่ง server) — ซ่อมเสร็จแล้วแต่ผู้แจ้งยังไม่ประเมิน => ช่างกด "ขอให้ผู้แจ้งประเมิน" ในเมนู ⋯
+    const COMPLETED_FILTER_VALUES = { eval_wait: '└ ⭐ รอผู้แจ้งประเมิน' };
 
-    const statusToThai = (v) => PENDING_FILTER_VALUES[v] || HOLD_FILTER_VALUES[v] || STATUS_META[normalizeStatus(v)]?.th || (v ?? '');
+    const statusToThai = (v) => PENDING_FILTER_VALUES[v] || HOLD_FILTER_VALUES[v] || COMPLETED_FILTER_VALUES[v] || STATUS_META[normalizeStatus(v)]?.th || (v ?? '');
 
     // ป้ายพักงาน (row.hold จาก get_all): เหตุผล · พักมากี่วัน + อะไหล่เข้าแล้ว / วันที่คาดว่ากลับมาทำ (เลยกำหนด = แดง)
     const holdSubText = (h) => {
@@ -1634,6 +1644,73 @@ function miOpenEval(row) {
   if (window.RepairEvaluationCenter?.open) window.RepairEvaluationCenter.open(row);
   else Swal.fire('ผิดพลาด', 'ไม่พบโมดูลส่งแบบประเมิน กรุณารีเฟรชหน้า', 'error');
 }
+// ช่างขอให้ผู้แจ้งประเมิน (handle_repair_eval_request.php) — ดูว่าทวงไปแล้วกี่ครั้ง/ใครทวง ก่อนยืนยัน
+//  วันละ 1 ครั้ง สูงสุด 3 ครั้งต่องาน (นับรวมทุกคน) · คะแนนมาจากผู้แจ้งเท่านั้น
+async function miEvalRequest(row) {
+  const rpId = row.id || row.rp_id;
+  if (!rpId) return;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const call = async (opt) => {
+    try { return await fetch('handle_repair_eval_request.php' + (opt ? '' : '?id=' + encodeURIComponent(rpId)), opt || { cache: 'no-store' }).then(r => r.json()); }
+    catch (e) { return { success: false, error: 'เชื่อมต่อไม่สำเร็จ' }; }
+  };
+  const j = await call();
+  if (!j.success) { Swal.fire('ทวงไม่ได้', j.error || 'โหลดข้อมูลไม่สำเร็จ', 'warning'); return; }
+  const s = j.state;
+  const log = s.log.length
+    ? '<ol class="mt-1 space-y-0.5 text-slate-600" style="list-style:decimal;padding-left:1.2rem">' + s.log.map(x => `<li>${esc(x.at)} · ${esc(x.by)}</li>`).join('') + '</ol>'
+    : '<div class="mt-1 text-slate-400">ยังไม่เคยทวง</div>';
+  const why = !j.waiting ? 'งานนี้ไม่ได้รอประเมินแล้ว (ผู้แจ้งประเมินแล้ว)'
+    : !j.allowed ? 'ทวงได้เฉพาะช่างผู้รับผิดชอบงานนี้ หัวหน้าช่าง หรือผู้ดูแลระบบ'
+    : s.full ? `ทวงครบ ${s.max} ครั้งแล้ว — ไม่ส่งเพิ่ม เพื่อไม่ให้ผู้แจ้งรำคาญ`
+    : !s.can ? `วันนี้ทวงไปแล้ว — ทวงได้อีกครั้ง ${esc(s.next)}` : '';
+  const html = `<div class="text-left text-sm">
+      <p class="text-slate-700">ส่งแจ้งเตือนถึงผู้แจ้ง <b>${esc(row.name || '')}</b> ให้ช่วยประเมินความพึงพอใจ พร้อมข้อความในแชทของงาน (มีปุ่มให้คะแนน)</p>
+      <div class="mt-3 rounded-xl bg-amber-50 border border-amber-100 p-3">
+        <div class="font-semibold text-amber-800">ทวงแล้ว ${s.count}/${s.max} ครั้ง <span class="font-normal text-amber-700">(วันละ 1 ครั้ง)</span></div>${log}
+      </div>
+      ${why ? `<div class="mt-3 text-rose-600 font-semibold">${why}</div>` : ''}
+    </div>`;
+  const ok = !why;
+  const ans = await Swal.fire({ title: `ขอให้ผู้แจ้งประเมิน · ${esc(row.rp_format || '')}`, html, icon: ok ? 'question' : 'info',
+    showCancelButton: ok, confirmButtonText: ok ? 'ส่งคำขอประเมิน' : 'ปิด', cancelButtonText: 'ยกเลิก', confirmButtonColor: ok ? '#d97706' : '#64748b' });
+  if (!ok || !ans.isConfirmed) return;
+  const r = await call({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: rpId }) });
+  if (!r.success) { Swal.fire('ทวงไม่สำเร็จ', r.error || 'ส่งคำขอไม่สำเร็จ', 'warning'); return; }
+  Swal.fire({ toast: true, position: 'top', icon: 'success', title: `ส่งคำขอประเมินแล้ว (${r.state.count}/${r.state.max})`, showConfirmButton: false, timer: 2200 });
+}
+// ทวงทั้งหมด (ตัวกรอง รอประเมิน) — สรุปก่อนว่าส่งได้กี่งาน ข้ามกี่งานเพราะอะไร แล้วค่อยยืนยัน
+//  ส่งทุกงานที่รอประเมินของหน่วยงาน (ไม่ใช่เฉพาะที่โหลดในหน้า) ตามเงื่อนไขเดิม · ผู้แจ้งคนเดียวหลายงาน = แจ้งเตือนเดียว
+function miEvalAllToggle(btn, on) { if (btn) { btn.classList.toggle('hidden', !on); btn.classList.toggle('inline-flex', on); } }
+async function miEvalRequestAll() {
+  const call = async (opt) => {
+    try { return await fetch('handle_repair_eval_request.php' + (opt ? '' : '?action=bulk'), opt || { cache: 'no-store' }).then(r => r.json()); }
+    catch (e) { return { success: false, error: 'เชื่อมต่อไม่สำเร็จ' }; }
+  };
+  Swal.fire({ title: 'กำลังตรวจงานที่รอประเมิน...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+  const j = await call();
+  if (!j.success) { Swal.fire('ทวงไม่ได้', j.error || 'โหลดข้อมูลไม่สำเร็จ', 'warning'); return; }
+  const sk = j.skip || {}, skipN = (sk.today || 0) + (sk.full || 0) + (sk.notmine || 0);
+  const skipRows = [[sk.today, 'วันนี้ทวงไปแล้ว (ทวงได้วันละ 1 ครั้ง)'], [sk.full, `ทวงครบ ${j.max} ครั้งแล้ว`], [sk.notmine, 'ไม่ใช่งานที่คุณรับผิดชอบ']]
+    .filter(x => x[0] > 0).map(x => `<li>${x[0]} งาน — ${x[1]}</li>`).join('');
+  const ok = j.can > 0;
+  const html = `<div class="text-left text-sm">
+      <p class="text-slate-700">งานซ่อมเสร็จที่ผู้แจ้งยังไม่ประเมิน <b>${j.total}</b> งาน${j.total >= j.limit ? ` (ตรวจล่าสุด ${j.limit} งาน)` : ''}</p>
+      <div class="mt-3 rounded-xl ${ok ? 'bg-amber-50 border border-amber-100' : 'bg-slate-50 border border-slate-200'} p-3">
+        <div class="font-semibold ${ok ? 'text-amber-800' : 'text-slate-600'}">ส่งได้ ${j.can} งาน${ok ? ` · ผู้แจ้ง ${j.reporters} คน` : ''}</div>
+        ${ok ? '<div class="mt-1 text-amber-700">แต่ละงานมีข้อความในแชทพร้อมปุ่มให้คะแนน · ผู้แจ้งที่มีหลายงานได้<b>แจ้งเตือนเดียว</b>รวมทุกงาน</div>' : ''}
+      </div>
+      ${skipN ? `<div class="mt-3 text-slate-600">ข้าม ${skipN} งาน<ul class="mt-1 text-slate-500" style="list-style:disc;padding-left:1.2rem">${skipRows}</ul></div>` : ''}
+    </div>`;
+  const ans = await Swal.fire({ title: 'ขอให้ผู้แจ้งประเมินทั้งหมด', html, icon: ok ? 'question' : 'info',
+    showCancelButton: ok, confirmButtonText: ok ? `ส่งคำขอ ${j.can} งาน` : 'ปิด', cancelButtonText: 'ยกเลิก', confirmButtonColor: ok ? '#d97706' : '#64748b' });
+  if (!ok || !ans.isConfirmed) return;
+  Swal.fire({ title: 'กำลังส่งคำขอประเมิน...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+  const r = await call({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'bulk' }) });
+  if (!r.success) { Swal.fire('ทวงไม่สำเร็จ', r.error || 'ส่งคำขอไม่สำเร็จ', 'warning'); return; }
+  Swal.fire({ icon: 'success', title: `ส่งคำขอประเมินแล้ว ${r.sent} งาน`,
+    text: (r.failed ? `ไม่สำเร็จ ${r.failed} งาน (มีคนทวงไปก่อนพร้อมกัน) · ` : '') + `ผู้แจ้ง ${r.reporters} คนได้รับแจ้งเตือน`, confirmButtonColor: '#006B9F' });
+}
 // แชท => กล่องแชท (ChatDock) อย่างเดียว ไม่เปิดใบงาน · ปุ่ม "เปิดใบงาน" ที่หัวกล่องถ้าต้องการดูรายละเอียด
 function miOpenChat(row) {
   if (window.ChatDock) ChatDock.open(row);
@@ -1688,6 +1765,8 @@ const RowMenu = (() => {
       { act: 'print', icon: 'printer', label: 'พิมพ์ใบงาน', cls: 'text-slate-700' },
       { act: 'eval', icon: ev ? 'badge-check' : 'mail-check', label: ev ? 'ประเมินแล้ว · ดูผล / ส่งรอบใหม่' : 'ตรวจสอบ / ส่งแบบประเมิน', cls: ev ? 'text-emerald-700' : 'text-slate-700' },
     ];
+    // ซ่อมเสร็จแล้ว ผู้แจ้งยังไม่ประเมิน => ช่างทวงเองได้ (แจ้งเตือน + ข้อความในแชท ถึงผู้แจ้ง)
+    if (!ev && normalizeStatus(row.status) === 'completed') items.push({ act: 'evalreq', icon: 'star', label: 'ขอให้ผู้แจ้งประเมิน', cls: 'text-amber-700' });
     if (miCanCancel(row)) items.push({ sep: true }, { act: 'cancel', icon: 'x-circle', label: 'ยกเลิกใบงาน', cls: 'text-rose-600' });
     el = document.createElement('div');
     el.setAttribute('role', 'menu');
@@ -1710,6 +1789,7 @@ const RowMenu = (() => {
       const act = b.dataset.act; close();
       if (act === 'print') miPrintRow(row);
       else if (act === 'eval') miOpenEval(row);
+      else if (act === 'evalreq') miEvalRequest(row);
       else if (act === 'cancel') cancelRepair(row);
     });
   }
@@ -2047,6 +2127,7 @@ const columnDefs = [
             });
 
             document.getElementById('row-count').innerText = (result.lastRow ?? 0);
+            miEvalAllToggle(document.getElementById('evalAllBtn'), ((req.filterModel || {}).status?.values || []).includes('eval_wait') && (result.lastRow ?? 0) > 0);
             setTimeout(safeIcons, 50);
           }catch(e){
             console.error(e);
@@ -4323,6 +4404,7 @@ const MobileList = (() => {
     { key: 'pending',    label: 'รอดำเนินการ' },
     { key: 'inprogress', label: 'กำลังดำเนินการ' },
     { key: 'completed',  label: 'เสร็จสิ้น' },
+    { key: 'eval_wait',  label: 'รอประเมิน' },
     { key: 'feedback',   label: 'ประเมินแล้ว' },
     { key: 'cancel',     label: 'ยกเลิก' }
   ];
@@ -4419,6 +4501,8 @@ const MobileList = (() => {
       $('mCards').insertAdjacentHTML('beforeend', list.map((r, i) => cardHtml(r, start + i)).join(''));
       if (MI_CHAT_ON) MiChatBadge.schedule();   // จำนวนข้อความใหม่ที่ปุ่มแชทของการ์ดที่เพิ่งโหลด
       $('mTotal').textContent = total.toLocaleString();
+      const evAll = status === 'eval_wait' && total > 0;   // ตัวกรอง รอประเมิน => ปุ่มทวงทั้งหมดแทนคำแนะนำ
+      miEvalAllToggle($('mEvalAll'), evAll); $('mTapHint').classList.toggle('hidden', evAll);
       $('mMore').innerHTML = !rows.length
         ? '<div class="py-10 flex flex-col items-center gap-2 text-slate-400"><i data-lucide="inbox" class="w-8 h-8"></i>ไม่พบรายการ</div>'
         : (rows.length >= total ? `แสดงครบ ${total.toLocaleString()} รายการ` : '<button type="button" data-act="more" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 text-[13px]">โหลดเพิ่ม</button>');
