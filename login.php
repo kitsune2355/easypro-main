@@ -170,6 +170,9 @@ if (!empty($_SESSION['login_error'])) {
                                     <i class="fas fa-eye" id="eyeIcon"></i>
                                 </button>
                             </div>
+                            <div class="mt-2 text-right">
+                                <a href="forgot_password.php" id="forgot-link" class="text-xs sm:text-sm font-medium text-easy-primary hover:underline">ลืมรหัสผ่าน?</a>
+                            </div>
                         </div>
 
                         <div class="pt-1">

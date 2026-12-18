@@ -86,7 +86,7 @@ if ($action === 'get_all') {
         $where_clause .= " AND (u.user_id LIKE '%$search%' 
                              OR u.user_name LIKE '%$search%' 
                              OR u.user_fname LIKE '%$search%' 
-                             OR u.user_tel LIKE '%$search%' 
+                             OR u.user_tel LIKE '%$search%' OR u.user_email LIKE '%$search%' 
                              OR d.dep_name LIKE '%$search%')";
     }
 
@@ -100,7 +100,7 @@ if ($action === 'get_all') {
 
     // ดึงข้อมูลจริงพร้อม Limit & Offset
     $sql = "SELECT u.id, u.user_id, u.user_code, u.user_name, u.user_fname, 
-                   u.user_level, u.user_tel, u.user_open, d.dep_name 
+                   u.user_level, u.user_tel, u.user_email, u.user_open, d.dep_name 
             FROM tb_user u 
             LEFT JOIN tb_department2 d ON u.user_department = d.dep_id AND d.dep_status = 0
             $where_clause
@@ -139,8 +139,8 @@ elseif ($action === 'save') {
     if (!empty($changes) && is_array($changes)) {
         mysqli_begin_transaction($connect);
         try {
-            $stmt_update = mysqli_prepare($connect, "UPDATE tb_user SET user_id=?, user_name=?, user_fname=?, user_level=IF(?='', user_level, ?), user_department=?, user_tel=?, user_open=? WHERE id=? AND user_agency=? AND user_level <> 'super_admin'");
-            $stmt_insert = mysqli_prepare($connect, "INSERT INTO tb_user (user_id, user_name, user_fname, user_level, user_department, user_tel, user_open, user_agency, user_password, user_status_login) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)");
+            $stmt_update = mysqli_prepare($connect, "UPDATE tb_user SET user_id=?, user_name=?, user_fname=?, user_level=IF(?='', user_level, ?), user_department=?, user_tel=?, user_email=IF(?=1, ?, user_email), user_open=? WHERE id=? AND user_agency=? AND user_level <> 'super_admin'");
+            $stmt_insert = mysqli_prepare($connect, "INSERT INTO tb_user (user_id, user_name, user_fname, user_level, user_department, user_tel, user_email, user_open, user_agency, user_password, user_status_login) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)");
 
             foreach ($changes as $row) {
                 $db_id      = intval($row['id'] ?? 0);
@@ -150,16 +150,22 @@ elseif ($action === 'save') {
                 // ระดับที่ตั้งได้: ผู้ใช้งานทั่วไป / ช่าง / หัวหน้าช่าง / Admin — ค่าอื่น (เช่น Super Admin) => แก้ไข: คงเดิม · เพิ่มใหม่: ช่าง
                 $user_level = ur_level_from_input($row['user_level'] ?? '');
                 $user_tel   = $row['user_tel'] ?? '';
+                // อีเมล (ใช้รับ OTP ลืมรหัสผ่าน — forgot_password.php) · ไม่ส่งมา = คงเดิม
+                $has_email  = array_key_exists('user_email', $row) ? 1 : 0;
+                $user_email = strtolower(trim((string)($row['user_email'] ?? '')));
+                if ($user_email !== '' && (strlen($user_email) > 50 || !filter_var($user_email, FILTER_VALIDATE_EMAIL))) {
+                    throw new Exception('อีเมลไม่ถูกต้อง: ' . $user_email . ' (ผู้ใช้ ' . $user_id_at . ')');
+                }
                 $user_open  = (isset($row['status']) && $row['status'] === 'Inactive') ? 1 : 0;
                 $user_dep   = !empty($row['user_department']) ? intval($row['user_department']) : null;
 
                 if ($db_id > 0) {
-                    mysqli_stmt_bind_param($stmt_update, "sssssisiis", $user_id_at, $user_name, $user_fname, $user_level, $user_level, $user_dep, $user_tel, $user_open, $db_id, $ag_id);
+                    mysqli_stmt_bind_param($stmt_update, "sssssisisiis", $user_id_at, $user_name, $user_fname, $user_level, $user_level, $user_dep, $user_tel, $has_email, $user_email, $user_open, $db_id, $ag_id);
                     mysqli_stmt_execute($stmt_update);
                 } else {
                     $default_password = pw_hash('4123'); 
                     if ($user_level === '') $user_level = 'technician';
-                    mysqli_stmt_bind_param($stmt_insert, "ssssisiss", $user_id_at, $user_name, $user_fname, $user_level, $user_dep, $user_tel, $user_open, $ag_id, $default_password);
+                    mysqli_stmt_bind_param($stmt_insert, "ssssississ", $user_id_at, $user_name, $user_fname, $user_level, $user_dep, $user_tel, $user_email, $user_open, $ag_id, $default_password);
                     mysqli_stmt_execute($stmt_insert);
                 }
             }

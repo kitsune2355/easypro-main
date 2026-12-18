@@ -90,7 +90,7 @@ $rolePerms = array();
     <script src="js/tour-guide.js" defer></script>
     <script src="https://unpkg.com/lucide@1.94.0/dist/umd/lucide.min.js"></script>
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=chevron_left,chevron_right,close,corporate_fare,done_all,expand_more,install_mobile,lock_reset,logout,menu,notifications,notifications_active,notifications_off,person,visibility&display=block" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=alternate_email,chevron_left,chevron_right,close,corporate_fare,done_all,expand_more,install_mobile,lock_reset,logout,menu,notifications,notifications_active,notifications_off,person,visibility&display=block" />
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <script>
@@ -405,6 +405,16 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
             <span class="material-symbols-rounded min-w-[24px] text-center">install_mobile</span>
             <span class="sidebar-text whitespace-nowrap transition-all duration-300">ติดตั้งแอปบนมือถือ</span>
         </a>
+        <?php if (empty($_SESSION['is_qr_user'])): ?>
+        <button type="button" id="side-change-password" class="w-full flex items-center gap-3 p-2.5 mb-1 rounded-lg text-white/80 hover:bg-white/10 hover:text-white transition-all text-sm">
+            <span class="material-symbols-rounded min-w-[24px] text-center">lock_reset</span>
+            <span class="sidebar-text whitespace-nowrap transition-all duration-300">เปลี่ยนรหัสผ่าน</span>
+        </button>
+        <button type="button" id="side-email" class="w-full flex items-center gap-3 p-2.5 mb-1 rounded-lg text-white/80 hover:bg-white/10 hover:text-white transition-all text-sm">
+            <span class="material-symbols-rounded min-w-[24px] text-center">alternate_email</span>
+            <span class="sidebar-text whitespace-nowrap transition-all duration-300">อีเมลสำหรับลืมรหัสผ่าน</span>
+        </button>
+        <?php endif; ?>
         <button id="logout-btn" onClick="window.location.href='config_ctrl/logout.php'" class="w-full flex items-center gap-3 p-2.5 rounded-lg text-red-300 hover:bg-red-500/70 hover:text-red-100 transition-all text-sm group">
             <span class="material-symbols-rounded min-w-[24px] text-center">logout</span>
             <span class="sidebar-text logout-label whitespace-nowrap transition-all duration-300">ออกจากระบบ</span>
@@ -494,12 +504,17 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
         <div id="more-grid" class="grid grid-cols-4 gap-1"></div>
         <div class="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-100">
             <button type="button" onclick="window.easyTestPush && easyTestPush(this)" class="col-span-2 flex items-center justify-center gap-2 h-11 rounded-xl bg-sky-50 text-sky-700 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">notifications_active</span><span data-label>ทดสอบแจ้งเตือน</span></button>
+            <?php if (empty($_SESSION['is_qr_user'])): /* บัญชีของตัวเอง (ไม่ใช่ QR ที่ใช้ร่วมกัน) => เปลี่ยนรหัสผ่าน / อีเมลลืมรหัส (js/account.js) */ ?>
+            <button type="button" id="ms-change-password" class="flex items-center justify-center gap-2 h-11 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">lock_reset</span>เปลี่ยนรหัสผ่าน</button>
+            <button type="button" id="ms-email" class="flex items-center justify-center gap-2 h-11 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">alternate_email</span>อีเมลกู้รหัส</button>
+            <?php endif; ?>
             <a href="install.php" class="flex items-center justify-center gap-2 h-11 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">install_mobile</span>ติดตั้งแอป</a>
             <button type="button" onclick="window.location.href='config_ctrl/logout.php'" class="flex items-center justify-center gap-2 h-11 rounded-xl bg-red-50 text-red-600 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">logout</span>ออกจากระบบ</button>
         </div>
     </div>
 </div>
 
+<script src="js/account.js?v=<?php echo (int)@filemtime(__DIR__ . '/js/account.js'); ?>"></script>
 <script>
 const rolePerms = <?php echo json_encode($rolePerms); ?>;
 const currentUserRole = '<?php echo $_SESSION['sess_user_level_es']; ?>';
@@ -756,6 +771,11 @@ document.getElementById('user-chip').addEventListener('click', function () {
     if (document.documentElement.classList.contains('bn-mode')) openMoreSheet();
 });
 document.querySelectorAll('[data-close-sheet]').forEach(function (el) { el.addEventListener('click', closeMoreSheet); });
+// บัญชีของฉัน (js/account.js): เปลี่ยนรหัสผ่าน / อีเมลสำหรับลืมรหัสผ่าน
+[['ms-change-password', 'changePassword'], ['ms-email', 'editEmail'], ['side-change-password', 'changePassword'], ['side-email', 'editEmail']].forEach(function (p) {
+    const b = document.getElementById(p[0]);
+    if (b) b.addEventListener('click', function () { closeMoreSheet(); if (window.EasyAccount) EasyAccount[p[1]](); });
+});
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMoreSheet(); closeQrScan(); } });
 
 // ===== สแกน QR เครื่องจักร => แจ้งซ่อมเครื่องนั้น =====

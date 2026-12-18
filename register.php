@@ -1,7 +1,7 @@
 <?php
 // register.php — สมัครสมาชิกผ่านลิงก์เชิญของหน่วยงาน (register.php?t=โทเคน · สร้างที่ ตั้งค่าข้อมูล → ข้อมูลผู้ใช้งาน)
 //  ผู้ใช้งานทั่วไป (ผู้แจ้งซ่อม) ของหน่วยงานในลิงก์ · ใช้ได้ทันที — สมัครเสร็จล็อกอินให้เลย (config_ctrl/checkmember.php)
-//  ส่งข้อมูลที่ handle_register.php
+//  ส่งข้อมูลที่ handle_register.php — กดสมัคร => ส่งรหัส OTP ไปที่อีเมล => กรอกรหัสแล้วจึงสร้างบัญชี (ยืนยันว่าอีเมลใช้ได้จริง)
 @session_start();
 include 'config_ctrl/connect.php';
 require_once __DIR__ . '/config_ctrl/user_invite.php';
@@ -86,6 +86,13 @@ $e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
         <p class="err hidden mt-1 text-xs text-rose-600" data-for="tel"></p>
       </div>
       <div>
+        <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="f-email">อีเมล</label>
+        <input id="f-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="50" required placeholder="name@example.com" aria-describedby="h-email"
+          class="w-full h-12 px-4 rounded-xl bg-slate-50 border border-slate-200 text-base focus:outline-none focus:ring-2 focus:ring-[#006B9F]/20 focus:border-[#006B9F] focus:bg-white">
+        <p id="h-email" class="mt-1 text-xs text-slate-500">กดสมัครแล้วระบบส่งรหัสยืนยันไปที่อีเมลนี้ · ใช้รับรหัสเมื่อลืมรหัสผ่านด้วย</p>
+        <p class="err hidden mt-1 text-xs text-rose-600" data-for="email"></p>
+      </div>
+      <div>
         <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="f-username">ชื่อผู้ใช้ (ใช้เข้าสู่ระบบ)</label>
         <input id="f-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required placeholder="เช่น somchai.j" aria-describedby="h-username"
           class="w-full h-12 px-4 rounded-xl bg-slate-50 border border-slate-200 text-base focus:outline-none focus:ring-2 focus:ring-[#006B9F]/20 focus:border-[#006B9F] focus:bg-white">
@@ -123,7 +130,26 @@ $e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
       <button type="submit" id="btn" class="w-full h-12 rounded-xl bg-[#006B9F] hover:bg-[#004a6f] text-white font-semibold text-base inline-flex items-center justify-center gap-2 disabled:opacity-70">
         <span id="btn-text">สมัครสมาชิก</span>
       </button>
-      <p class="text-xs text-slate-400 text-center">ลืมรหัสผ่านภายหลัง ให้ติดต่อผู้ดูแลระบบของหน่วยงานเพื่อรีเซ็ต</p>
+      <p class="text-xs text-slate-400 text-center">ลืมรหัสผ่านภายหลัง กด <b>ลืมรหัสผ่าน?</b> ที่หน้าเข้าสู่ระบบ แล้วใช้รหัส OTP ที่ส่งไปอีเมลนี้</p>
+    </form>
+
+    <!-- ขั้นที่ 2: ยืนยันอีเมลด้วยรหัส OTP (handle_register.php ส่งรหัสไปที่อีเมล — ยืนยันแล้วจึงสร้างบัญชี) -->
+    <form id="otp-box" class="mt-5 space-y-4 hidden" novalidate>
+      <div class="rounded-2xl bg-sky-50 border border-sky-100 px-4 py-3 text-sm text-sky-900">
+        ส่งรหัสยืนยัน 6 หลักไปที่ <b id="otp-email" class="break-all"></b> แล้ว — กรอกรหัสเพื่อยืนยันว่าอีเมลนี้ใช้ได้จริง (รหัสใช้ได้ <span id="otp-min">10</span> นาที)
+      </div>
+      <div>
+        <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="f-code">รหัสยืนยันจากอีเมล</label>
+        <input id="f-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"
+          class="w-full h-14 px-4 rounded-xl bg-slate-50 border border-slate-200 text-center text-2xl font-semibold tracking-[.6em] focus:outline-none focus:ring-2 focus:ring-[#006B9F]/20 focus:border-[#006B9F] focus:bg-white">
+      </div>
+      <p id="otp-err" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-sm text-rose-800"></p>
+      <button type="submit" id="otp-btn" class="w-full h-12 rounded-xl bg-[#006B9F] hover:bg-[#004a6f] text-white font-semibold text-base inline-flex items-center justify-center gap-2 disabled:opacity-70">ยืนยันและสมัครสมาชิก</button>
+      <div class="flex items-center justify-between text-sm">
+        <button type="button" id="otp-back" class="text-slate-500 hover:text-slate-700">‹ แก้ไขข้อมูล / อีเมล</button>
+        <button type="button" id="otp-resend" class="text-[#006B9F] font-semibold disabled:text-slate-400" disabled>ส่งรหัสอีกครั้ง</button>
+      </div>
+      <p class="text-xs text-slate-400">ไม่ได้รับอีเมล? ดูในกล่อง <b>จดหมายขยะ (Spam / Junk)</b> หรือกด แก้ไขข้อมูล เพื่อตรวจว่าพิมพ์อีเมลถูกต้อง</p>
     </form>
 
     <!-- สมัครเสร็จ => ล็อกอินให้ (หน้าเข้าสู่ระบบเดิม) -->
@@ -179,6 +205,7 @@ $e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
     if (!d.fname.trim()) return ['กรุณากรอกชื่อ', 'fname'];
     if (!d.lname.trim()) return ['กรุณากรอกนามสกุล', 'lname'];
     if (!/^0\d{8,9}$/.test(d.tel)) return ['เบอร์โทรไม่ถูกต้อง (ตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0)', 'tel'];
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return ['กรุณากรอกอีเมลให้ถูกต้อง (ใช้รับรหัสเมื่อลืมรหัสผ่าน)', 'email'];
     if (!/^[A-Za-z0-9._-]{4,20}$/.test(d.username)) return ['ชื่อผู้ใช้ใช้ได้เฉพาะภาษาอังกฤษ ตัวเลข และ . - _ ยาว 4–20 ตัว ไม่เว้นวรรค', 'username'];
     if (d.password.length < 6) return ['รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร', 'password'];
     if (d.password !== d.password2) return ['ยืนยันรหัสผ่านไม่ตรงกัน', 'password2'];
@@ -189,24 +216,84 @@ $e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
     $('btn-text').innerHTML = on ? '<span class="spin"></span> ' + text : 'สมัครสมาชิก';
   }
 
+  async function post(d) {
+    try {
+      return await fetch('handle_register.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) }).then(r => r.json());
+    } catch (e) { return { success: false, error: 'เชื่อมต่อไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่' }; }
+  }
+
+  // ---- ขั้นที่ 2: รหัส OTP ยืนยันอีเมล ----
+  const otp = $('otp-box');
+  let pending = null, timer = null;
+  function otpErr(msg) { $('otp-err').textContent = msg || ''; $('otp-err').classList.toggle('hidden', !msg); }
+  function cooldown(sec) {
+    const b = $('otp-resend'); clearInterval(timer); let left = sec;
+    const tick = () => {
+      if (left <= 0) { clearInterval(timer); b.disabled = false; b.textContent = 'ส่งรหัสอีกครั้ง'; return; }
+      b.disabled = true; b.textContent = 'ส่งรหัสอีกครั้ง (' + left + ')'; left--;
+    };
+    tick(); timer = setInterval(tick, 1000);
+  }
+  function showOtp(d, j) {
+    pending = d;
+    $('otp-email').textContent = j.email || d.email;
+    $('otp-min').textContent = j.expires_min || 10;
+    $('f-code').value = ''; otpErr('');
+    form.classList.add('hidden'); otp.classList.remove('hidden');
+    cooldown(j.cooldown || 60);
+    setTimeout(() => $('f-code').focus(), 50);
+  }
+  function backToForm(msg, field) {
+    clearInterval(timer);
+    otp.classList.add('hidden'); form.classList.remove('hidden'); busy(false);
+    if (msg) showError(msg, field);
+  }
+  $('otp-back').addEventListener('click', () => backToForm());
+  $('f-code').addEventListener('input', function () {
+    this.value = this.value.replace(/\D/g, '').slice(0, 6);
+    if (this.value.length === 6) otp.requestSubmit ? otp.requestSubmit() : otp.dispatchEvent(new Event('submit', { cancelable: true }));
+  });
+  $('otp-resend').addEventListener('click', async function () {
+    otpErr(''); this.disabled = true; this.textContent = 'กำลังส่ง...';
+    const j = await post(pending);
+    if (j.success && j.otp_sent) { cooldown(j.cooldown || 60); return; }
+    otpErr(j.error || 'ส่งรหัสไม่สำเร็จ');
+    if (j.wait) cooldown(j.wait); else { this.disabled = false; this.textContent = 'ส่งรหัสอีกครั้ง'; }
+  });
+  otp.addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    const code = $('f-code').value;
+    if (code.length !== 6) { otpErr('กรุณากรอกรหัส 6 หลักจากอีเมล'); return; }
+    if (otp.dataset.busy) return;
+    otp.dataset.busy = '1'; otpErr('');
+    const b = $('otp-btn'); b.disabled = true; b.innerHTML = '<span class="spin"></span> กำลังยืนยัน...';
+    const j = await post(Object.assign({}, pending, { code: code }));
+    delete otp.dataset.busy;
+    if (!j || !j.success) {
+      b.disabled = false; b.textContent = 'ยืนยันและสมัครสมาชิก';
+      if (j && j.field && j.field !== 'code') { backToForm(j.error, j.field); return; }   // เช่น ชื่อผู้ใช้ถูกใช้ไปแล้วระหว่างรอรหัส
+      otpErr((j && j.error) || 'ยืนยันไม่สำเร็จ'); $('f-code').select();
+      return;
+    }
+    // สมัครแล้ว => เข้าสู่ระบบให้เลย
+    b.innerHTML = '<span class="spin"></span> สมัครสำเร็จ กำลังเข้าสู่ระบบ...';
+    const al = $('auto-login');
+    al.LogInName.value = pending.username;
+    al.LogInPassWord.value = pending.password;
+    al.submit();
+  });
+
   form.addEventListener('submit', async function (ev) {
     ev.preventDefault();
     clearErrors();
-    const d = { t: TOKEN, fname: $('f-fname').value, lname: $('f-lname').value, tel: $('f-tel').value, username: $('f-username').value.trim(), password: $('f-password').value.trim(), password2: $('f-password2').value.trim() };
+    const d = { t: TOKEN, fname: $('f-fname').value, lname: $('f-lname').value, tel: $('f-tel').value, email: $('f-email').value.trim(), username: $('f-username').value.trim(), password: $('f-password').value.trim(), password2: $('f-password2').value.trim() };
     const bad = localCheck(d);
     if (bad) { showError(bad[0], bad[1]); return; }
-    busy(true, 'กำลังสมัคร...');
-    let j;
-    try {
-      j = await fetch('handle_register.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) }).then(r => r.json());
-    } catch (e) { j = { success: false, error: 'เชื่อมต่อไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่' }; }
-    if (!j || !j.success) { busy(false); showError((j && j.error) || 'สมัครสมาชิกไม่สำเร็จ', j && j.field); return; }
-    // สมัครแล้ว => เข้าสู่ระบบให้เลย
-    busy(true, 'สมัครสำเร็จ กำลังเข้าสู่ระบบ...');
-    const al = $('auto-login');
-    al.LogInName.value = d.username;
-    al.LogInPassWord.value = d.password;
-    al.submit();
+    busy(true, 'กำลังส่งรหัสยืนยันไปที่อีเมล...');
+    const j = await post(d);
+    if (j && j.success && j.otp_sent) { showOtp(d, j); return; }
+    if (j && j.wait && pending && pending.email === d.email) { showOtp(d, { email: d.email, cooldown: j.wait }); otpErr(j.error); return; }
+    busy(false); showError((j && j.error) || 'สมัครสมาชิกไม่สำเร็จ', j && j.field);
   });
 })();
 </script>

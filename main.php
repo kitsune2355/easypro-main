@@ -71,7 +71,7 @@ $rolePerms = ur_perms($connect, (int)$sess_user_agency, (string)$_SESSION['sess_
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://unpkg.com/lucide@1.94.0/dist/umd/lucide.min.js"></script>
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=chevron_left,chevron_right,close,corporate_fare,done_all,expand_more,install_mobile,lock_reset,logout,menu,notifications,notifications_active,notifications_off,person,visibility&display=block" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=alternate_email,chevron_left,chevron_right,close,corporate_fare,done_all,expand_more,install_mobile,lock_reset,logout,menu,notifications,notifications_active,notifications_off,person,visibility&display=block" />
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <script>
@@ -443,6 +443,9 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
                   <button type="button" role="menuitem" id="menu-change-password" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-sky-50 hover:text-sky-700 text-left">
                       <span class="material-symbols-rounded text-[18px]">lock_reset</span> เปลี่ยนรหัสผ่าน
                   </button>
+                  <button type="button" role="menuitem" id="menu-email" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-sky-50 hover:text-sky-700 text-left">
+                      <span class="material-symbols-rounded text-[18px]">alternate_email</span> อีเมลสำหรับลืมรหัสผ่าน
+                  </button>
                   <a role="menuitem" href="install.php" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-sky-50 hover:text-sky-700 text-left">
                       <span class="material-symbols-rounded text-[18px]">install_mobile</span> ติดตั้งแอปบนมือถือ
                   </a>
@@ -530,7 +533,8 @@ if (isset($_SESSION['sess_user_level_es']) && ($_SESSION['sess_user_level_es'] =
         <div class="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-100">
             <button type="button" onclick="window.easyTestPush && easyTestPush(this)" class="col-span-2 flex items-center justify-center gap-2 h-11 rounded-xl bg-sky-50 text-sky-700 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">notifications_active</span><span data-label>ทดสอบแจ้งเตือน</span></button>
             <button type="button" id="ms-change-password" class="flex items-center justify-center gap-2 h-11 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">lock_reset</span>เปลี่ยนรหัสผ่าน</button>
-            <button type="button" onclick="window.location.href='config_ctrl/logout.php'" class="flex items-center justify-center gap-2 h-11 rounded-xl bg-red-50 text-red-600 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">logout</span>ออกจากระบบ</button>
+            <button type="button" id="ms-email" class="flex items-center justify-center gap-2 h-11 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">alternate_email</span>อีเมลกู้รหัส</button>
+            <button type="button" onclick="window.location.href='config_ctrl/logout.php'" class="col-span-2 flex items-center justify-center gap-2 h-11 rounded-xl bg-red-50 text-red-600 text-sm font-medium"><span class="material-symbols-rounded text-[19px]">logout</span>ออกจากระบบ</button>
         </div>
     </div>
 </div>
@@ -542,6 +546,7 @@ $cdKey = (string)($_SESSION['sess_user_id_es'] ?? '') . ':' . (int)($sess_user_a
 ?>
 <script>window.CHAT_DOCK_CFG = { on: <?php echo $cdOn ? 'true' : 'false'; ?>, key: <?php echo json_encode($cdKey); ?>, frame: 'content-iframe' };</script>
 <script src="js/repair_chat.js?v=<?php echo @filemtime(__DIR__ . '/js/repair_chat.js') ?: time(); ?>"></script>
+<script src="js/account.js?v=<?php echo (int)@filemtime(__DIR__ . '/js/account.js'); ?>"></script>
 <script src="js/chat_dock.js?v=<?php echo @filemtime(__DIR__ . '/js/chat_dock.js') ?: time(); ?>"></script>
 <script>
 const rolePerms = <?php echo json_encode($rolePerms); ?>;
@@ -975,8 +980,11 @@ document.querySelectorAll('[data-close-sheet]').forEach(function (el) { el.addEv
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMoreSheet(); closeQrScan(); } });
 document.getElementById('ms-change-password').addEventListener('click', function () {
     closeMoreSheet();
-    const b = document.getElementById('menu-change-password');
-    if (b) b.click();
+    if (window.EasyAccount) EasyAccount.changePassword();
+});
+document.getElementById('ms-email').addEventListener('click', function () {
+    closeMoreSheet();
+    if (window.EasyAccount) EasyAccount.editEmail();
 });
 
 // คีย์บอร์ดบนมือถือเปิด (ความสูงจอที่มองเห็นลดลงมาก) => ซ่อนแถบล่าง ไม่ให้ดันขึ้นมาบังช่องกรอก
@@ -1784,55 +1792,9 @@ document.addEventListener('DOMContentLoaded', function() {
     document.addEventListener('click', (e) => { if (!menu.contains(e.target)) close(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
 
-    const field = (id, label, ph) => `
-        <div class="text-left">
-            <label for="${id}" class="text-xs text-slate-500 font-semibold mb-1 block">${label}</label>
-            <div class="relative">
-                <input id="${id}" type="password" autocomplete="${id === 'cp-current' ? 'current-password' : 'new-password'}" placeholder="${ph}"
-                    class="w-full pl-3 pr-10 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500">
-                <button type="button" data-eye="${id}" tabindex="-1" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-sky-600" aria-label="แสดงรหัสผ่าน">
-                    <span class="material-symbols-rounded text-[18px]">visibility</span>
-                </button>
-            </div>
-        </div>`;
-
-    document.getElementById('menu-change-password').addEventListener('click', async () => {
-        close();
-        const r = await Swal.fire({
-            title: 'เปลี่ยนรหัสผ่าน',
-            html: `<div class="flex flex-col gap-3">${field('cp-current', 'รหัสผ่านเดิม', 'กรอกรหัสผ่านปัจจุบัน')}${field('cp-new1', 'รหัสผ่านใหม่', 'อย่างน้อย 4 ตัวอักษร')}${field('cp-new2', 'ยืนยันรหัสผ่านใหม่', 'กรอกรหัสผ่านใหม่อีกครั้ง')}</div>`,
-            focusConfirm: false, showCancelButton: true,
-            confirmButtonText: 'บันทึกรหัสผ่าน', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#006B9F',
-            showLoaderOnConfirm: true, allowOutsideClick: () => !Swal.isLoading(),
-            didOpen: (pop) => {
-                pop.querySelector('#cp-current').focus();
-                pop.querySelectorAll('[data-eye]').forEach((b) => b.addEventListener('click', () => {
-                    const inp = pop.querySelector('#' + b.dataset.eye);
-                    inp.type = inp.type === 'password' ? 'text' : 'password';
-                    b.querySelector('span').textContent = inp.type === 'password' ? 'visibility' : 'visibility_off';
-                }));
-            },
-            preConfirm: async () => {
-                const cur = document.getElementById('cp-current').value;
-                const p1 = document.getElementById('cp-new1').value;
-                const p2 = document.getElementById('cp-new2').value;
-                if (!cur || !p1 || !p2) return Swal.showValidationMessage('กรุณากรอกให้ครบทุกช่อง');
-                if (p1.length < 4) return Swal.showValidationMessage('รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร');
-                if (p1 !== p2) return Swal.showValidationMessage('รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน');
-                if (p1 === cur) return Swal.showValidationMessage('รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม');
-                try {
-                    const res = await fetch('handle_account.php?action=change_my_password', {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ current: cur, password: p1 })
-                    });
-                    const j = await res.json();
-                    if (!j.success) return Swal.showValidationMessage(j.error || 'เปลี่ยนรหัสผ่านไม่สำเร็จ');
-                    return j;
-                } catch (e) { return Swal.showValidationMessage('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); }
-            }
-        });
-        if (r.isConfirmed) Swal.fire({ icon: 'success', title: 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว', text: 'ครั้งหน้าใช้รหัสผ่านใหม่เข้าสู่ระบบ', timer: 2200, showConfirmButton: false });
-    });
+    // เปลี่ยนรหัสผ่าน / อีเมลสำหรับลืมรหัสผ่าน => js/account.js (ใช้ร่วมกับ main2.php)
+    document.getElementById('menu-change-password').addEventListener('click', () => { close(); if (window.EasyAccount) EasyAccount.changePassword(); });
+    document.getElementById('menu-email').addEventListener('click', () => { close(); if (window.EasyAccount) EasyAccount.editEmail(); });
 })();
 </script>
 

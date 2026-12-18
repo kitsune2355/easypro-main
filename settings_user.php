@@ -446,7 +446,7 @@ include "config_ctrl/checksession.php";
         // --- Handsontable Init ---
         const hot = new Handsontable(container, {
             data: [], 
-            colHeaders: ['Username', 'ชื่อ', 'นามสกุล', 'ระดับผู้ใช้', 'ตำแหน่ง', 'เบอร์โทรศัพท์', 'สถานะ', 'QR Login', 'จัดการ'],
+            colHeaders: ['Username', 'ชื่อ', 'นามสกุล', 'ระดับผู้ใช้', 'ตำแหน่ง', 'เบอร์โทรศัพท์', 'อีเมล (ลืมรหัสผ่าน)', 'สถานะ', 'QR Login', 'จัดการ'],
             columns: [
                 { data: 'user_id', type: 'text', renderer: customCellRenderer, className: 'font-bold text-[--color-primary]' },
                 { data: 'user_name', type: 'text', renderer: customCellRenderer },
@@ -454,6 +454,7 @@ include "config_ctrl/checksession.php";
                 { data: 'user_level', type: 'dropdown', source: ['ผู้ใช้งานทั่วไป', 'ช่าง', 'หัวหน้าช่าง', 'ผู้ดูแลระบบ (Admin)'], renderer: dropdownRenderer },   // ผู้ใช้งานทั่วไป => main2.php (แจ้งซ่อม) · อื่น ๆ => main.php (config_ctrl/user_roles.php)
                 { data: 'dep_name', type: 'dropdown', source: [], renderer: dropdownRenderer }, 
                 { data: 'user_tel', type: 'text', renderer: customCellRenderer },
+                { data: 'user_email', type: 'text', renderer: customCellRenderer },   // รับรหัส OTP เมื่อลืมรหัสผ่าน (forgot_password.php)
                 { data: 'status', type: 'checkbox', checkedTemplate: 'Active', uncheckedTemplate: 'Inactive', renderer: statusCheckboxRenderer, className: 'htCenter htMiddle' },
                 { data: 'qr_action', renderer: qrRenderer, readOnly: true, width: 60, className: 'htCenter htMiddle' },
                 { data: 'action', renderer: actionRenderer, readOnly: true, width: 80, className: 'htCenter htMiddle' }
@@ -549,6 +550,7 @@ include "config_ctrl/checksession.php";
                     user_level: "ช่าง", 
                     dep_name: "", 
                     user_tel: "", 
+                    user_email: "",
                     status: "Active"
                 };
                 cachedNewRows.unshift(newObj); // ดันแถวใหม่ไปบนสุดของ Cache
@@ -684,6 +686,7 @@ include "config_ctrl/checksession.php";
                         { header: 'ระดับผู้ใช้', key: 'user_level', width: 15 },
                         { header: 'แผนก/ระดับ', key: 'dep_name', width: 20 },
                         { header: 'เบอร์โทรศัพท์', key: 'user_tel', width: 15 },
+                        { header: 'อีเมล', key: 'user_email', width: 26 },
                         { header: 'สถานะ', key: 'status', width: 15 },
                         { header: 'QR Login', key: 'qr_login', width: 15 } // คอลัมน์สำหรับใส่รูป
                     ];
@@ -701,6 +704,7 @@ include "config_ctrl/checksession.php";
                             user_level: rowData.user_level || '',
                             dep_name: rowData.dep_name || '',
                             user_tel: rowData.user_tel || '',
+                            user_email: rowData.user_email || '',
                             status: rowData.status || 'Inactive'
                         });
 
@@ -722,7 +726,7 @@ include "config_ctrl/checksession.php";
 
                             // วางรูปภาพลงในเซลล์ของ Worksheet
                             worksheet.addImage(imageId, {
-                                tl: { col: 7, row: row.number - 1 + 0.1 }, // col 7 คือคอลัมน์ที่ 8 (index เริ่มที่ 0), +0.1 คือ offset ขอบบนเล็กน้อย
+                                tl: { col: 8, row: row.number - 1 + 0.1 }, // col 8 คือคอลัมน์ที่ 9 (index เริ่มที่ 0), +0.1 คือ offset ขอบบนเล็กน้อย
                                 ext: { width: 75, height: 75 } // ขนาดรูป QR ใน Excel
                             });
                         }
