@@ -18,7 +18,7 @@ if (!function_exists('pr_ensure')) {
     define('PR_COOLDOWN_SEC', 60);     // ขอรหัสใหม่ได้ทุกกี่วินาที (ต่ออีเมล)
     define('PR_PER_EMAIL_HOUR', 5);    // ขอได้กี่ครั้งต่อชั่วโมง (ต่ออีเมล)
     define('PR_PER_IP_HOUR', 15);      // ขอได้กี่ครั้งต่อชั่วโมง (ต่อเครื่อง/IP)
-    define('PR_PW_MIN', 6);            // รหัสผ่านใหม่อย่างน้อยกี่ตัว (เท่าหน้าสมัครสมาชิก)
+    define('PR_PW_MIN', 4);            // รหัสผ่านใหม่อย่างน้อยกี่ตัว — เท่ากันทุกหน้า (สมัครสมาชิก · เปลี่ยนรหัสเอง · รหัสตั้งต้น 4123 ที่ผู้ดูแลรีเซ็ตให้)
     define('PR_EMAIL_MAX', 50);        // tb_user.user_email varchar(50)
 
     function pr_ensure($connect) {

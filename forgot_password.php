@@ -88,7 +88,7 @@
           <input id="f-pw" type="password" autocomplete="new-password" maxlength="72" required class="inp pr-16">
           <button type="button" data-pw="f-pw" class="pw-toggle absolute inset-y-0 right-0 px-4 text-slate-400 hover:text-slate-600 text-sm">แสดง</button>
         </div>
-        <p class="mt-1 text-xs text-slate-500">อย่างน้อย 6 ตัวอักษร</p>
+        <p class="mt-1 text-xs text-slate-500">อย่างน้อย 4 ตัวอักษร</p>
       </div>
       <div>
         <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="f-pw2">ยืนยันรหัสผ่านใหม่</label>
@@ -243,7 +243,7 @@
     ev.preventDefault(); err(this, '');
     const uid = $('f-user').value, pw = $('f-pw').value.trim(), pw2 = $('f-pw2').value.trim();
     if (!uid) { err(this, 'กรุณาเลือกบัญชี'); return; }
-    if (pw.length < 6) { err(this, 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร'); $('f-pw').focus(); return; }
+    if (pw.length < 4) { err(this, 'รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร'); $('f-pw').focus(); return; }
     if (pw !== pw2) { err(this, 'ยืนยันรหัสผ่านไม่ตรงกัน'); $('f-pw2').focus(); return; }
     busy(this, true, 'กำลังบันทึก...');
     const j = await api('reset', { token: token, user_id: uid, password: pw, password2: pw2 });

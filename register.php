@@ -109,7 +109,7 @@ $e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
             <svg class="eye-off hidden" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
           </button>
         </div>
-        <p id="h-password" class="mt-1 text-xs text-slate-500">อย่างน้อย 6 ตัวอักษร</p>
+        <p id="h-password" class="mt-1 text-xs text-slate-500">อย่างน้อย 4 ตัวอักษร</p>
         <p class="err hidden mt-1 text-xs text-rose-600" data-for="password"></p>
       </div>
       <div>
@@ -207,7 +207,7 @@ $e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
     if (!/^0\d{8,9}$/.test(d.tel)) return ['เบอร์โทรไม่ถูกต้อง (ตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0)', 'tel'];
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return ['กรุณากรอกอีเมลให้ถูกต้อง (ใช้รับรหัสเมื่อลืมรหัสผ่าน)', 'email'];
     if (!/^[A-Za-z0-9._-]{4,20}$/.test(d.username)) return ['ชื่อผู้ใช้ใช้ได้เฉพาะภาษาอังกฤษ ตัวเลข และ . - _ ยาว 4–20 ตัว ไม่เว้นวรรค', 'username'];
-    if (d.password.length < 6) return ['รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร', 'password'];
+    if (d.password.length < 4) return ['รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร', 'password'];
     if (d.password !== d.password2) return ['ยืนยันรหัสผ่านไม่ตรงกัน', 'password2'];
     return null;
   }
