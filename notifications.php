@@ -169,8 +169,8 @@ include "config_ctrl/checksession.php";
                                         window.parent.navigate('maintenance_info.php');
                                         break;
                                     case 'sla_overdue_summary':
-                                        if (String(item.url || '').indexOf('?id=') !== -1) sessionStorage.setItem('_edit_id', item.related_id);
-                                        window.parent.navigate('maintenance_info.php');
+                                        if (String(item.url || '').indexOf('?id=') !== -1) { sessionStorage.setItem('_edit_id', item.related_id); window.parent.navigate('maintenance_info.php'); }
+                                        else window.parent.navigate('maintenance_info.php', '?status=sla_overdue');   // หลายงาน => กรองเฉพาะงานที่ค้างรับเกิน SLA
                                         break;
                                     case 'repair_chat':
                                         window.parent.navigate('chat.php');

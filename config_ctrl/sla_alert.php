@@ -241,7 +241,7 @@ if (!function_exists('sla_alert_run')) {
                     $msg = [
                         'title' => '⏰ ค้างรับงานเกิน SLA ' . count($js) . ' งาน',
                         'body'  => sla_alert_list(array_column($js, 'rp_format')) . "\nยังไม่มีผู้กดรับงาน — แตะเพื่อดูรายการ",
-                        'url'   => 'main.php#maintenance_info.php',
+                        'url'   => 'main.php?status=sla_overdue#maintenance_info.php',   // หลายงาน => กรองเฉพาะงานที่ค้างรับเกิน SLA
                         'tag'   => 'sla-overdue',
                     ];
                 }

@@ -507,6 +507,9 @@ $udChatOn = !empty($connect) && ur_chat_on($connect, $ag_id, (string)($_SESSION[
 			  // แทรกตัวกรองย่อยของ "กำลังดำเนินการ" ไว้ใต้สถานะนั้น
 			  const ip = normalized.indexOf('inprogress');
 			  normalized.splice(ip === -1 ? normalized.length : ip + 1, 0, ...Object.keys(HOLD_FILTER_VALUES));
+			  // ค้างรับงานเกิน SLA ไว้ใต้ "รอดำเนินการ"
+			  const pd = normalized.indexOf('pending');
+			  normalized.splice(pd === -1 ? 0 : pd + 1, 0, ...Object.keys(PENDING_FILTER_VALUES));
 
 			  params.success(normalized);
 			})
@@ -516,7 +519,7 @@ $udChatOn = !empty($connect) && ur_chat_on($connect, $ag_id, (string)($_SESSION[
 		valueFormatter: (p) => statusToThai(p.value),
 		// คงลำดับตามสถานะงาน (ตัวกรองย่อยอยู่ใต้ "กำลังดำเนินการ") — ค่าเริ่มต้นของ AG Grid เรียงตามตัวอักษรของรหัส
 		comparator: (a, b) => {
-		  const order = ['pending', 'inprogress', ...Object.keys(HOLD_FILTER_VALUES), 'completed', 'feedback', 'cancel'];
+		  const order = ['pending', ...Object.keys(PENDING_FILTER_VALUES), 'inprogress', ...Object.keys(HOLD_FILTER_VALUES), 'completed', 'feedback', 'cancel'];
 		  const ia = order.indexOf(a), ib = order.indexOf(b);
 		  return (ia === -1 ? order.length : ia) - (ib === -1 ? order.length : ib);
 		},
@@ -626,7 +629,10 @@ $udChatOn = !empty($connect) && ur_chat_on($connect, $ag_id, (string)($_SESSION[
       hold_other:    '└ พักงาน · อื่นๆ',
     };
 
-    const statusToThai = (v) => HOLD_FILTER_VALUES[v] || STATUS_META[normalizeStatus(v)]?.th || (v ?? '');
+    // ค่าเสมือนใต้ "รอดำเนินการ" (กรองฝั่ง server) — กดแจ้งเตือน "ค้างรับงานเกิน SLA N งาน" => ?status=sla_overdue
+    const PENDING_FILTER_VALUES = { sla_overdue: '└ ⏰ ค้างรับงานเกิน SLA' };
+
+    const statusToThai = (v) => PENDING_FILTER_VALUES[v] || HOLD_FILTER_VALUES[v] || STATUS_META[normalizeStatus(v)]?.th || (v ?? '');
 
     // ป้ายพักงาน (row.hold จาก get_all): เหตุผล · พักมากี่วัน + อะไหล่เข้าแล้ว / วันที่คาดว่ากลับมาทำ (เลยกำหนด = แดง)
     const holdSubText = (h) => {

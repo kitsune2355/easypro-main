@@ -209,7 +209,7 @@ switch ($action) {
                 $title_text = '⏰ ' . $slaLines[0];
                 $title_display = $title_text;
                 $slaMulti = (bool)preg_match('/^ค้างรับงานเกิน SLA \d+ งาน/u', $slaLines[0]);
-                $link_url = $slaMulti ? 'maintenance_info.php' : "maintenance_info.php?id=" . $row['related_id'];
+                $link_url = $slaMulti ? 'maintenance_info.php?status=sla_overdue' : "maintenance_info.php?id=" . $row['related_id'];
             } elseif ($row['type'] === 'repair_sla_overdue') {   // เกิน SLA รับงานแล้วยังไม่มีผู้รับ (config_ctrl/sla_alert.php)
                 $title_text = '⏰ เกิน SLA ยังไม่รับงาน';
                 $title_display = '⏰ ' . $row['rp_format'];

@@ -1068,7 +1068,7 @@ window.openNotification = function(item) {
             break;
         case 'sla_overdue_summary':    // งานค้างรับเกิน SLA — งานเดียว => เปิดงานนั้น · หลายงาน => รายการแจ้งซ่อม
             if (String(item.url || '').indexOf('?id=') !== -1) { sessionStorage.setItem('_edit_id', item.related_id); navigate('maintenance_info.php', '?id=' + id); }
-            else navigate('maintenance_info.php');
+            else navigate('maintenance_info.php', '?status=sla_overdue');   // หลายงาน => กรองเฉพาะงานที่ค้างรับเกิน SLA
             break;
         case 'repair_chat':            // ข้อความแชทจากผู้แจ้ง => หน้าแชทของงานนั้น
             navigate('chat.php', '?id=' + id);
