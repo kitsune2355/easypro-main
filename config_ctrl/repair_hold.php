@@ -105,6 +105,35 @@ if (!function_exists('rh_ensure')) {
         });
     }
 
+    // แจ้งผู้แจ้ง (Web Push — ช่องทางเดียวกับ ช่างรับงานแล้ว / ซ่อมเสร็จแล้ว): พักงาน / กลับมาดำเนินการ
+    //  ส่งถึงบัญชีที่แจ้ง + เครื่องที่ติดตามงานนี้ (QR/ลิงก์) · กดแล้วเปิด track.php ของงาน
+    //  พักงาน: เหตุผล + รายละเอียดที่ผู้แจ้งดูได้ (tk_hold_why) + วันที่คาดว่ากลับมาทำ — ไม่ส่งผู้รับเหมา/ค่าใช้จ่าย/PO/หมายเหตุภายใน
+    function rh_notify_reporter($connect, $kind, $rp_id, array $hold) {
+        $rp_id = (int)$rp_id;
+        require_once __DIR__ . '/web_push.php';
+        wp_defer($connect, function ($connect) use ($kind, $rp_id, $hold) {
+            require_once __DIR__ . '/repair_track.php';
+            $r = rh_rows($connect, "SELECT rp_format, problem_detail, created_by FROM repair_requests WHERE id = ?", 'i', [$rp_id]);
+            if (!$r) return;
+            $tk = rt_token_for($connect, $rp_id);
+            if ($tk === '') return;
+            $prob = trim(preg_replace('/\s+/u', ' ', (string)$r[0]['problem_detail']));
+            if (mb_strlen($prob) > 100) $prob = mb_substr($prob, 0, 100) . '…';
+            if ($kind === 'hold') {
+                $reasons = rh_reasons();
+                $why = tk_hold_why($hold);
+                $lines = ['เหตุผล: ' . (isset($reasons[$hold['reason']]) ? $reasons[$hold['reason']] : $hold['reason']) . ($why !== '' ? ' — ' . $why : '')];
+                $lines[] = !empty($hold['eta']) ? 'คาดว่ากลับมาทำ ' . tk_thdate($hold['eta']) : 'ช่างจะแจ้งอีกครั้งเมื่อกลับมาดำเนินการ';
+                $msg = ['title' => '⏸ งานพักไว้ชั่วคราว · ' . $r[0]['rp_format'], 'body' => implode("\n", $lines) . ($prob !== '' ? "\n" . $prob : '')];
+            } else {
+                $msg = ['title' => '▶️ กลับมาดำเนินการแล้ว · ' . $r[0]['rp_format'], 'body' => 'ช่างกลับมาดำเนินการงานนี้ต่อแล้ว' . ($prob !== '' ? "\n" . $prob : '')];
+            }
+            $msg['url'] = 'track.php?t=' . $tk;
+            $msg['tag'] = 'status-' . $rp_id;   // tag เดียวกับ รับงาน/ซ่อมเสร็จ => แจ้งเตือนล่าสุดแทนอันเก่าในเครื่อง
+            wp_notify_reporter($connect, $rp_id, (string)$r[0]['created_by'], $msg);
+        });
+    }
+
     // งานที่กำลังพักอยู่ (1 งานพักได้ครั้งละ 1 รอบ)
     function rh_active($connect, $rp_id) {
         $r = rh_rows($connect, "SELECT * FROM repair_holds WHERE rp_id = ? AND ended_at IS NULL ORDER BY id DESC LIMIT 1", 'i', [(int)$rp_id]);

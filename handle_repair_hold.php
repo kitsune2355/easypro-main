@@ -145,6 +145,7 @@ try {
         rh_notify($connect, 'repair_hold', $job['id'], "{$job['rp_format']} พักงาน: {$REASONS[$reason]}" . ($eta ? ' (คาดว่ากลับมาทำ ' . date('d/m/', strtotime($eta)) . ((int)substr($eta, 0, 4) + 543) . ')' : ''));
         $connect->commit();
         $h = rh_rows($connect, "SELECT * FROM repair_holds WHERE id = ?", 'i', [$hid])[0];
+        rh_notify_reporter($connect, 'hold', $job['id'], $h);   // แจ้งผู้แจ้ง: พักงาน + เหตุผล + วันที่คาดว่ากลับมาทำ
         out(['success' => true, 'active' => hold_out($connect, $h)]);
     }
 
@@ -154,6 +155,7 @@ try {
         if (!$h) fail('งานนี้ไม่ได้พักงานอยู่');
         $out = hold_out($connect, $h);
         rh_exec($connect, "UPDATE repair_holds SET ended_at = NOW(), ended_by = ?, end_type = 'resume' WHERE id = ?", 'si', [$ME, (int)$h['id']]);
+        rh_notify_reporter($connect, 'resume', $job['id'], $h);   // แจ้งผู้แจ้ง: กลับมาดำเนินการแล้ว
         $got = array_values(array_filter($out['parts'], function ($p) { return $p['arrived_at'] !== null; }));
         $miss = array_values(array_filter($out['parts'], function ($p) { return $p['arrived_at'] === null; }));
         out(['success' => true, 'arrived' => $got, 'missing' => $miss]);
