@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // ข้อมูลกราฟ PM บนหน้า Dashboard (dashboard.php → ส่วน PM Monitoring)
 //  ?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD[&area_id=]
 //  ช่วงข้อมูลอิงวันที่ตามแผน (pm_plan_events.event_date) — หน่วยงานจาก session

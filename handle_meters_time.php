@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // แสดงข้อผิดพลาด PHP เพื่อการตรวจสอบ (ปิดเมื่อขึ้น Production)
 ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);

@@ -276,6 +276,7 @@ $rolePerms = array();
 <?php $pwaPush = true; include __DIR__ . "/config_ctrl/pwa_head.php"; /* PWA: ติดตั้งเป็นแอป + แจ้งเตือน */ ?>
 </head>
 <body class="bg-overlay flex min-h-screen overflow-hidden">
+<?php include __DIR__ . "/config_ctrl/view_as_bar.php"; /* Super Admin ดูในมุมมองผู้ใช้ (อ่านอย่างเดียว) */ ?>
 
 <?php
 $needAgencyPopup = 0;

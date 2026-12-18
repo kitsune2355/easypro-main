@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // handle_repair_eval.php — ผู้แจ้งประเมินความพึงพอใจงานซ่อมที่เสร็จแล้ว (my_repairs.php / track.php)
 //  POST {id | t, score 1-5, comment}   id = ใบงานที่บัญชีนี้แจ้ง (created_by) · t = โทเคนติดตามงาน (track.php ไม่ต้องล็อกอิน)
 //  บันทึกลง tb_repair_evaluation (ตารางเดียวกับแบบประเมินทางอีเมล repair_evaluation.php) — ใบงานละ 1 ครั้ง

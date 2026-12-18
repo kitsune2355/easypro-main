@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // โลโก้บริษัทลูกค้า (ต่อหน่วยงานที่ล็อกอินอยู่) — settings_agency_logo.php
 //  GET  ?action=get
 //  POST ?action=upload  (multipart: logo)  — admin / super_admin

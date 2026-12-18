@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // ใบขออนุมัติจัดซื้อ (PR) — API ของเมนู "ใบขอซื้อ (PR)" ใน stock.php (หน่วยงานจาก session เท่านั้น)
 //  GET  ?action=defaults                       ค่าเริ่มต้นของใบใหม่ (เลขที่ถัดไป, ชื่อผู้ขอ)
 //  GET  ?action=products                       สินค้าในสต็อก (ช่องค้นหาเพิ่มรายการในฟอร์ม)

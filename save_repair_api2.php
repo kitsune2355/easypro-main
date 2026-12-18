@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // save_repair_api2.php — บันทึกแจ้งซ่อม (ต่อจาก save_repair_api1.php) + วิดีโอ 1 คลิป (name="video") ใช้กับ maintenance_request.php
 @session_start();
 include __DIR__ . "/config_ctrl/connect.php";

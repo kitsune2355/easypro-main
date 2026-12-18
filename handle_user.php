@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // handle_user.php — จัดการผู้ใช้ของหน่วยงาน (settings_user.php)
 //  สิทธิ์: ล็อกอินแล้ว + ระดับ admin / super_admin (อ่านระดับล่าสุดจากฐานข้อมูล) — ไม่ใช่บัญชี QR
 //  ขอบเขต: เฉพาะผู้ใช้ของหน่วยงานที่เลือกอยู่ใน session (ไม่ใช้ ag_id ที่ส่งมา) · แก้/เปลี่ยนรหัสบัญชี super_admin ไม่ได้

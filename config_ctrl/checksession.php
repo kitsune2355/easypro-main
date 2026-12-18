@@ -6,6 +6,9 @@
     session_start();
 }
 
+// โหมดดูในมุมมองผู้ใช้ของ Super Admin = อ่านอย่างเดียว (ไม่มีผลกับผู้ใช้ปกติ)
+require_once __DIR__ . '/view_as_guard.php';
+
 // login.php ในโฟลเดอร์ของระบบที่เปิดอยู่ (/es/, /es1/, localhost ...) — ไม่ฝังโดเมน/โฟลเดอร์
 //  แอปที่ติดตั้ง (PWA) ใช้ได้เฉพาะในโฟลเดอร์ที่ติดตั้ง ถ้าพาไปโฟลเดอร์อื่น Chrome จะแสดงแถบ URL ด้านบน
 $loginUrl = 'login.php';
@@ -46,7 +49,7 @@ if (empty($_SESSION['session_time'])) {
 $overtime = time() - (int)$_SESSION['session_time'];
 
 /* หน่วยงานหมดสัญญาระหว่างที่ยังล็อกอินอยู่ => ออกจากระบบพร้อมข้อความ (super_admin ใช้งานต่อได้) */
-if ($_SESSION['sess_user_level_es'] !== 'super_admin' && !empty($_SESSION['sess_ag_end_date'])) {
+if ($_SESSION['sess_user_level_es'] !== 'super_admin' && empty($_SESSION['sess_viewas']) && !empty($_SESSION['sess_ag_end_date'])) {
     require_once __DIR__ . '/agency_contract.php';
     if (agc_is_expired($_SESSION['sess_ag_end_date'])) {
         agc_block(agc_message([['name' => (string)($_SESSION['sess_agency_name'] ?? ''), 'end' => $_SESSION['sess_ag_end_date']]]), $loginUrl);

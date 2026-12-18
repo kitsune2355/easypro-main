@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 @session_start();
 header('Content-Type: application/json; charset=utf-8');
 ini_set('display_errors', 0);

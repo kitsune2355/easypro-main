@@ -1,4 +1,4 @@
-<?php 
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */ 
 define("SB_M1","data_6");
 define("SB_M2","Setting_channel_1");
 define("SB_M3","data_2_1_1");

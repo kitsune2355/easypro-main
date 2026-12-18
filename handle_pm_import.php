@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 //handle_pm_import.php — นำเข้า Yearly PM Schedule (Excel): สร้างเช็คชีต แล้วให้แอดมินกรอกแผน PM ในตาราง
 @session_start();
 include 'config_ctrl/connect.php';

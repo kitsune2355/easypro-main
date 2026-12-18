@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // push_subscribe.php — เปิด/ปิดการแจ้งเตือน (Web Push) ของเครื่องนี้ · ต้องล็อกอิน · ใช้กับ js/push.js
 //  GET  ?action=key                                   กุญแจสาธารณะ VAPID (applicationServerKey)
 //  POST {action:'subscribe', subscription:{endpoint,…}}  บันทึก/อัปเดตเครื่องนี้ (ผูกผู้ใช้ + หน่วยงานปัจจุบัน)

@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // handle_repair_remind.php — ผู้แจ้งกด "เตือนช่าง" ตอนงานถูกพักไว้ (my_repairs.php / track.php)
 //  POST {id | t}   id = ใบงานที่บัญชีนี้แจ้ง (created_by) · t = โทเคนติดตามงาน (track.php ไม่ต้องล็อกอิน)
 //  เงื่อนไข: งานยังพักอยู่ + เตือนครั้งก่อนเกิน RR_COOLDOWN_HOURS ชม. (config_ctrl/repair_remind.php)

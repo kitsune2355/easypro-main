@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // รหัสผ่านผู้ใช้ (ตรวจ session ทุกครั้ง)
 //  POST ?action=change_my_password  {current, password}  เปลี่ยนรหัสผ่านของตัวเอง (ต้องกรอกรหัสผ่านเดิม)
 //  POST ?action=reset_password      {id}                  คืนค่ารหัสผ่านเป็นค่าตั้งต้น 4123 — admin / super_admin

@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 include 'config_ctrl/connect.php'; 
 header('Content-Type: application/json; charset=utf-8');
 date_default_timezone_set('Asia/Bangkok'); 

@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // push_pull.php — sw.js ได้ push แล้วมาดึงข้อความที่รอแสดงของเครื่องนี้ (คิว push_queue) · ระบุเครื่องด้วย endpoint ของการสมัคร
 //  POST {endpoint} => {items:[{title, body, url, tag}]} — ทีละ 1 ข้อความ (เก่าสุดก่อน · ไม่เกิน 24 ชั่วโมง · ดึงแล้วไม่ส่งซ้ำ)
 //  ส่ง push 1 ครั้งต่อ 1 ข้อความ (wp_notify_subs) => push ที่มาติดกันได้ข้อความของตัวเอง ไม่มีครั้งไหนว่าง

@@ -2622,6 +2622,7 @@ return all;
           <!-- จอเล็ก: ชื่อหน่วยงานขึ้นบรรทัดใหม่ได้ (ไม่ตัด) · ปุ่ม Export เหลือแต่ไอคอน -->
           <div class="flex items-start gap-2 pr-8"><span class="am-dot flex-none mt-[9px]" style="background:${st[1]}"></span>
             <h3 class="min-w-0 flex-1 text-[16px] sm:text-[17px] font-bold text-slate-800 leading-snug [overflow-wrap:anywhere]">${esc(a.name)} <span class="text-[12px] font-semibold whitespace-nowrap align-middle" style="color:${st[1]}">${st[0]}</span></h3>
+            <button type="button" id="am-viewas" class="h-8 px-2.5 sm:px-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 text-xs font-bold flex items-center gap-1.5 hover:bg-amber-100 flex-none" title="เปิดหน้าจอแบบที่ผู้ใช้ของหน่วยงานนี้เห็น (อ่านอย่างเดียว ไม่บันทึกอะไร)" aria-label="ดูในมุมมองผู้ใช้">${ico('eye', 'w-3.5 h-3.5')}<span class="hidden sm:inline">ดูในมุมมองผู้ใช้</span></button>
             <button type="button" id="am-export-ag" class="h-8 px-2.5 sm:px-3 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-100 flex-none" title="ส่งออกข้อมูลทั้งหมดของหน่วยงานนี้" aria-label="Export Excel">${ico('file-spreadsheet', 'w-3.5 h-3.5')}<span class="hidden sm:inline">Export Excel</span></button></div>
           <div class="text-[12px] text-slate-500 mt-0.5 pl-4">${esc(a.code || '')} · สัญญา ${esc(thD(a.start))} – ${esc(thD(a.end))}${a.expired ? ' (หมดแล้ว)' : ''}${a.contract && a.contract.rounds > 1 ? ` · ${a.contract.rounds} รอบ (ต่อสัญญา ${a.contract.rounds - 1} ครั้ง)` : ''} · เคลื่อนไหวล่าสุด ${esc(thDT(a.last))}</div>
           <div id="am-tabs" class="flex flex-wrap gap-1 mt-4 pb-1">${tabs.map(t => `<button type="button" class="am-tab" data-tab="${t[0]}">${ico(t[2], 'w-3.5 h-3.5')}${t[1]}${t[3] != null ? `<span class="n">${nf(t[3])}</span>` : ''}</button>`).join('')}</div>
@@ -2634,10 +2635,45 @@ return all;
         if (window.lucide) lucide.createIcons();
         $('am-tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
         $('am-export-ag').addEventListener('click', () => exportAgency(a));
+        $('am-viewas').addEventListener('click', () => viewAs(a));
         showTab(tab || 'overview');
       },
       willClose: () => { window.removeEventListener('resize', fitDetail); closeUserPanel(); if (detailChart) { detailChart.destroy(); detailChart = null; } cur = null; }
     });
+  }
+
+  // ดูในมุมมองผู้ใช้ (อ่านอย่างเดียว) — เลือกผู้ใช้ของหน่วยงาน แล้วเปิดหน้าหลักแบบที่ผู้ใช้นั้นเห็น (handle_view_as.php)
+  async function viewAs(a) {
+    let r;
+    try { r = await (await fetch('handle_view_as.php?action=users&ag=' + a.ag_id)).json(); } catch (e) { r = { success: false, error: 'โหลดรายชื่อไม่สำเร็จ' }; }
+    if (!r.success) { Swal.fire({ icon: 'error', title: 'เปิดไม่ได้', text: r.error || 'ไม่สำเร็จ' }).then(() => openDetail(a.ag_id)); return; }
+    if (!r.users.length) { Swal.fire({ icon: 'info', title: 'ยังไม่มีผู้ใช้ในหน่วยงานนี้' }).then(() => openDetail(a.ag_id)); return; }
+    const LV = { admin: '#0369a1', technician_lead: '#7c3aed', technician: '#0f766e', employer: '#64748b' };
+    let chosen = '';
+    await Swal.fire({
+      title: 'ดูในมุมมองผู้ใช้', width: '30rem', showCancelButton: true, showConfirmButton: false, cancelButtonText: 'ยกเลิก',
+      html: `<div class="text-left">
+        <div class="text-[12.5px] text-slate-500 mb-3">${esc(r.agency)} · เปิดหน้าจอแบบที่ผู้ใช้คนนี้เห็น (เมนู สิทธิ์ งานของตัวเอง) <b class="text-amber-700">อ่านอย่างเดียว</b> — กดบันทึก/ลบ/ส่งข้อความ ระบบจะไม่ทำ · กลับได้ที่แถบด้านบน</div>
+        <input id="va-q" type="search" placeholder="ค้นหาชื่อ / รหัสผู้ใช้" class="input-clean w-full mb-2">
+        <div id="va-list" class="max-h-[50vh] overflow-y-auto -mx-1">${r.users.map(u => `<button type="button" class="va-u w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-50 text-left ${u.active ? '' : 'opacity-50'}" data-id="${esc(u.id)}" data-k="${esc((u.name + ' ' + u.id).toLowerCase())}">
+          <span class="w-8 h-8 rounded-full flex items-center justify-center text-white text-[12px] font-bold flex-none" style="background:${LV[u.level] || '#94a3b8'}">${esc((u.name || u.id).trim().charAt(0))}</span>
+          <span class="min-w-0 flex-1"><span class="block text-[13.5px] font-semibold text-slate-800 truncate">${esc(u.name || u.id)}</span>
+            <span class="block text-[11.5px] text-slate-400 truncate">${esc(u.id)} · ${esc(u.label)}${u.assigned ? ' · มอบหมายจากหน่วยงานอื่น' : ''}${u.active ? '' : ' · ปิดใช้งาน'}</span></span>
+          ${ico('chevron-right', 'w-4 h-4 text-slate-300 flex-none')}</button>`).join('')}</div></div>`,
+      didOpen: () => {
+        if (window.lucide) lucide.createIcons();
+        $('va-q').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.va-u').forEach(b => b.style.display = !q || b.dataset.k.includes(q) ? '' : 'none'); });
+        $('va-list').addEventListener('click', e => { const b = e.target.closest('.va-u'); if (b) { chosen = b.dataset.id; Swal.close(); } });
+      }
+    });
+    if (!chosen) { openDetail(a.ag_id); return; }
+    const fd = new FormData(); fd.append('action', 'start'); fd.append('ag', a.ag_id); fd.append('user', chosen);
+    Swal.fire({ title: 'กำลังเปิด...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    try {
+      const s = await (await fetch('handle_view_as.php', { method: 'POST', body: fd })).json();
+      if (!s.success) throw new Error(s.error || 'ไม่สำเร็จ');
+      window.top.location.href = s.home;
+    } catch (e) { Swal.fire({ icon: 'error', title: 'เปิดไม่ได้', text: e.message }); }
   }
 
   // เลือกช่วงวันที่เอง (ดูย้อนหลัง) — ไม่เกิน 1 ปี และไม่เกินวันนี้

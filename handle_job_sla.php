@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // ปิดการแสดง error ออกหน้าจอเมื่อขึ้น Production
 ini_set('display_errors', 0); 
 error_reporting(E_ALL);

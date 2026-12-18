@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // ตัวเลขบนแท็บหน้า PM (config_ctrl/pm_tab_badges.php) — pm.php เรียกหลังบันทึกผล / ตรวจรับ / ประเมิน
 @session_start();
 date_default_timezone_set('Asia/Bangkok');

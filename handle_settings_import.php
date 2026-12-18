@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // handle_settings_import.php — นำเข้าข้อมูลหน้าตั้งค่าจาก Excel + Template (js/settings_import.js)
 //  ?entity=<ชุดข้อมูล>&action=schema | export | preview | commit
 //  schema  : ช่อง + ค่าที่ใช้ได้ (Template)        export : ข้อมูลปัจจุบันในรูปแบบเดียวกับ Template (ส่งออก → แก้ → นำเข้ากลับ)

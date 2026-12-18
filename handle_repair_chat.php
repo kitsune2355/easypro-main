@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // handle_repair_chat.php — แชทรายใบงาน ระหว่างผู้แจ้ง กับ ช่าง/เจ้าหน้าที่ (ข้อความอย่างเดียว · ใช้กับ js/repair_chat.js)
 //  เปิดคุยได้ตลอดจนปิดงาน และต่อได้อีก 3 วันหลังปิดงาน (ซ่อมเสร็จ / ยกเลิก)
 //  สิทธิ์:
@@ -121,7 +121,8 @@ if ($action === 'list') {
         ];
     }
     // Super Admin เปิดดู (ตรวจระบบ) => นับว่าอ่านเฉพาะตัวเอง (ตัวเลขของตัวเองหาย) — ไม่นับเป็นอ่านของทีม/ไม่ขึ้นใน อ่านแล้ว N
-    rc_mark_read($connect, $rpId, $as, $last, $as === 'staff' ? $me : '', $myLevel === 'super_admin');
+    // Super Admin ดูในมุมมองผู้ใช้ (config_ctrl/view_as_guard.php) => ไม่นับว่าอ่าน (ตัวเลขของผู้ใช้ / อ่านแล้ว N ไม่เปลี่ยน)
+    if (!function_exists('va_active') || !va_active()) rc_mark_read($connect, $rpId, $as, $last, $as === 'staff' ? $me : '', $myLevel === 'super_admin');
     rc_out([
         'success' => true,
         'messages' => $out,

@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // ตั้งค่าการบันทึกผล PM (ต่อหน่วยงานที่ล็อกอินอยู่) — settings_pm_record.php
 //  GET  ?action=get
 //  POST ?action=save  (sign_required=0|1, date_mode=today|pick, approve_required=0|1) — admin / super_admin

@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // handle_register.php — สมัครสมาชิกผ่านลิงก์เชิญของหน่วยงาน (register.php · config_ctrl/user_invite.php)
 //  ไม่ต้องล็อกอิน · POST {t, fname, lname, tel, username, password, password2}
 //  => ผู้ใช้งานทั่วไป (employer) ของหน่วยงานในลิงก์ ใช้ได้ทันที · รหัสผ่าน password_hash (config_ctrl/password.php)

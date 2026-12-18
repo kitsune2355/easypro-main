@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 //handle_pm_postpone.php — เลื่อนแผน PM: รายการงานที่ยังไม่ทำ (แบ่งหน้า) / ตัวเลือกตัวกรอง / ประวัติการเลื่อน / บันทึกการเลื่อน (ใช้กับ pm_postpone.php)
 @session_start();
 include 'config_ctrl/connect.php';

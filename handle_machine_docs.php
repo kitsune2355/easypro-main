@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // เอกสารแนบของเครื่องจักร: list / upload / delete / file (เปิดหรือดาวน์โหลด)
 //  ต้องล็อกอิน และเข้าถึงได้เฉพาะเครื่องของหน่วยงานที่ล็อกอินอยู่
 @session_start();

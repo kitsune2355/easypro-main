@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // ตั้งค่าผู้อนุมัติใบขอซื้อ (PR) — settings_pr_approvers.php · เฉพาะ admin / super_admin ของหน่วยงานที่ล็อกอินอยู่
 //  GET ?action=setting_list · POST ?action=setting_save {user_ids}
 @session_start();

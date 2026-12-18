@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // handle_invite.php — ลิงก์เชิญสมัครสมาชิกของหน่วยงาน (settings_user.php · config_ctrl/user_invite.php)
 //  สิทธิ์: Admin / Super Admin · เฉพาะหน่วยงานที่เลือกอยู่ใน session
 //  GET  ?action=list                       ลิงก์ทั้งหมดของหน่วยงาน (ใช้ได้ / หมดอายุ / ยกเลิก) + จำนวนคนที่สมัคร

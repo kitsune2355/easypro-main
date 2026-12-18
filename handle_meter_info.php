@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // =====================================================================
 //  handle_meter_info.php  (ปรับปรุงใหม่)
 //  - ใช้ Prepared Statement ทุกจุดที่รับค่าจากผู้ใช้ (กัน SQL Injection)

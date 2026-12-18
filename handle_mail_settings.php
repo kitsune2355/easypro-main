@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // handle_mail_settings.php — ตั้งค่าอีเมล (SMTP) กลางของระบบ (settings_mail.php · config_ctrl/mail_settings.php)
 //  สิทธิ์: Super Admin เท่านั้น (ค่านี้ใช้ร่วมกันทุกหน่วยงาน)
 //  GET  ?action=get                         ค่าปัจจุบัน (ไม่ส่งรหัสผ่านกลับ — บอกแค่ว่ามีรหัสผ่านแล้วหรือยัง)

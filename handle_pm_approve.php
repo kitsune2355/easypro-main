@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // handle_pm_approve.php — ตรวจรับงาน PM โดยหัวหน้าช่าง (config_ctrl/pm_approve.php)
 //  ผู้ตรวจรับ: กำหนดใน ตั้งค่าข้อมูล → แผน PM → ผู้ตรวจรับ PM (pm_approvers) · super_admin ตรวจรับได้เสมอ
 //  GET  ?action=setting_list | me | groups (status, from, to, cs) | items (date+cs หรือ ids) | get_one (event_id)

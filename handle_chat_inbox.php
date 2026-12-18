@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // handle_chat_inbox.php — หน้า "แชท" รวมทุกใบงานที่มีการแชท (ล่าสุดก่อน) · ข้อความในแต่ละงานใช้ handle_repair_chat.php
 //  as=staff (ค่าเริ่มต้น)  chat.php ใน main.php — ทุกใบงานของหน่วยงาน · ล็อกอินปกติเท่านั้น (บัญชี QR ไม่ได้)
 //  as=reporter            my_chats.php ใน main2.php — เฉพาะใบงานที่แจ้งด้วยบัญชีนี้ (created_by) · บัญชี QR ใช้ได้

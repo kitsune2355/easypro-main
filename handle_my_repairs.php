@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // handle_my_repairs.php — ข้อมูลหน้า "ติดตามงานแจ้งซ่อม" (my_repairs.php)
 //  ขอบเขต = ใบงานที่แจ้งด้วยบัญชีที่ล็อกอินอยู่ (repair_requests.created_by + หน่วยงานเดียวกัน)
 //  บัญชีกลางที่ใช้ผ่าน QR Code มีผู้แจ้งหลายคน => ค้นหาด้วยชื่อผู้แจ้ง (repair_requests.name) / เลขที่ / ปัญหาที่พบ

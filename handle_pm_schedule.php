@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 //handle_pm_schedule.php — ตารางแผน PM: ดูแผน PM ที่บันทึกแล้ว + กำหนดการ (กรอง/แบ่งหน้าที่ server) และแก้แผนหลายรายการ ใช้กับ pm_schedule.php
 @session_start();
 include 'config_ctrl/connect.php';

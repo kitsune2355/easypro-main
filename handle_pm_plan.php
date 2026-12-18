@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 set_time_limit(120); // อนุญาตให้ Script รันได้สูงสุด 120 วินาที (2 นาที)
 
 ini_set('display_errors', 1);

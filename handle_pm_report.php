@@ -1,4 +1,4 @@
-<?php
+<?php require_once __DIR__ . '/config_ctrl/view_as_guard.php'; /* Super Admin ดูในมุมมองผู้ใช้ = อ่านอย่างเดียว */
 // API รายงานส่งมอบ PM (แท็บ "รายงาน PM" ในโหมดจัดการแผน)
 //  ?action=options            ตัวเลือกตัวกรอง (กลุ่มเครื่อง / เช็คชีต)
 //  ?action=preview&from&to... ตัวเลขสรุป + รายชื่อเครื่อง (ไม่รวมรายการย่อย)
