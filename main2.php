@@ -55,6 +55,7 @@ $rolePerms = array();
     </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>/* iPhone/iPad: ไม่ซูมเองเวลาแตะช่องกรอก (หน้าใน iframe ซูมที่หน้านี้) · ยังถ่างนิ้วซูมได้ */(function(){var ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);var m=document.querySelector('meta[name="viewport"]');if(ios&&m&&!/maximum-scale/.test(m.content))m.content+=", maximum-scale=1";})();</script>
     <title>EasyPro</title>
     <script>
         // ขนาดตัวอักษรที่บันทึกไว้ในเครื่อง (เมนู การแสดงผล — display_settings.php เรียก applyFontScale) — ใช้ก่อนวาดหน้า · เหมือน main.php
