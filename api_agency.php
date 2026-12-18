@@ -562,41 +562,9 @@ if ($action === 'contract_delete') {
 /* =========================================================
  * DELETE
  * ========================================================= */
+// ลบหน่วยงานย้ายไป handle_agency_backup.php (Super Admin · ต้องดาวน์โหลดไฟล์สำรองก่อน · ลบข้อมูลทุกตาราง + ไฟล์แนบ)
 if ($action === 'delete') {
-  $ag_id = (int)req('ag_id', '0');
-  if ($ag_id <= 0) {
-    jexit(['success' => false, 'message' => 'invalid ag_id']);
-  }
-
-  $stmt = mysqli_prepare($connect, "DELETE FROM tb_agency_employer WHERE age_ag_id = ?");
-  if ($stmt) {
-    mysqli_stmt_bind_param($stmt, "i", $ag_id);
-    mysqli_stmt_execute($stmt);
-    mysqli_stmt_close($stmt);
-  }
-
-  $stmt = mysqli_prepare($connect, "DELETE FROM tb_agency_role_permission WHERE ag_id = ?");
-  if ($stmt) {
-    mysqli_stmt_bind_param($stmt, "i", $ag_id);
-    mysqli_stmt_execute($stmt);
-    mysqli_stmt_close($stmt);
-  }
-
-  $stmt = mysqli_prepare($connect, "DELETE FROM tb_agency_contract WHERE ag_id = ?");
-  if ($stmt) { mysqli_stmt_bind_param($stmt, "i", $ag_id); mysqli_stmt_execute($stmt); mysqli_stmt_close($stmt); }
-
-  $stmt = mysqli_prepare($connect, "DELETE FROM tb_agency WHERE ag_id = ? LIMIT 1");
-  if (!$stmt) jexit(['success' => false, 'message' => 'prepare failed']);
-
-  mysqli_stmt_bind_param($stmt, "i", $ag_id);
-  $ok = mysqli_stmt_execute($stmt);
-  mysqli_stmt_close($stmt);
-
-  if (!$ok) {
-    jexit(['success' => false, 'message' => 'delete failed']);
-  }
-
-  jexit(['success' => true, 'message' => 'delete ok']);
+  jexit(['success' => false, 'message' => 'ลบหน่วยงานต้องสำรองข้อมูลก่อน — ใช้ปุ่มลบในหน้า จัดการหน่วยงาน (Super Admin)']);
 }
 
 jexit(['success' => false, 'message' => 'unknown action']);

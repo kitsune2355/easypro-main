@@ -364,6 +364,12 @@ $amIsSuper =(($_SESSION['sess_user_level_es'] ?? '') === 'super_admin');   // �
               <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
               <input type="text" id="agency-search" oninput="renderAgencyTable()" placeholder="ค้นหารหัส, format, ชื่อ, ที่อยู่..." class="input-clean pl-9">
             </div>
+            <?php if ($amIsSuper) { ?>
+            <button type="button" onclick="restoreAgency()" title="กู้คืนหน่วยงานที่ลบไปจากไฟล์สำรอง"
+                    class="border border-slate-200 bg-white text-slate-600 px-3 py-2 sm:py-1.5 rounded-lg text-[11px] font-bold hover:bg-slate-50 transition-colors flex items-center justify-center gap-2 shrink-0">
+              <i data-lucide="archive-restore" class="w-3.5 h-3.5"></i> <span>กู้คืนหน่วยงาน</span>
+            </button>
+            <?php } ?>
             <button onClick="resetForm(); subTab('agency', 'form'); document.getElementById('agency-code').focus()"
                     class="bg-slate-800 text-white px-4 py-2 sm:py-1.5 rounded-lg text-[11px] font-bold hover:bg-slate-700 transition-colors flex items-center justify-center gap-2 shrink-0">
               <i data-lucide="plus-square" class="w-3.5 h-3.5"></i> <span>เพิ่มหน่วยงาน</span>
@@ -1054,6 +1060,7 @@ if (e.target.id === "perm-select-all" || e.target.classList.contains('perm-check
    * ========================================== */
   const USER_API_URL   = "api_user.php";
   const AGENCY_API_URL = "api_agency.php";
+  const AM_SUPER = <?= $amIsSuper ? "true" : "false" ?>;   // ลบ/กู้คืนหน่วยงาน เฉพาะ Super Admin
   const USERS_TABLE_ONLY_SUPER_ADMIN = false; // ถ้าจะ filter เฉพาะ super_admin ในตาราง users ให้เปลี่ยนเป็น true
 
   /** ==========================================
@@ -1500,9 +1507,9 @@ if (e.target.id === "perm-select-all" || e.target.classList.contains('perm-check
               <button onclick="editAgency('${item.id}')" class="p-1.5 text-slate-400 hover:text-easy-primary hover:bg-blue-50 rounded transition-colors" title="Edit">
                 <i data-lucide="edit-2" class="w-3.5 h-3.5"></i>
               </button>
-              <button onclick="deleteAgency('${item.id}')" class="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded transition-colors" title="Delete">
+              ${AM_SUPER ? `<button onclick="deleteAgency('${item.id}')" class="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded transition-colors" title="ลบหน่วยงาน (สำรองข้อมูลก่อน)">
                 <i data-lucide="trash" class="w-3.5 h-3.5"></i>
-              </button>
+              </button>` : ""}
             </div>
           </td>
         </tr>
@@ -1718,29 +1725,224 @@ return all;
 		  loadContracts(a.id);
 		}
 
-  function deleteAgency(id) {
-    Swal.fire({
-      title: 'ยืนยันการลบ?',
-      text: "คุณต้องการลบข้อมูลหน่วยงานนี้ใช่หรือไม่?",
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#ef4444',
-      cancelButtonColor: '#94a3b8',
-      confirmButtonText: 'ใช่, ลบเลย!',
-      cancelButtonText: 'ยกเลิก'
-    }).then(async (result) => {
-      if (!result.isConfirmed) return;
-      try {
-        const json = await apiPost(AGENCY_API_URL, { action: 'delete', ag_id: id });
-        if (!json.success) throw new Error(json.message || 'delete failed');
+  /** ==========================================
+   * ลบหน่วยงาน (Super Admin) — ต้องดาวน์โหลดไฟล์สำรองเก็บไว้ที่อื่นก่อน แล้วจึงยืนยันลบ
+   *  ไฟล์สำรอง (ZIP) = ข้อมูลทุกตารางของหน่วยงาน + ไฟล์แนบ → กู้คืนได้ที่ปุ่ม "กู้คืนหน่วยงาน"
+   * ========================================== */
+  const AB_URL = 'handle_agency_backup.php';
+  const abSize = b => { b = Number(b || 0); const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; } return (i ? b.toFixed(b < 10 ? 1 : 0) : b) + ' ' + u[i]; };
+  const abNum = n => Number(n || 0).toLocaleString('th-TH');
+  const abDT = s => { if (!s) return '-'; const d = new Date(String(s).replace(' ', 'T')); return d.toLocaleString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+  const AB_TBL = { repair_requests: 'ใบแจ้งซ่อม', pm_plans: 'แผน PM', pm_work_records: 'บันทึกงาน PM', tb_ass_list: 'ทรัพย์สิน/เครื่องจักร', tb_user: 'ผู้ใช้', tb_meter: 'มิเตอร์', tb_repair_product: 'สินค้า/อะไหล่', repair_chat_messages: 'ข้อความแชท' };
 
-        showToast('ลบข้อมูลเรียบร้อย', 'success');
-        await fetchAgencies();
-        renderAgencyTable();
-      } catch (err) {
-        Swal.fire({ icon:'error', title:'ลบไม่สำเร็จ', text: err.message || 'เกิดข้อผิดพลาด', confirmButtonColor:'#005e8e' });
+  async function deleteAgency(id) {
+    if (!AM_SUPER) return Swal.fire({ icon: 'info', title: 'เฉพาะ Super Admin', text: 'การลบหน่วยงานต้องให้ Super Admin ทำ (ต้องสำรองข้อมูลก่อน)', confirmButtonColor: '#005e8e' });
+    let s = null, busy = false;
+    const load = async () => {
+      const r = await (await fetch(`${AB_URL}?action=summary&ag=${encodeURIComponent(id)}`)).json();
+      if (!r.success) throw new Error(r.error || 'โหลดข้อมูลไม่สำเร็จ');
+      s = r; return r;
+    };
+    const ok = b => b && b.current && b.fresh;
+    const view = () => {
+      const b = s.backups[0];
+      const top = Object.keys(AB_TBL).filter(t => s.counts[t]).map(t => `<span class="inline-flex px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">${AB_TBL[t]} ${abNum(s.counts[t])}</span>`).join('');
+      const bk = !b ? '<div class="text-[12px] text-slate-400">ยังไม่เคยสำรอง</div>'
+        : `<div class="text-[12px] ${ok(b) ? 'text-emerald-700' : 'text-amber-700'}">${ok(b) ? '✓ ' : ''}สำรองล่าสุด ${abDT(b.at)} · ${abSize(b.bytes)} <span class="text-slate-400">(${escapeHtml(b.file || '')})</span>
+           ${!b.current ? '<br>ข้อมูลเปลี่ยนไปหลังสำรอง — ต้องดาวน์โหลดใหม่' : !b.fresh ? '<br>เก่าเกิน 24 ชั่วโมง — ต้องดาวน์โหลดใหม่' : ''}</div>`;
+      const can = ok(b);
+      return `<div class="text-left">${abHead('trash-2', 'bg-rose-50 text-rose-600', 'ลบหน่วยงาน', 'สำรองข้อมูลเก็บไว้ที่อื่นก่อน แล้วจึงยืนยันลบ — กู้คืนได้เมื่อกลับมาร่วมงานกันอีกครั้ง')}<div class="px-5 sm:px-6 py-4 flex flex-col gap-3 text-[13px]">
+        <div class="rounded-xl bg-rose-50 border border-rose-200 text-rose-800 p-3 text-[12.5px] leading-relaxed">ลบ <b>${escapeHtml(s.agency.name || '')}</b> (${escapeHtml(s.agency.code || '')}) และข้อมูลทั้งหมดของหน่วยงานนี้ออกจากระบบ:
+          ข้อมูล <b>${abNum(s.rows)}</b> แถว · ไฟล์แนบ <b>${abNum(s.files)}</b> ไฟล์ (${abSize(s.files_bytes)})
+          <div class="flex flex-wrap gap-1 mt-2 text-[11px]">${top}</div>
+          ${s.users.shared ? `<div class="mt-2 text-[11.5px]">ผู้ใช้ ${abNum(s.users.shared)} คนที่ดูแลหน่วยงานอื่นด้วยจะไม่ถูกลบ (ย้ายไปหน่วยงานที่ดูแลอยู่)</div>` : ''}</div>
+        <div class="rounded-xl border border-slate-200 p-3 flex flex-col gap-2">
+          <div class="font-bold text-slate-800">1. ดาวน์โหลดไฟล์สำรอง แล้วเก็บไว้ที่อื่น</div>
+          <div class="text-[12px] text-slate-500 leading-relaxed">ไฟล์ ZIP มีข้อมูลทุกตาราง + ไฟล์แนบ ใช้กู้คืนเมื่อกลับมาร่วมงานกันอีกครั้ง (เมนู กู้คืนหน่วยงาน) — เก็บไว้ใน Google Drive / คอมพิวเตอร์ / ฮาร์ดดิสก์สำรอง · ไฟล์มีข้อมูลผู้ใช้ เก็บในที่ปลอดภัย</div>
+          ${bk}
+          <button type="button" id="ab-dl" class="w-full sm:w-auto sm:self-start h-10 px-5 rounded-xl bg-slate-800 text-white text-[13px] font-bold hover:bg-slate-700 disabled:opacity-50 inline-flex items-center justify-center gap-2"><i data-lucide="download" class="w-4 h-4"></i>${b ? 'ดาวน์โหลดไฟล์สำรองใหม่' : 'ดาวน์โหลดไฟล์สำรอง'}</button>
+          <div id="ab-prog" class="hidden text-[12px] text-sky-700"></div>
+          ${s.files_missing ? `<div class="text-[11.5px] text-slate-400">มีไฟล์แนบ ${abNum(s.files_missing)} ไฟล์ที่ข้อมูลอ้างถึงแต่ไม่พบบน server (ไม่รวมในไฟล์สำรอง)</div>` : ''}
+        </div>
+        <div class="rounded-xl border ${can ? 'border-rose-200' : 'border-slate-200 opacity-60'} p-3 flex flex-col gap-2">
+          <div class="font-bold text-slate-800">2. ยืนยันการลบ</div>
+          <label class="flex items-start gap-2 text-[12.5px] text-slate-600"><input type="checkbox" id="ab-kept" class="mt-0.5" ${can ? '' : 'disabled'}> เก็บไฟล์สำรองไว้ที่อื่นแล้ว (ไม่ได้อยู่บน server นี้)</label>
+          <input id="ab-code" class="input-clean" placeholder="พิมพ์รหัสหน่วยงาน “${escapeHtml(s.agency.code || '')}” เพื่อยืนยัน" autocomplete="off" ${can ? '' : 'disabled'}>
+          <button type="button" id="ab-del" class="w-full sm:w-auto sm:self-start h-10 px-5 rounded-xl bg-rose-600 text-white text-[13px] font-bold hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed" disabled>ลบหน่วยงานถาวร</button>
+        </div></div></div>`;
+    };
+    const bind = () => {
+      const pop = Swal.getHtmlContainer();
+      const kept = pop.querySelector('#ab-kept'), code = pop.querySelector('#ab-code'), del = pop.querySelector('#ab-del');
+      const chk = () => { del.disabled = busy || !(kept.checked && code.value.trim() === String(s.agency.code || '').trim()); };
+      kept.addEventListener('change', chk); code.addEventListener('input', chk);
+      pop.querySelector('#ab-dl').addEventListener('click', download);
+      del.addEventListener('click', doDelete);
+    };
+    const redraw = () => { Swal.getHtmlContainer().innerHTML = view(); abIcons(); bind(); };
+    async function download() {
+      const pop = Swal.getHtmlContainer(), btn = pop.querySelector('#ab-dl'), pr = pop.querySelector('#ab-prog');
+      busy = true; btn.disabled = true; pr.classList.remove('hidden'); pr.textContent = 'กำลังรวบรวมข้อมูลและไฟล์แนบ... (หน่วยงานที่มีไฟล์มากอาจใช้เวลาหลายนาที)';
+      try {
+        const res = await fetch(`${AB_URL}?action=export&ag=${encodeURIComponent(id)}`);
+        if (!res.ok || !(res.headers.get('Content-Type') || '').includes('zip')) { let m = 'สร้างไฟล์สำรองไม่สำเร็จ'; try { m = (await res.json()).error || m; } catch (e) {} throw new Error(m); }
+        const total = Number(res.headers.get('Content-Length') || 0), name = res.headers.get('X-Backup-Name') || 'easypro-backup.zip';
+        const reader = res.body.getReader(), chunks = []; let got = 0;
+        for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; pr.textContent = `กำลังดาวน์โหลด ${abSize(got)}${total ? ' / ' + abSize(total) : ''}`; }
+        const url = URL.createObjectURL(new Blob(chunks, { type: 'application/zip' }));
+        const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        await load(); busy = false; redraw();
+        const pr2 = Swal.getHtmlContainer().querySelector('#ab-prog'); pr2.classList.remove('hidden'); pr2.className = 'text-[12px] text-emerald-700 font-semibold'; pr2.textContent = 'บันทึกไฟล์ ' + name + ' แล้ว — ย้ายไปเก็บไว้ที่อื่น (Google Drive / คอมพิวเตอร์) ก่อนลบ';
+      } catch (e) { busy = false; btn.disabled = false; pr.textContent = e.message; pr.className = 'text-[12px] text-rose-600'; }
+    }
+    async function doDelete() {
+      const pop = Swal.getHtmlContainer(), del = pop.querySelector('#ab-del');
+      busy = true; del.disabled = true; del.textContent = 'กำลังลบ...';
+      try {
+        const r = await apiPost(AB_URL, { action: 'delete', ag: id, backup_id: s.backups[0].id, kept: '1', confirm_code: pop.querySelector('#ab-code').value.trim() });
+        if (!r.success) { if (r.stale) { await load(); busy = false; redraw(); } throw new Error(r.error || 'ลบไม่สำเร็จ'); }
+        Swal.fire({ icon: 'success', title: 'ลบหน่วยงานแล้ว', html: `ลบข้อมูล ${abNum(r.rows)} แถว · ไฟล์แนบ ${abNum(r.files)} ไฟล์${r.users_moved ? `<br>ย้ายผู้ใช้ ${abNum(r.users_moved)} คนไปหน่วยงานที่ดูแลอยู่` : ''}<br><span class="text-[12px] text-slate-500">กู้คืนได้จากไฟล์สำรองที่เมนู “กู้คืนหน่วยงาน”</span>`, confirmButtonColor: '#005e8e' });
+        await fetchAgencies(); renderAgencyTable();
+      } catch (e) {
+        busy = false; del.textContent = 'ลบหน่วยงานถาวร'; del.disabled = false;
+        Swal.showValidationMessage(e.message);
       }
+    }
+    Swal.fire({ html: '<div class="py-12 text-center text-slate-400 text-sm">กำลังตรวจสอบข้อมูล...</div>', width: '35rem', padding: 0, showConfirmButton: false, showCloseButton: true, customClass: { popup: 'rounded-2xl overflow-hidden', htmlContainer: '!m-0 !p-0' },
+      allowOutsideClick: () => !busy,
+      didOpen: async () => { try { await load(); redraw(); } catch (e) { Swal.getHtmlContainer().innerHTML = `<div class="py-6 text-rose-600 text-sm">${escapeHtml(e.message)}</div>`; } } });
+  }
+
+  // หัวหน้าต่าง (ลบ/กู้คืนหน่วยงาน): ไอคอน + ชื่อ + คำอธิบาย ชิดซ้าย
+  const abHead = (icon, tone, title, sub) => `<div class="flex items-start gap-3 px-5 sm:px-6 pt-5 pb-4 pr-12 border-b border-slate-100">
+      <span class="w-10 h-10 rounded-xl flex items-center justify-center flex-none ${tone}"><i data-lucide="${icon}" class="w-5 h-5"></i></span>
+      <div class="min-w-0"><h3 class="text-[16px] font-bold text-slate-800 leading-snug">${title}</h3><p class="text-[12px] text-slate-500 mt-0.5 leading-relaxed">${sub}</p></div></div>`;
+  const abIcons = () => { if (window.lucide) lucide.createIcons(); };
+
+  /** กู้คืนหน่วยงานจากไฟล์สำรอง — 1 เลือกไฟล์ · 2 ตรวจสอบ · 3 กู้คืน (อัปโหลดทีละ 2 MB ไม่ติดขีดจำกัดของ server) */
+  async function restoreAgency() {
+    let busy = false, token = '', check = null;
+    const q = sel => Swal.getHtmlContainer().querySelector(sel);
+    const step = n => q('#ab-steps').querySelectorAll('[data-s]').forEach(e => {
+      const s = +e.dataset.s;
+      e.className = `flex items-center gap-1.5 ${s === n ? 'text-sky-700' : s < n ? 'text-emerald-600' : 'text-slate-400'}`;
+      e.querySelector('b').className = `w-5 h-5 rounded-full text-[11px] flex items-center justify-center ${s === n ? 'bg-sky-600 text-white' : s < n ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500'}`;
+      e.querySelector('b').textContent = s < n ? '✓' : s;
     });
+    const setBtn = (on, txt) => { const b = q('#ab-go'); b.disabled = !on; if (txt) b.textContent = txt; };
+    const html = `<div class="text-left">
+        ${abHead('archive-restore', 'bg-sky-50 text-sky-600', 'กู้คืนหน่วยงาน', 'นำข้อมูลและไฟล์แนบของหน่วยงานที่เคยลบกลับมา จากไฟล์สำรองที่ดาวน์โหลดไว้ตอนลบ')}
+        <div class="px-5 sm:px-6 py-4 flex flex-col gap-3">
+          <div id="ab-steps" class="flex items-center gap-2 text-[12px] font-semibold">
+            <span data-s="1"><b></b>เลือกไฟล์</span><span class="flex-1 h-px bg-slate-200"></span>
+            <span data-s="2"><b></b>ตรวจสอบ</span><span class="flex-1 h-px bg-slate-200"></span>
+            <span data-s="3"><b></b>กู้คืน</span></div>
+          <label id="ab-drop" class="flex flex-col items-center justify-center gap-1.5 text-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 px-4 py-7 cursor-pointer transition hover:border-sky-300 hover:bg-sky-50/50">
+            <span class="w-11 h-11 rounded-full bg-white border border-slate-200 text-sky-600 flex items-center justify-center shadow-sm"><i data-lucide="upload-cloud" class="w-5 h-5"></i></span>
+            <span class="text-[13.5px] font-bold text-slate-700 mt-1"><span class="hidden sm:inline">ลากไฟล์สำรอง (.zip) มาวางที่นี่ หรือ </span>เลือกไฟล์สำรอง</span>
+            <span class="text-[11.5px] text-slate-400">ไฟล์ easypro-backup-….zip · ขนาดเท่าไรก็ได้</span>
+            <input type="file" id="ab-file" accept=".zip,application/zip" class="hidden"></label>
+          <div id="ab-card" class="hidden rounded-2xl border border-slate-200 p-3.5">
+            <div class="flex items-center gap-3"><span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center flex-none"><i data-lucide="file-archive" class="w-4 h-4"></i></span>
+              <div class="min-w-0 flex-1"><div id="ab-fn" class="text-[13px] font-semibold text-slate-700 truncate"></div><div id="ab-fs" class="text-[11.5px] text-slate-400"></div></div>
+              <button type="button" id="ab-chg" class="flex-none text-[12px] font-bold text-sky-600 hover:underline">เปลี่ยนไฟล์</button></div>
+            <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden mt-3"><div id="ab-bar" class="h-full rounded-full bg-sky-500 transition-all" style="width:0"></div></div>
+            <div id="ab-st" class="text-[12px] text-slate-500 mt-1.5"></div>
+            <div id="ab-rs"></div></div>
+          <ul class="text-[11.5px] text-slate-400 leading-relaxed list-disc pl-4">
+            <li>ข้อมูลกลับมาด้วยรหัสเดิม (เลขใบแจ้งซ่อม แผน PM ผู้ใช้ รหัสผ่านเดิม)</li>
+            <li>ใช้ได้เฉพาะไฟล์ที่ระบบนี้สร้าง และหน่วยงานนั้นต้องถูกลบไปแล้ว — <b class="font-semibold text-slate-500">กู้คืนก่อนเพิ่มหน่วยงานใหม่</b></li>
+            <li>หลังกู้คืน ต่อสัญญา (วันสิ้นสุด) ก่อน ผู้ใช้จึงเข้าระบบได้</li></ul>
+          <details id="ab-hist" class="hidden group rounded-xl border border-slate-100"><summary class="px-3 py-2 text-[12px] font-bold text-slate-600 cursor-pointer select-none flex items-center gap-1.5"><i data-lucide="history" class="w-3.5 h-3.5"></i>ประวัติลบ / กู้คืน <span id="ab-hn" class="text-slate-400 font-semibold"></span></summary>
+            <div id="ab-hl" class="flex flex-col divide-y divide-slate-100 max-h-52 overflow-y-auto border-t border-slate-100"></div></details>
+        </div>
+        <div class="px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 grid grid-cols-2 sm:flex sm:justify-end gap-2">
+          <button type="button" id="ab-x" class="h-10 px-5 rounded-xl border border-slate-200 bg-white text-slate-600 text-[13px] font-bold hover:bg-slate-50">ปิด</button>
+          <button type="button" id="ab-go" class="h-10 px-5 rounded-xl bg-sky-700 text-white text-[13px] font-bold hover:bg-sky-800 disabled:opacity-40 disabled:cursor-not-allowed" disabled>กู้คืน</button></div></div>`;
+
+    const loadHist = async () => {
+      try {
+        const r = await (await fetch(`${AB_URL}?action=history`)).json();
+        if (!r.success || !r.items.length) return;
+        q('#ab-hist').classList.remove('hidden'); q('#ab-hn').textContent = r.items.length + ' รายการ';
+        q('#ab-hl').innerHTML = r.items.map(x => `<div class="px-3 py-2 text-[11.5px] flex items-start justify-between gap-2"><span class="min-w-0"><b class="text-slate-700">${escapeHtml(x.name || '')}</b> <span class="text-slate-400">${escapeHtml(x.code || '')}</span>
+            <span class="block text-slate-400 truncate">${escapeHtml(x.file || '')}</span></span>
+            <span class="shrink-0 text-right"><span class="inline-flex px-1.5 rounded-md text-[10.5px] font-bold ${x.kind === 'delete' ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'}">${x.kind === 'delete' ? 'ลบ' : 'กู้คืน'}</span> ${abDT(x.at)}<span class="block text-slate-400">${escapeHtml(x.by || '')}</span></span></div>`).join('');
+      } catch (e) {}
+    };
+    const pick = async f => {
+      if (!f || busy) return;
+      if (!/\.zip$/i.test(f.name)) { Swal.showValidationMessage('เลือกไฟล์ .zip ที่ดาวน์โหลดไว้ตอนลบหน่วยงาน'); return; }
+      Swal.resetValidationMessage(); check = null; setBtn(false, 'กู้คืน');
+      q('#ab-drop').classList.add('hidden'); q('#ab-card').classList.remove('hidden');
+      q('#ab-fn').textContent = f.name; q('#ab-fs').textContent = abSize(f.size); q('#ab-rs').innerHTML = '';
+      const bar = q('#ab-bar'), st = q('#ab-st'); bar.className = 'h-full rounded-full bg-sky-500 transition-all';
+      step(2); busy = true; q('#ab-chg').classList.add('invisible');
+      try {
+        const CH = 2 * 1024 * 1024; token = '';
+        for (let off = 0; off < f.size; off += CH) {
+          const pct = Math.round(off / f.size * 100);
+          bar.style.width = pct + '%'; st.textContent = `กำลังอัปโหลด ${pct}% (${abSize(off)} / ${abSize(f.size)})`;
+          const r = await (await fetch(`${AB_URL}?action=restore_chunk&token=${token}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f.slice(off, off + CH) })).json();
+          if (!r.success) throw new Error(r.error || 'อัปโหลดไม่สำเร็จ');
+          token = r.token;
+        }
+        bar.style.width = '100%'; st.textContent = 'กำลังตรวจสอบไฟล์...';
+        const c = await apiPost(AB_URL, { action: 'restore_check', token });
+        if (!c.success) throw new Error(c.error);
+        check = c;
+        st.textContent = c.exists ? '' : 'ไฟล์ถูกต้อง พร้อมกู้คืน'; st.className = 'text-[12px] mt-1.5 ' + (c.exists ? 'text-amber-600' : 'text-emerald-600 font-semibold');
+        bar.classList.replace('bg-sky-500', c.exists ? 'bg-amber-400' : 'bg-emerald-500');
+        q('#ab-rs').innerHTML = `<div class="mt-3 rounded-xl ${c.exists ? 'bg-amber-50 border border-amber-200' : 'bg-slate-50'} p-3 grid grid-cols-2 gap-x-3 gap-y-2 text-[12px]">
+            <div class="col-span-2"><div class="text-slate-400 text-[11px]">หน่วยงาน</div><div class="font-bold text-slate-800 text-[13.5px] leading-snug">${escapeHtml(c.agency.name || '')}</div><div class="text-slate-500">${escapeHtml(c.agency.code || '')}</div></div>
+            <div><div class="text-slate-400 text-[11px]">สำรองเมื่อ</div><div class="font-semibold text-slate-700">${abDT(c.created_at)}</div><div class="text-slate-400 text-[11px]">โดย ${escapeHtml(c.created_by || '')}</div></div>
+            <div><div class="text-slate-400 text-[11px]">ข้อมูลในไฟล์</div><div class="font-semibold text-slate-700">${abNum(c.rows)} แถว</div><div class="text-slate-400 text-[11px]">ไฟล์แนบ ${abNum(c.files)} ไฟล์</div></div>
+            ${c.exists ? '<div class="col-span-2 text-amber-800 font-semibold">หน่วยงานนี้ยังอยู่ในระบบ — กู้คืนทับไม่ได้</div>' : ''}</div>`;
+        setBtn(!c.exists);
+      } catch (e) {
+        bar.className = 'h-full rounded-full bg-rose-500'; bar.style.width = '100%';
+        st.className = 'text-[12px] mt-1.5 text-rose-600'; st.textContent = e.message; step(1);
+      }
+      busy = false; q('#ab-chg').classList.remove('invisible');
+    };
+    const run = async () => {
+      if (!check || busy) return;
+      busy = true; step(3); setBtn(false, 'กำลังกู้คืน...'); q('#ab-chg').classList.add('invisible');
+      q('#ab-st').className = 'text-[12px] mt-1.5 text-sky-700'; q('#ab-st').textContent = 'กำลังใส่ข้อมูลและไฟล์แนบกลับ อย่าปิดหน้านี้...';
+      try {
+        const r = await apiPost(AB_URL, { action: 'restore_run', token });
+        if (!r.success) throw new Error(r.error || 'กู้คืนไม่สำเร็จ');
+        Swal.getHtmlContainer().innerHTML = `<div class="text-left">${abHead(r.errors.length ? 'alert-triangle' : 'check-circle-2', r.errors.length ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600', 'กู้คืนหน่วยงานแล้ว', escapeHtml(r.agency.name || ''))}
+          <div class="px-5 sm:px-6 py-4 flex flex-col gap-3 text-[13px]">
+            <div class="grid grid-cols-2 gap-2">
+              <div class="rounded-xl bg-slate-50 p-3"><div class="text-[11px] text-slate-400">ข้อมูล</div><div class="text-[18px] font-bold text-slate-800">${abNum(r.inserted)}<span class="text-[12px] font-semibold text-slate-400"> / ${abNum(r.rows)} แถว</span></div></div>
+              <div class="rounded-xl bg-slate-50 p-3"><div class="text-[11px] text-slate-400">ไฟล์แนบ</div><div class="text-[18px] font-bold text-slate-800">${abNum(r.files)}<span class="text-[12px] font-semibold text-slate-400"> ไฟล์</span></div></div></div>
+            ${r.skipped ? `<div class="text-[12px] text-amber-700">ข้าม ${abNum(r.skipped)} แถว — มีอยู่แล้วในระบบ (เช่น ผู้ใช้ที่ยังดูแลหน่วยงานอื่น) หรือรหัสซ้ำกับข้อมูลปัจจุบัน</div>` : ''}
+            ${r.errors.length ? `<div class="text-[11.5px] text-rose-600 bg-rose-50 rounded-xl p-3 break-words">${r.errors.map(escapeHtml).join('<br>')}</div>` : ''}
+            <div class="rounded-xl bg-sky-50 text-sky-800 text-[12px] p-3 leading-relaxed"><b>ขั้นต่อไป:</b> แก้ไขหน่วยงาน → ต่อสัญญา (วันสิ้นสุด) แล้วผู้ใช้จะเข้าระบบด้วยรหัสผ่านเดิมได้</div></div>
+          <div class="px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 flex justify-end"><button type="button" id="ab-done" class="h-10 px-6 rounded-xl bg-sky-700 text-white text-[13px] font-bold hover:bg-sky-800 w-full sm:w-auto">เสร็จสิ้น</button></div></div>`;
+        abIcons(); busy = false;
+        Swal.getHtmlContainer().querySelector('#ab-done').addEventListener('click', () => Swal.close());
+        await fetchAgencies(); renderAgencyTable();
+      } catch (e) {
+        busy = false; step(2); setBtn(true, 'กู้คืน'); q('#ab-chg').classList.remove('invisible');
+        q('#ab-st').className = 'text-[12px] mt-1.5 text-rose-600'; q('#ab-st').textContent = e.message;
+      }
+    };
+    Swal.fire({ html, width: '34rem', padding: 0, showConfirmButton: false, showCloseButton: true, customClass: { popup: 'rounded-2xl overflow-hidden', htmlContainer: '!m-0 !p-0' },
+      allowOutsideClick: () => !busy, allowEscapeKey: () => !busy,
+      didOpen: () => {
+        abIcons(); step(1); loadHist();
+        const drop = q('#ab-drop'), inp = q('#ab-file');
+        inp.addEventListener('change', e => pick(e.target.files[0]));
+        ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('!border-sky-400', '!bg-sky-50'); }));
+        ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('!border-sky-400', '!bg-sky-50'); }));
+        drop.addEventListener('drop', e => pick(e.dataTransfer.files[0]));
+        q('#ab-chg').addEventListener('click', () => { inp.value = ''; inp.click(); });
+        q('#ab-x').addEventListener('click', () => { if (!busy) Swal.close(); });
+        q('#ab-go').addEventListener('click', run);
+      } });
   }
 
   /** ==========================================
