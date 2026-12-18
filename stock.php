@@ -162,7 +162,7 @@ $stockCanManage = stock_can_manage($connect);   // ตำแหน่ง "ช่
             <button onClick="DrawerManager.open('stock')" class="flex-1 md:pl-6 pr-4 py-2.5 btn-gradient rounded-xl flex items-center justify-center gap-2 text-sm font-bold shadow-md shadow-sky-100">
                 <i data-lucide="plus-circle" class="w-4 h-4"></i>
                 <span class="hidden md:inline">เพิ่มสินค้าใหม่</span>
-                <span class="md:hidden">เพิ่ม</span>
+                <span class="md:hidden">เพิ่มสินค้า</span>
             </button>
         </div>
     </header>
@@ -3510,7 +3510,7 @@ $stockCanManage = stock_can_manage($connect);   // ตำแหน่ง "ช่
                 return `
                     <article class="ms-card p-3 ${sel ? 'is-selected' : ''}">
                         <div class="flex items-start gap-3">
-                            ${CAN_MANAGE ? '' : '<!--'}<button type="button" data-act="select" data-i="${i}" class="flex-none mt-0.5 w-6 h-6 rounded-full border-2 ${sel ? 'bg-sky-600 border-sky-600 text-white' : 'border-slate-300 bg-white'} flex items-center justify-center" aria-label="เลือกสินค้า">${sel ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}</button>${CAN_MANAGE ? '' : '-->'}
+                            ${CAN_MANAGE ? '' : '<!--'}<button type="button" data-act="select" data-i="${i}" class="flex-none -m-2 p-2 rounded-full" aria-label="เลือกสินค้า (รับเข้า / ปรับยอด / ขอซื้อ)" title="เลือกสินค้า"><span class="w-6 h-6 rounded-full border-2 ${sel ? 'bg-sky-600 border-sky-600 text-white' : 'border-slate-300 bg-white'} flex items-center justify-center">${sel ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}</span></button>${CAN_MANAGE ? '' : '-->'}
                             <div class="min-w-0 flex-1">
                                 <div class="text-[14px] font-bold text-slate-800 leading-snug">${esc(d.pd_details_head)}</div>
                                 <div class="mt-1 flex flex-wrap gap-1">
@@ -3606,9 +3606,10 @@ $stockCanManage = stock_can_manage($connect);   // ตำแหน่ง "ช่
                     const n = gridApi.getDisplayedRowAtIndex(i);
                     if (n && n.data) nodes.push(n);
                 }
-                $('msCards').innerHTML = nodes.length
+                const tip = CAN_MANAGE && !isReport && menu !== 'report-pr' && nodes.length ? '<div class="flex items-start gap-2 rounded-xl bg-sky-50 border border-sky-100 text-sky-800 text-[12px] px-3 py-2 leading-relaxed"><i data-lucide="info" class="w-4 h-4 flex-none mt-0.5"></i><span>แตะ <b>วงกลม</b> หน้าสินค้าเพื่อเลือก แล้วกด รับเข้า / ปรับยอด / ขอซื้อ ที่แถบด้านล่าง</span></div>' : '';
+                $('msCards').innerHTML = tip + (nodes.length
                     ? nodes.map((n, i) => menu === 'report-pr' ? prCard(n.data) : (isReport ? reportCard(n.data, menu === 'report-po') : stockCard(n.data, i, n))).join('')
-                    : `<div class="py-12 flex flex-col items-center gap-2 text-slate-400 text-[13px]"><i data-lucide="${totalRows ? 'loader-2' : 'inbox'}" class="w-8 h-8 ${totalRows ? 'animate-spin' : ''}"></i>${totalRows ? 'กำลังโหลด...' : 'ไม่พบรายการ'}</div>`;
+                    : `<div class="py-12 flex flex-col items-center gap-2 text-slate-400 text-[13px]"><i data-lucide="${totalRows ? 'loader-2' : 'inbox'}" class="w-8 h-8 ${totalRows ? 'animate-spin' : ''}"></i>${totalRows ? 'กำลังโหลด...' : 'ไม่พบรายการ'}</div>`);
                 $('msPage').innerHTML = totalRows ? `หน้า <b>${page + 1}</b> / ${Math.max(pages, 1)} · ${totalRows.toLocaleString()} รายการ` : '-';
                 $('msPrev').disabled = page <= 0;
                 $('msNext').disabled = page >= pages - 1;
@@ -3636,7 +3637,12 @@ $stockCanManage = stock_can_manage($connect);   // ตำแหน่ง "ช่
                     $('msCards').addEventListener('change', e => {
                         const el = e.target.closest('[data-act="status"]');
                         const n = el && nodes[+el.dataset.i];
-                        if (n && n.data.ps_id) updateStockStatus(n.data.ps_id, el.checked);
+                        if (!n || !n.data.ps_id) return;
+                        if (el.checked) { updateStockStatus(n.data.ps_id, true); return; }
+                        el.checked = true;   // ปิดใช้งาน: ยืนยันก่อน (กันนิ้วโดนตอนเลื่อนหน้า)
+                        Swal.fire({ icon: 'question', title: 'ปิดใช้งานสินค้านี้?', html: '<b>' + esc(n.data.pd_details_head || '') + '</b><br><span style="font-size:13px;color:#64748b">สินค้าที่ปิดจะเลือกเบิก/ใช้ซ่อมไม่ได้ จนกว่าจะเปิดอีกครั้ง</span>',
+                            showCancelButton: true, confirmButtonText: 'ปิดใช้งาน', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#e11d48', reverseButtons: true })
+                            .then(r => { if (r.isConfirmed) { el.checked = false; updateStockStatus(n.data.ps_id, false); } });
                     });
                     $('msPrev').addEventListener('click', () => { gridApi.paginationGoToPreviousPage(); $('msCards').scrollTop = 0; });
                     $('msNext').addEventListener('click', () => { gridApi.paginationGoToNextPage(); $('msCards').scrollTop = 0; });
