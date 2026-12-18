@@ -199,7 +199,12 @@ window.RepairChat = (function () {
         const r = await fetch(`${API}?action=list&as=${as}&${q}&after=${last}`, { credentials: 'same-origin', cache: 'no-store' });
         const j = await r.json();
         if (!j.success) throw new Error(j.error || 'โหลดแชทไม่สำเร็จ');
-        if (!loaded && !j.messages.length && !j.wait) list.innerHTML = `<div class="rc-empty">ยังไม่มีข้อความ<br>${as === 'staff' ? 'เริ่มคุยกับผู้แจ้งได้เลย' : 'มีคำถามหรือข้อมูลเพิ่มเติม พิมพ์ถึงช่างได้เลย'}</div>`;
+        if (!j.messages.length && !list.querySelector('.rc-row')) {   // ไม่มีข้อความ: ข้อความตามสถานะแชท (แทน "กำลังโหลด...") · อัปเดตเมื่อสถานะเปลี่ยน เช่น ช่างกดรับงาน
+          const sub = j.wait ? (as === 'staff' ? 'แชทได้หลังกดรับงาน' : 'แชทได้เมื่อช่างกดรับงานแล้ว')
+            : !j.open ? 'แชทของงานนี้ปิดแล้ว'
+            : (as === 'staff' ? 'เริ่มคุยกับผู้แจ้งได้เลย' : 'มีคำถามหรือข้อมูลเพิ่มเติม พิมพ์ถึงช่างได้เลย');
+          list.innerHTML = `<div class="rc-empty">ยังไม่มีข้อความ<br>${sub}</div>`;
+        }
         add(j.messages);
         if (j.receipts) {   // อ่านแล้ว/ส่งแล้ว ของข้อความฝั่งเรา (อัปเดตทุกครั้งที่ดึง)
           receipts = j.receipts;
