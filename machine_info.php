@@ -196,12 +196,12 @@ include "config_ctrl/checksession.php";
         </div>
 
         <div class="flex items-center gap-2 md:gap-3">
-            <button onClick="printFilteredMachines()" class="flex items-center gap-2 bg-black text-white border border-slate-200 hover:bg-bg-white text-slate-700 px-3 md:px-4 py-2.5 rounded-xl text-sm font-medium transition-all shadow-sm">
+            <button type="button" title="พิมพ์รายการเครื่องจักร" aria-label="พิมพ์รายการเครื่องจักร" onClick="printFilteredMachines()" class="flex items-center gap-2 bg-black text-white border border-slate-200 hover:bg-bg-white text-slate-700 px-3 md:px-4 py-2.5 rounded-xl text-sm font-medium transition-all shadow-sm">
                 <i data-lucide="printer" class="w-4 h-4"></i>
                 <span class="hidden md:inline">พิมพ์ QR Code</span>
             </button>
 
-            <button onClick="openDrawer('add')" class="flex items-center gap-2 btn-gradient px-3 md:px-5 py-2.5 rounded-xl text-sm font-medium transition-all shadow-md">
+            <button type="button" title="เพิ่มเครื่องจักร" aria-label="เพิ่มเครื่องจักร" onClick="openDrawer('add')" class="flex items-center gap-2 btn-gradient px-3 md:px-5 py-2.5 rounded-xl text-sm font-medium transition-all shadow-md">
                 <i data-lucide="plus" class="w-4 h-4"></i>
                 <span class="hidden md:inline">ลงทะเบียนเครื่องจักร</span>
             </button>
@@ -264,7 +264,7 @@ include "config_ctrl/checksession.php";
                     <p class="text-xs text-slate-400 font-medium">เพิ่มข้อมูลเข้าระบบเพื่อสร้าง QR Code อัตโนมัติ</p>
                 </div>
             </div>
-            <button onClick="closeDrawer()" class="w-12 h-12 rounded-full border border-slate-100 flex items-center justify-center text-slate-400 hover:rotate-90 hover:bg-slate-50 transition-all duration-300">
+            <button type="button" title="ปิด" aria-label="ปิด" onClick="closeDrawer()" class="w-12 h-12 rounded-full border border-slate-100 flex items-center justify-center text-slate-400 hover:rotate-90 hover:bg-slate-50 transition-all duration-300">
                 <i data-lucide="x" class="w-6 h-6"></i>
               </button>
         </div>

@@ -12,7 +12,7 @@
                 <p id="hist-machine-name" class="text-xs text-slate-500 font-medium">กำลังโหลด...</p>
             </div>
         </div>
-        <button onclick="closeHistoryDrawer()" class="w-12 h-12 rounded-full border border-slate-100 flex items-center justify-center text-slate-400 hover:rotate-90 hover:bg-slate-50 transition-all duration-300">
+        <button type="button" title="ปิด" aria-label="ปิด" onclick="closeHistoryDrawer()" class="w-12 h-12 rounded-full border border-slate-100 flex items-center justify-center text-slate-400 hover:rotate-90 hover:bg-slate-50 transition-all duration-300">
             <i data-lucide="x" class="w-4 h-4"></i>
         </button>
     </div>

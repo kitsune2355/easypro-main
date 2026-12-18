@@ -152,7 +152,7 @@ $setIsSuper = (($_SESSION['sess_user_level_es'] ?? '') === 'super_admin') && emp
         </div>
 
         <div class="flex items-center gap-4 shrink-0 ml-4">
-            <button id="mobile-toggle-btn" class="md:hidden p-2 text-primary hover:bg-blue-50 rounded-lg transition-colors">
+            <button type="button" title="เปิด/ปิดเมนู" aria-label="เปิด/ปิดเมนู" id="mobile-toggle-btn" class="md:hidden p-2 text-primary hover:bg-blue-50 rounded-lg transition-colors">
                 <i data-lucide="chevron-down" size="24"></i>
             </button>
         </div>

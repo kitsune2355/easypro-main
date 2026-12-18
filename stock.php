@@ -347,7 +347,7 @@ $stockCanManage = stock_can_manage($connect);   // ตำแหน่ง "ช่
                     <p id="drawerSubtitle" class="text-[10px] text-slate-400 uppercase tracking-wider mt-0.5">รายละเอียด</p>
                 </div>
             </div>
-            <button onClick="DrawerManager.close()" class="w-10 h-10 rounded-full border border-slate-100 flex items-center justify-center text-slate-400 hover:rotate-90 hover:bg-slate-50 transition-all duration-300">
+            <button type="button" title="ปิด" aria-label="ปิด" onClick="DrawerManager.close()" class="w-10 h-10 rounded-full border border-slate-100 flex items-center justify-center text-slate-400 hover:rotate-90 hover:bg-slate-50 transition-all duration-300">
                 <i data-lucide="x" class="w-5 h-5"></i>
             </button>
         </div>

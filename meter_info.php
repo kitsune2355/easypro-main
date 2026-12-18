@@ -325,7 +325,7 @@ include "config_ctrl/checksession.php";
                         <p class="text-xs text-slate-500 mt-0.5">ระบุค่าที่อ่านได้จากมิเตอร์จริง</p>
                     </div>
                 </div>
-                <button onclick="closeDrawer()" class="w-12 h-12 rounded-full border border-slate-100 flex items-center justify-center text-slate-400 hover:rotate-90 hover:bg-slate-50 transition-all duration-300">
+                <button type="button" title="ปิด" aria-label="ปิด" onclick="closeDrawer()" class="w-12 h-12 rounded-full border border-slate-100 flex items-center justify-center text-slate-400 hover:rotate-90 hover:bg-slate-50 transition-all duration-300">
                     <i data-lucide="x" class="w-6 h-6"></i>
                 </button>
             </div>

@@ -443,7 +443,7 @@ $pmCanApprove = $pmApproveOn
     <div id="plan-drawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl z-[70] transform translate-x-full transition-transform duration-300 flex flex-col">
         <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
             <h3 class="text-lg font-bold text-slate-800" id="drawer-title">สร้างแผน PM ใหม่</h3>
-            <button onclick="closePlanDrawer()" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-200 rounded-full transition-colors">
+            <button type="button" title="ปิด" aria-label="ปิด" onclick="closePlanDrawer()" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-200 rounded-full transition-colors">
                 <i data-lucide="x" class="w-5 h-5"></i>
             </button>
         </div>

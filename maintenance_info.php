@@ -383,7 +383,7 @@ $udChatOn = !empty($connect) && ur_chat_on($connect, $ag_id, (string)($_SESSION[
     </div>
 
     <div class="flex items-center gap-2 md:gap-3">
-      <button onClick="refreshGrid()" class="flex items-center gap-2 btn-gradient px-3 md:px-5 py-2.5 rounded-xl text-sm font-medium shadow-md">
+      <button type="button" title="รีเฟรชรายการ" aria-label="รีเฟรชรายการ" onClick="refreshGrid()" class="flex items-center gap-2 btn-gradient px-3 md:px-5 py-2.5 rounded-xl text-sm font-medium shadow-md">
         <i data-lucide="refresh-ccw" class="w-4 h-4"></i>
         <span class="hidden md:inline">รีเฟรช</span>
       </button>
