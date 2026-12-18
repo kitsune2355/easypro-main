@@ -855,6 +855,8 @@ function renderMenu(activeHref) {
 //  มีสิทธิ์เมนูแชท => สแกน QR ย้ายไปเป็นช่องแรกในแผ่น "เมนู" · ไม่มีสิทธิ์แชท => ช่องที่ 4 เป็นสแกนเหมือนเดิม
 const BN_MAIN = 'maintenance_request.php';
 const BN_PRIORITY = ['dashboard.php', 'maintenance_info.php', 'pm.php', 'work_history.php', 'meter_info.php', 'machine_info.php', 'stock.php'];
+// ไอคอนในแถบล่างที่ต่างจากเมนูข้าง (หน้าหลัก = บ้าน ให้รู้ทันทีว่ากลับหน้าแรก)
+const BN_ICON = { 'dashboard.php': 'house' };
 const BN_SHORT = { 'maintenance_info.php': 'งานซ่อม', 'pm.php': 'PM', 'work_history.php': 'งานช่าง', 'meter_info.php': 'มิเตอร์', 'machine_info.php': 'เครื่องจักร', 'stock.php': 'สต็อก' };
 
 function bnEsc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -876,7 +878,7 @@ function renderBottomNav(activeHref) {
     const s = bottomNavSlots();
     const btn = function (m, extra) {
         return '<a href="#' + m.href + '" onclick="navigate(\'' + m.href + '\'); return false;" class="bn-item ' + (extra || '') + (m.href === activeHref ? ' active' : '') + '"' + (m.href === activeHref ? ' aria-current="page"' : '') + '>' +
-            '<span class="bn-ico"><i data-lucide="' + m.icon + '"></i></span><span class="bn-label">' + bnEsc(BN_SHORT[m.href] || m.label) + '</span></a>';
+            '<span class="bn-ico"><i data-lucide="' + (BN_ICON[m.href] || m.icon) + '"></i></span><span class="bn-label">' + bnEsc(BN_SHORT[m.href] || m.label) + '</span></a>';
     };
     const cells = s.side.map(function (m) { return btn(m); });
     // ปุ่มแจ้งซ่อมไว้ตรงกลาง (หลังช่องที่ 2)
